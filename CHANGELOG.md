@@ -4,6 +4,40 @@ All notable changes to this project are documented here. The format follows [Kee
 and the project uses [Semantic Versioning](https://semver.org/). Versions before 1.0.0 are **betas**: they are built and tested by a single
 author as a personal tool, and interfaces and data models may still change.
 
+## [Unreleased]
+
+## [0.6.0] — 2026-12-14 — Beta
+
+> Motion and native feel release: smoother animations and colour picker, a haptic and a native sheet on payment, and a native app that compiles again with the Expo packages up to date.
+
+### Added
+- **A haptic confirmation on paying.** Confirming the payment sheet (a paid line, a refund, an expense added to an envelope) vibrates once when the server has accepted it, on iOS and Android (`expo-haptics`, new dependency). It never replaces what is shown on screen and does nothing on the web.
+- **The payment sheet is a native sheet on iOS.** *Marcar como pagada / cobrada* and *Añadir gasto* open as a `formSheet` that rises to 70 % of the screen and can be pulled up to full height or dismissed downwards, instead of a full-screen modal. On Android it stays a normal modal and on the web it looks the same. The long forms (new or edit a movement) are still modals.
+- **Budget bars grow instead of jumping.** The limit bar of a group and the bar of an envelope animate their width (220 ms, strong ease-out) when you add an expense; they appear already in place on first load.
+- `constants/motion.ts`: the app's motion vocabulary (the two easing curves, every duration and the layout animations) in a single place, with a test that no UI animation passes 300 ms.
+
+### Changed
+- **The type selector of a movement** (*Gasto / Ingreso / Reembolso*) uses the same sliding-pill selector as *Movimientos* and *Presupuesto* instead of a hand-made row of buttons.
+- **Fades and row moves have an easing curve.** Content fading in, rows leaving and the month label of the selector had none, so the web played them linearly; they now use the app's ease-out (rows closing a gap, ease-in-out).
+- **The overview donut** draws in 300 ms (it used to take 450 ms and redraw from zero on every change of data): each arc is drawn from zero only when it appears and otherwise slides from where it was to its new size.
+- **The loading skeleton** pulses with a Reanimated CSS animation, which also runs off the JS thread on the web, instead of one `Animated` loop per skeleton.
+- **The colour picker follows your finger on the UI thread.** The saturation/brightness square and the hue strip use `Gesture.Pan()` and shared values: the handle no longer waits for React to render on every move, while the colour preview and the hex field still update live. The app is wrapped in `GestureHandlerRootView`, which gestures need to respond.
+- **Large text is tighter.** The title and subtitle get a negative letter spacing (about -0.02 em) and the subtitle a tighter line height (38 instead of 44). Body text is unchanged.
+- The colour picker handles use `boxShadow` instead of the deprecated `shadow*` props (the web warned about them).
+- **`pointerEvents` moves into `style`.** The donut's centre label, the colour picker's layers and handles, and the date field of the movement form used the deprecated `pointerEvents` prop, which the web reported in the console on every page. They now declare it in their styles, with the same behaviour, and a test fails if a component brings the prop back.
+- **The web shell** (`src/web/appShell.ts`, now tested): the viewport adds `interactive-widget=resizes-content` so the Android keyboard resizes the visible area, the page declares `color-scheme: light dark`, and a long press on a button, option or tab no longer selects its label (text content is still selectable).
+- **The Expo packages are back in line with SDK 57** (`npx expo install --fix`; `expo-doctor` passes 21/21 where it reported 8 packages out of date): `expo` 57.0.32, `expo-router` 57.0.30, `expo-linking` 57.0.13, `expo-splash-screen` 57.0.11, `expo-constants` 57.0.23, `jest-expo` 57.0.6, `@expo/vector-icons` **15** (every Feather icon the app uses still exists in its glyph map) and `eslint-config-expo` **57**. `react-native-svg` is covered by the fix below. Both native bundles and the production web build still build.
+- **The new lint rules are met by changing the code, not by switching them off.** `eslint-config-expo` 57 brings the React Compiler rules, which flagged 11 places (the app does not use the compiler, but the rules point at real fragility):
+  - Pagination in *Movimientos* and the selected day now reset **during the render** (`useResetWhenChanged`) instead of in an effect: before, a new filter was briefly painted with the old page number and a request could go out for page 3 of the new filter before going back to 1.
+  - The session is read once on start with `useRunOnce` (it also survives React's strict mode) instead of a state flag set inside an effect.
+  - `use-color-scheme.web` tells server rendering from the browser with `useSyncExternalStore` instead of a state set in an effect.
+  - The month selector keeps the last seen month and the direction of the change in state, not in a ref read while painting. As a side effect the direction of the label animation now holds until the next change (it used to fall back to "forward" on any unrelated repaint, so a month label leaving after going back slid the wrong way).
+  - The drag hook of the colour picker no longer keeps refs: it hands the latest `onMove` through `useStableCallback` and takes the size from the shared values.
+  - The four forms read their fields with `useWatch` instead of `watch`, which the compiler cannot optimise.
+
+### Fixed
+- **The native app (Expo Go, iOS and Android) compiles again.** `react-native-svg` 15.11.1 imported `buffer` without declaring it and nothing installed it, so the native bundle failed with *Unable to resolve module buffer*. The web and the tests never load that code, so it went unnoticed (production is web only). `react-native-svg` is now at **15.15.4**, the version Expo SDK 57 expects (`npx expo install react-native-svg`), which no longer imports `buffer`; no new dependency was added. A test now walks the sources of `react-native-svg` and fails if any package it imports is not installed. Both native bundles (`expo export --platform ios --platform android`) build, and the overview donut and the colour picker draw the same on the web.
+
 ## [0.5.1] — 2026-11-05 — Beta
 
 > Hotfix: a refund (what someone pays you back for a shared expense) now reduces the expense it compensates instead of being left out of *Movimientos* and the overview.
@@ -170,6 +204,7 @@ author as a personal tool, and interfaces and data models may still change.
 - Automatic payment detection (Android only), multiple accounts/wallets, and recurring expenses outside the budget.
 - Screenshots and a public demo.
 
+[0.6.0]: https://github.com/Jump0ts/mymoney/releases/tag/v0.6.0-beta
 [0.5.1]: https://github.com/Jump0ts/mymoney/releases/tag/v0.5.1-beta
 [0.5.0]: https://github.com/Jump0ts/mymoney/releases/tag/v0.5.0-beta
 [0.4.0]: https://github.com/Jump0ts/mymoney/releases/tag/v0.4.0-beta
