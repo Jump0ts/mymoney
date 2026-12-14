@@ -5,6 +5,7 @@ import Animated, { FadeInLeft, FadeInRight, FadeOutLeft, FadeOutRight } from 're
 
 import { AnimatedPressable } from './AnimatedPressable';
 import { ThemedText } from './themed-text';
+import { EASE_OUT } from '@/constants/motion';
 import { useTheme } from '@/hooks/use-theme';
 import { addMonths, compareYearMonth, getCurrentYearMonth, type YearMonth } from '@/utils/date';
 import { formatMonthYearLabel } from '@/utils/format';
@@ -65,8 +66,8 @@ export const MonthYearPicker = ({ year, month, onChange, maxMonthsAhead = 0 }: M
         <Animated.View
           key={`${year}-${month}`}
           testID="month-year-label"
-          entering={(direction === 'forward' ? FadeInRight : FadeInLeft).duration(LABEL_DURATION)}
-          exiting={(direction === 'forward' ? FadeOutLeft : FadeOutRight).duration(LABEL_DURATION)}
+          entering={(direction === 'forward' ? FadeInRight : FadeInLeft).duration(LABEL_DURATION).easing(EASE_OUT)}
+          exiting={(direction === 'forward' ? FadeOutLeft : FadeOutRight).duration(LABEL_DURATION).easing(EASE_OUT)}
           style={styles.labelAnimated}>
           <ThemedText type="smallBold" maxFontSizeMultiplier={LABEL_MAX_FONT_SCALE} style={styles.label}>
             {formatMonthYearLabel(year, month)}
