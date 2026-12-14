@@ -31,7 +31,7 @@ export const Duration = {
 } as const;
 
 // Constructores de animaciones de layout. Se crean una vez, fuera de los componentes: reutilizarlos evita
-// reconstruirlos en cada render.
-export const CONTENT_FADE_IN = FadeIn.duration(Duration.content);
-export const ROW_EXIT = FadeOut.duration(Duration.content);
-export const ROW_REFLOW = LinearTransition.duration(Duration.reflow);
+// reconstruirlos en cada render. Siempre con curva: sin ella la web usa linear.
+export const CONTENT_FADE_IN = FadeIn.duration(Duration.content).easing(EASE_OUT);
+export const ROW_EXIT = FadeOut.duration(Duration.content).easing(EASE_OUT);
+export const ROW_REFLOW = LinearTransition.duration(Duration.reflow).easing(EASE_IN_OUT);

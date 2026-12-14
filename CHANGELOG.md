@@ -14,6 +14,7 @@ author as a personal tool, and interfaces and data models may still change.
 
 ### Changed
 - **The type selector of a movement** (*Gasto / Ingreso / Reembolso*) uses the same sliding-pill selector as *Movimientos* and *Presupuesto* instead of a hand-made row of buttons.
+- **Fades and row moves have an easing curve.** Content fading in, rows leaving and the month label of the selector had none, so the web played them linearly; they now use the app's ease-out (rows closing a gap, ease-in-out).
 - **The overview donut** draws in 300 ms (it used to take 450 ms and redraw from zero on every change of data): each arc is drawn from zero only when it appears and otherwise slides from where it was to its new size.
 - **The loading skeleton** pulses with a Reanimated CSS animation, which also runs off the JS thread on the web, instead of one `Animated` loop per skeleton.
 - **The colour picker follows your finger on the UI thread.** The saturation/brightness square and the hue strip use `Gesture.Pan()` and shared values: the handle no longer waits for React to render on every move, while the colour preview and the hex field still update live. The app is wrapped in `GestureHandlerRootView`, which gestures need to respond.

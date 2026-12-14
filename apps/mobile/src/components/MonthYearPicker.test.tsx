@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 import { FadeInLeft, FadeInRight, FadeOutLeft, FadeOutRight } from 'react-native-reanimated';
 import { MonthYearPicker } from './MonthYearPicker';
+import { EASE_OUT } from '@/constants/motion';
 import { addMonths, getCurrentYearMonth } from '@/utils/date';
 
 describe('MonthYearPicker', () => {
@@ -134,6 +135,14 @@ describe('MonthYearPicker', () => {
 
     const label = screen.getByTestId('month-year-label');
     expect(label.props.entering.constructor).toBe(FadeInLeft.duration(200).constructor);
+  });
+
+  it('la entrada y la salida del label usan la curva de salida, no la lineal por defecto', () => {
+    render(<MonthYearPicker year={2026} month={6} onChange={jest.fn()} />);
+
+    const label = screen.getByTestId('month-year-label');
+    expect(label.props.entering.easingV).toBe(EASE_OUT);
+    expect(label.props.exiting.easingV).toBe(EASE_OUT);
   });
 
   it('al retroceder, la salida del label va hacia el mismo lado que la entrada (derecha)', () => {
