@@ -6,6 +6,10 @@ author as a personal tool, and interfaces and data models may still change.
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-14 — Beta
+
+> Motion and native feel release: smoother animations and colour picker, a haptic and a native sheet on payment, and a native app that compiles again with the Expo packages up to date.
+
 ### Added
 - **A haptic confirmation on paying.** Confirming the payment sheet (a paid line, a refund, an expense added to an envelope) vibrates once when the server has accepted it, on iOS and Android (`expo-haptics`, new dependency). It never replaces what is shown on screen and does nothing on the web.
 - **The payment sheet is a native sheet on iOS.** *Marcar como pagada / cobrada* and *Añadir gasto* open as a `formSheet` that rises to 70 % of the screen and can be pulled up to full height or dismissed downwards, instead of a full-screen modal. On Android it stays a normal modal and on the web it looks the same. The long forms (new or edit a movement) are still modals.
@@ -200,6 +204,7 @@ author as a personal tool, and interfaces and data models may still change.
 - Automatic payment detection (Android only), multiple accounts/wallets, and recurring expenses outside the budget.
 - Screenshots and a public demo.
 
+[0.6.0]: https://github.com/Jump0ts/mymoney/releases/tag/v0.6.0-beta
 [0.5.1]: https://github.com/Jump0ts/mymoney/releases/tag/v0.5.1-beta
 [0.5.0]: https://github.com/Jump0ts/mymoney/releases/tag/v0.5.0-beta
 [0.4.0]: https://github.com/Jump0ts/mymoney/releases/tag/v0.4.0-beta
