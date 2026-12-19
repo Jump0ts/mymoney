@@ -1,17 +1,23 @@
 import { View } from 'react-native';
-import { Card } from '@/components/Card';
+
+import { CATEGORY_ICON_SIZE } from '@/components/CategoryIcon.styles';
 import { Skeleton } from '@/components/Skeleton';
+import { useTheme } from '@/hooks/use-theme';
 import { styles } from './TransactionRow.styles';
 
-export const TransactionRowSkeleton = () => (
-  <Card style={styles.row}>
-    <View style={styles.rowInfo}>
-      <Skeleton height={16} width="60%" />
-      <View style={styles.rowMeta}>
-        <Skeleton height={20} width={80} borderRadius={10} />
-        <Skeleton height={12} width={70} />
+export const TransactionRowSkeleton = ({ isFirst, isLast }: { isFirst?: boolean; isLast?: boolean }) => {
+  const theme = useTheme();
+
+  return (
+    <View style={[styles.clip, isFirst && styles.first, isLast && styles.last]}>
+      <View style={[styles.row, styles.main, { backgroundColor: theme.backgroundElement }]}>
+        <Skeleton height={CATEGORY_ICON_SIZE} width={CATEGORY_ICON_SIZE} borderRadius={11} />
+        <View style={styles.rowInfo}>
+          <Skeleton height={16} width="60%" />
+          <Skeleton height={12} width={90} />
+        </View>
+        <Skeleton height={16} width={60} />
       </View>
     </View>
-    <Skeleton height={16} width={60} />
-  </Card>
-);
+  );
+};

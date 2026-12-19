@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { CalendarGrid } from '@/components/CalendarGrid';
@@ -13,12 +13,15 @@ import { MonthYearPicker } from '@/components/MonthYearPicker';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { UndoToast } from '@/components/UndoToast';
 import { useCategories } from '@/features/categories/useCategories';
 import { TRANSACTION_TYPE_FILTERS } from '@/features/transactions/transactions.constants';
 import type { Transaction, TransactionType } from '@/features/transactions/transactions.types';
 import { TransactionRow } from '@/features/transactions/TransactionRow';
 import { TransactionRowSkeleton } from '@/features/transactions/TransactionRowSkeleton';
+import { groupByDay } from '@/features/transactions/transactions.utils';
 import { useDeleteTransaction, useTransactions } from '@/features/transactions/useTransactions';
+import { useUndoableDelete } from '@/features/transactions/useUndoableDelete';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { useTheme } from '@/hooks/use-theme';
@@ -27,11 +30,15 @@ import { getCurrentYearMonth, getDayRange, getMonthRange } from '@/utils/date';
 import { monthRowStyles, styles } from '@/screens/tabs/transactions.styles';
 import { CONTENT_FADE_IN, ROW_REFLOW } from '@/constants/motion';
 import { useResetWhenChanged } from '@/hooks/useResetWhenChanged';
-import { confirmAsync, notify } from '@/utils/alert';
+import { notify } from '@/utils/alert';
+import { formatDayLabel, formatMoney } from '@/utils/format';
 
 const CHIP_SCROLL_STEP = 160;
 const SKELETON_ROWS = 5;
-const DELETE_FADE_MS = 180;
+
+type ListItem =
+  | { kind: 'day'; key: string; label: string; total: number; isFirst: boolean }
+  | { kind: 'row'; key: string; transaction: Transaction; isFirst: boolean; isLast: boolean };
 
 const TransactionsScreen = () => {
   const theme = useTheme();
@@ -47,9 +54,8 @@ const TransactionsScreen = () => {
   const [page, setPage] = useState(1);
   const [canScrollChipsLeft, setCanScrollChipsLeft] = useState(false);
   const [canScrollChipsRight, setCanScrollChipsRight] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
   const chipScrollRef = useRef<ScrollView>(null);
-  const reduceMotion = useReducedMotion();
 
   const { data: categories } = useCategories();
   const deleteTransaction = useDeleteTransaction();
@@ -109,48 +115,58 @@ const TransactionsScreen = () => {
     router.push({ pathname: '/edit-transaction/[id]', params: { id: transaction.id } });
   }, []);
 
-  const handleDeleteTransaction = useCallback(
-    async (transaction: Transaction) => {
-      const confirmed = await confirmAsync({
-        title: 'Borrar movimiento',
-        message: `¿Seguro que quieres borrar "${transaction.description || transaction.category.name}"?`,
-        confirmLabel: 'Borrar',
-        destructive: true,
-      });
-      if (!confirmed) return;
-
-      // Se desvanece primero y se borra de verdad despues: si se quitara del
-      // array al instante, un FlatList virtualizado podria confundir ese
-      // desmontaje con el reciclado normal de filas al hacer scroll. Con
-      // Reducir movimiento activado el fundido es instantaneo, asi que no
-      // tiene sentido seguir retrasando el borrado real.
-      setDeletingId(transaction.id);
-      setTimeout(
-        () => {
-          deleteTransaction.mutate(transaction.id, {
-            onError: (err) => {
-              setDeletingId(null);
-              notify('No se pudo borrar', err instanceof ApiError ? err.message : 'Error inesperado');
-            },
-            onSuccess: () => setDeletingId(null),
-          });
-        },
-        reduceMotion ? 0 : DELETE_FADE_MS,
-      );
-    },
-    [deleteTransaction, reduceMotion],
+  const { pending, hiddenIds, remove, undo } = useUndoableDelete((transaction, onError) =>
+    deleteTransaction.mutate(transaction.id, {
+      onError: (err) => {
+        onError();
+        notify('No se pudo borrar', err instanceof ApiError ? err.message : 'Error inesperado');
+      },
+    }),
   );
 
-  const renderTransactionRow = useCallback(
-    ({ item }: { item: Transaction }) => (
-      <TransactionRow
-        transaction={item}
-        onEdit={handleEditTransaction}
-        onDelete={handleDeleteTransaction}
-        isDeleting={item.id === deletingId}
-      />
-    ),
-    [deletingId, handleDeleteTransaction, handleEditTransaction],
+  // Dias con su total y, dentro, las filas: una lista plana para que siga virtualizada.
+  const items = useMemo<ListItem[]>(() => {
+    const visible = (data?.transactions ?? []).filter((t) => !hiddenIds.has(t.id));
+    return groupByDay(visible).flatMap((section, sectionIndex) => [
+      {
+        kind: 'day' as const,
+        key: `day-${section.dateKey}`,
+        label: formatDayLabel(section.dateKey),
+        total: section.total,
+        isFirst: sectionIndex === 0,
+      },
+      ...section.transactions.map((transaction, i) => ({
+        kind: 'row' as const,
+        key: transaction.id,
+        transaction,
+        isFirst: i === 0,
+        isLast: i === section.transactions.length - 1,
+      })),
+    ]);
+  }, [data?.transactions, hiddenIds]);
+
+  const activeFilters = [type, categoryId, debouncedSearch.trim() || undefined].filter(Boolean).length;
+
+  const renderItem = useCallback(
+    ({ item }: { item: ListItem }) =>
+      item.kind === 'day' ? (
+        <View style={[styles.dayHeader, item.isFirst && styles.dayHeaderFirst]} accessibilityRole="header">
+          <ThemedText type="smallBold">{item.label}</ThemedText>
+          <ThemedText themeColor={item.total > 0 ? 'income' : 'textSecondary'} style={styles.dayTotal}>
+            {item.total > 0 ? '+' : item.total < 0 ? '−' : ''}
+            {formatMoney(Math.abs(item.total))}
+          </ThemedText>
+        </View>
+      ) : (
+        <TransactionRow
+          transaction={item.transaction}
+          onEdit={handleEditTransaction}
+          onDelete={remove}
+          isFirst={item.isFirst}
+          isLast={item.isLast}
+        />
+      ),
+    [handleEditTransaction, remove],
   );
 
   return (
@@ -162,10 +178,17 @@ const TransactionsScreen = () => {
           </ThemedText>
           <AnimatedPressable
             accessibilityRole="button"
-            accessibilityLabel="Añadir movimiento"
-            onPress={() => router.push('/add-transaction')}
-            style={[styles.addButton, { backgroundColor: theme.primary }]}>
-            <Feather name="plus" size={20} color={theme.primaryText} />
+            accessibilityLabel={activeFilters > 0 ? `Filtros, ${activeFilters} activos` : 'Filtros'}
+            accessibilityState={{ expanded: showFilters }}
+            testID="filters-toggle"
+            onPress={() => setShowFilters((v) => !v)}
+            style={[
+              styles.filterButton,
+              activeFilters > 0 || showFilters
+                ? { backgroundColor: theme.hero }
+                : { backgroundColor: theme.backgroundElement, borderColor: theme.border, borderWidth: 1 },
+            ]}>
+            <Feather name="sliders" size={18} color={activeFilters > 0 || showFilters ? theme.accent : theme.text} />
           </AnimatedPressable>
         </View>
 
@@ -216,80 +239,84 @@ const TransactionsScreen = () => {
             </View>
           )}
 
-          <Input placeholder="Buscar por descripción" value={search} onChangeText={setSearch} />
+          {showFilters && (
+            <Animated.View entering={CONTENT_FADE_IN} style={styles.filterPanel}>
+              <Input placeholder="Buscar por descripción" value={search} onChangeText={setSearch} />
 
-          <SegmentedControl
-            options={TRANSACTION_TYPE_FILTERS}
-            value={type}
-            onChange={(next) => {
-              setType(next);
-              setCategoryId(undefined);
-            }}
-          />
+              <SegmentedControl
+                options={TRANSACTION_TYPE_FILTERS}
+                value={type}
+                onChange={(next) => {
+                  setType(next);
+                  setCategoryId(undefined);
+                }}
+              />
 
-          {visibleCategories.length > 0 && (
-            <View style={styles.chipScrollWrap}>
-              {Platform.OS === 'web' && canScrollChipsLeft && (
-                <AnimatedPressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Desplazar categorías a la izquierda"
-                  onPress={() => scrollChips('left')}
-                  style={[
-                    styles.chipArrow,
-                    styles.chipArrowLeft,
-                    { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-                  ]}>
-                  <Feather name="chevron-left" size={16} color={theme.text} />
-                </AnimatedPressable>
+              {visibleCategories.length > 0 && (
+                <View style={styles.chipScrollWrap}>
+                  {Platform.OS === 'web' && canScrollChipsLeft && (
+                    <AnimatedPressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Desplazar categorías a la izquierda"
+                      onPress={() => scrollChips('left')}
+                      style={[
+                        styles.chipArrow,
+                        styles.chipArrowLeft,
+                        { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+                      ]}>
+                      <Feather name="chevron-left" size={16} color={theme.text} />
+                    </AnimatedPressable>
+                  )}
+                  <ScrollView
+                    ref={chipScrollRef}
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.chipRow}>
+                    {visibleCategories.map((category) => (
+                      <AnimatedPressable
+                        key={category.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Filtrar por ${category.name}`}
+                        accessibilityState={{ selected: categoryId === category.id }}
+                        onPress={() => setCategoryId(categoryId === category.id ? undefined : category.id)}
+                        style={[
+                          styles.chipTouchArea,
+                          { opacity: !categoryId || categoryId === category.id ? 1 : 0.4 },
+                        ]}>
+                        <CategoryPill category={category} />
+                      </AnimatedPressable>
+                    ))}
+                  </ScrollView>
+                  {Platform.OS === 'web' && canScrollChipsRight && (
+                    <AnimatedPressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Desplazar categorías a la derecha"
+                      onPress={() => scrollChips('right')}
+                      style={[
+                        styles.chipArrow,
+                        styles.chipArrowRight,
+                        { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+                      ]}>
+                      <Feather name="chevron-right" size={16} color={theme.text} />
+                    </AnimatedPressable>
+                  )}
+                </View>
               )}
-              <ScrollView
-                ref={chipScrollRef}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chipRow}>
-                {visibleCategories.map((category) => (
-                  <AnimatedPressable
-                    key={category.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Filtrar por ${category.name}`}
-                    accessibilityState={{ selected: categoryId === category.id }}
-                    onPress={() => setCategoryId(categoryId === category.id ? undefined : category.id)}
-                    style={[
-                      styles.chipTouchArea,
-                      { opacity: !categoryId || categoryId === category.id ? 1 : 0.4 },
-                    ]}>
-                    <CategoryPill category={category} />
-                  </AnimatedPressable>
-                ))}
-              </ScrollView>
-              {Platform.OS === 'web' && canScrollChipsRight && (
-                <AnimatedPressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Desplazar categorías a la derecha"
-                  onPress={() => scrollChips('right')}
-                  style={[
-                    styles.chipArrow,
-                    styles.chipArrowRight,
-                    { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-                  ]}>
-                  <Feather name="chevron-right" size={16} color={theme.text} />
-                </AnimatedPressable>
-              )}
-            </View>
+            </Animated.View>
           )}
         </View>
 
         {isLoading ? (
           <View style={styles.list}>
             {Array.from({ length: SKELETON_ROWS }, (_, i) => (
-              <TransactionRowSkeleton key={i} />
+              <TransactionRowSkeleton key={i} isFirst={i === 0} isLast={i === SKELETON_ROWS - 1} />
             ))}
           </View>
         ) : (
           <Animated.View entering={CONTENT_FADE_IN} style={styles.listFlex}>
             <Animated.FlatList
-              data={data?.transactions ?? []}
-              keyExtractor={(item) => item.id}
+              data={items}
+              keyExtractor={(item) => item.key}
               contentContainerStyle={styles.list}
               itemLayoutAnimation={ROW_REFLOW}
               ListEmptyComponent={
@@ -297,7 +324,7 @@ const TransactionsScreen = () => {
                   No hay movimientos que coincidan con el filtro.
                 </ThemedText>
               }
-              renderItem={renderTransactionRow}
+              renderItem={renderItem}
               ListFooterComponent={
                 pagination && pagination.totalPages > 1 ? (
                   <View style={styles.pagination}>
@@ -337,6 +364,7 @@ const TransactionsScreen = () => {
             />
           </Animated.View>
         )}
+        {pending && <UndoToast key={pending.id} message="Movimiento borrado" onUndo={undo} />}
       </SafeAreaView>
     </ThemedView>
   );

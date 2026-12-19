@@ -1,4 +1,3 @@
-import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -7,8 +6,6 @@ import Animated from 'react-native-reanimated';
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { Card } from '@/components/Card';
-import { DonutChart } from '@/components/DonutChart';
-import { DonutChartLegendSkeleton, DonutChartSkeleton } from '@/components/DonutChartSkeleton';
 import { MonthlyBarChart } from '@/components/MonthlyBarChart';
 import { MonthlyBarChartSkeleton } from '@/components/MonthlyBarChartSkeleton';
 import { MonthYearPicker } from '@/components/MonthYearPicker';
@@ -17,138 +14,162 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { CONTENT_FADE_IN } from '@/constants/motion';
 import { useAuthStore } from '@/features/auth/auth.store';
-import { toExpenseSlices } from '@/features/transactions/transactions.utils';
-import { useSummary } from '@/features/transactions/useTransactions';
-import { useLegibleColor } from '@/hooks/use-legible-color';
-import { useTheme } from '@/hooks/use-theme';
-import { getCurrentYearMonth, getMonthRange } from '@/utils/date';
-import { formatMoney } from '@/utils/format';
+import { BalanceHero } from '@/features/transactions/BalanceHero';
+import { CategoryBars } from '@/features/transactions/CategoryBars';
+import { TransactionRow } from '@/features/transactions/TransactionRow';
+import { TransactionRowSkeleton } from '@/features/transactions/TransactionRowSkeleton';
+import type { Transaction } from '@/features/transactions/transactions.types';
+import { percentChange } from '@/features/transactions/transactions.utils';
+import { useSummary, useTransactions } from '@/features/transactions/useTransactions';
+import { addMonths, getCurrentYearMonth, getMonthRange } from '@/utils/date';
+import { formatMoney, formatMonthName } from '@/utils/format';
 import { styles } from '@/screens/tabs/index.styles';
 
+const RECENT_COUNT = 3;
+
+// "−8 % que noviembre", "igual que noviembre" o nada si no hay mes anterior con que comparar.
+const changeLabel = (current: number, previous: number | undefined, monthName: string) => {
+  const change = previous === undefined ? null : percentChange(current, previous);
+  if (change === null) return null;
+  if (change === 0) return `igual que ${monthName}`;
+  return `${change > 0 ? '+' : '−'}${Math.abs(change)} % que ${monthName}`;
+};
+
+const editTransaction = (transaction: Transaction) =>
+  router.push({ pathname: '/edit-transaction/[id]', params: { id: transaction.id } });
+
 const DashboardScreen = () => {
-  const theme = useTheme();
-  const legible = useLegibleColor();
   const user = useAuthStore((s) => s.user);
   const [selected, setSelected] = useState(getCurrentYearMonth());
   const selectedMonthKey = `${selected.year}-${String(selected.month).padStart(2, '0')}`;
+  const previous = addMonths(selected, -1);
+  const previousName = formatMonthName(previous.year, previous.month);
+  const monthRange = getMonthRange(selected.year, selected.month);
 
-  const { data: summary, isLoading } = useSummary(getMonthRange(selected.year, selected.month));
+  const { data: summary, isLoading } = useSummary(monthRange);
+  const { data: previousSummary } = useSummary(getMonthRange(previous.year, previous.month));
   // Historico completo (sin filtro de mes) solo para el grafico de barras.
   const { data: history, isLoading: isHistoryLoading } = useSummary();
+  const { data: recentPage, isLoading: isRecentLoading } = useTransactions({ ...monthRange, page: 1 });
+  const recent = recentPage?.transactions.slice(0, RECENT_COUNT) ?? [];
 
-  const expenseSlices = toExpenseSlices(summary?.byCategory ?? [], legible);
+  const totals = [
+    {
+      label: 'Ingresos',
+      value: summary?.totalIncome ?? 0,
+      color: 'income' as const,
+      change: changeLabel(summary?.totalIncome ?? 0, previousSummary?.totalIncome, previousName),
+    },
+    {
+      label: 'Gastos',
+      value: summary?.totalExpense ?? 0,
+      color: 'expense' as const,
+      change: changeLabel(summary?.totalExpense ?? 0, previousSummary?.totalExpense, previousName),
+    },
+  ];
 
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.header}>
-            <View>
-              <ThemedText type="small" themeColor="textSecondary">
-                Hola, {user?.name}
-              </ThemedText>
-              {isLoading ? (
-                <Skeleton height={38} width={140} />
-              ) : (
-                <Animated.View entering={CONTENT_FADE_IN}>
-                  <ThemedText type="title" style={styles.balance}>
-                    {formatMoney(summary?.balance ?? 0)}
-                  </ThemedText>
-                </Animated.View>
-              )}
-            </View>
-            <AnimatedPressable
-              accessibilityRole="button"
-              accessibilityLabel="Añadir movimiento"
-              onPress={() => router.push('/add-transaction')}
-              style={[styles.fab, { backgroundColor: theme.primary }]}>
-              <Feather name="plus" size={24} color={theme.primaryText} />
-            </AnimatedPressable>
+            <ThemedText type="small" themeColor="textSecondary">
+              Hola, {user?.name}
+            </ThemedText>
+            <MonthYearPicker
+              year={selected.year}
+              month={selected.month}
+              onChange={(year, month) => setSelected({ year, month })}
+            />
           </View>
 
-          <MonthYearPicker
-            year={selected.year}
-            month={selected.month}
-            onChange={(year, month) => setSelected({ year, month })}
-          />
+          <BalanceHero summary={summary} selected={selected} isLoading={isLoading} />
 
           <View style={styles.totalsRow}>
-            <Card style={styles.totalCard}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Ingresos
-              </ThemedText>
-              {isLoading ? (
-                <Skeleton height={26} width={90} style={styles.totalAmountSkeleton} />
-              ) : (
-                <Animated.View entering={CONTENT_FADE_IN}>
-                  <ThemedText type="subtitle" themeColor="income" style={styles.totalAmount}>
-                    {formatMoney(summary?.totalIncome ?? 0)}
+            {totals.map((total) => (
+              <Card key={total.label} style={styles.totalCard}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {total.label}
+                </ThemedText>
+                {isLoading ? (
+                  <Skeleton height={26} width={90} style={styles.totalAmountSkeleton} />
+                ) : (
+                  <Animated.View entering={CONTENT_FADE_IN}>
+                    <ThemedText type="subtitle" themeColor={total.color} style={styles.totalAmount}>
+                      {formatMoney(total.value)}
+                    </ThemedText>
+                  </Animated.View>
+                )}
+                {total.change && (
+                  <ThemedText themeColor="textSecondary" style={styles.change}>
+                    {total.change}
                   </ThemedText>
-                </Animated.View>
-              )}
-            </Card>
-            <Card style={styles.totalCard}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Gastos
-              </ThemedText>
-              {isLoading ? (
-                <Skeleton height={26} width={90} style={styles.totalAmountSkeleton} />
-              ) : (
-                <Animated.View entering={CONTENT_FADE_IN}>
-                  <ThemedText type="subtitle" themeColor="expense" style={styles.totalAmount}>
-                    {formatMoney(summary?.totalExpense ?? 0)}
-                  </ThemedText>
-                </Animated.View>
-              )}
-            </Card>
+                )}
+              </Card>
+            ))}
           </View>
 
           <Card style={styles.card}>
-            <ThemedText type="smallBold" accessibilityRole="header" style={styles.cardTitle}>
-              Gastos por categoría
-            </ThemedText>
+            <View style={styles.cardHeader}>
+              <ThemedText type="smallBold" accessibilityRole="header">
+                En qué se va
+              </ThemedText>
+            </View>
             {isLoading ? (
-              <View style={styles.donutRow}>
-                <DonutChartSkeleton />
-                <DonutChartLegendSkeleton />
-              </View>
-            ) : expenseSlices.length > 0 ? (
-              <Animated.View entering={CONTENT_FADE_IN} style={styles.donutRow}>
-                <DonutChart
-                  data={expenseSlices}
-                  centerLabel={formatMoney(summary?.totalExpense ?? 0)}
-                  centerSubLabel="total"
-                />
-                <View style={styles.legend}>
-                  {expenseSlices.slice(0, 6).map((slice) => (
-                    <View key={slice.label} style={styles.legendRow}>
-                      <View style={[styles.legendDot, { backgroundColor: slice.color }]} />
-                      <ThemedText type="small" style={styles.legendLabel} numberOfLines={1}>
-                        {slice.label}
-                      </ThemedText>
-                      <ThemedText type="small" themeColor="textSecondary">
-                        {formatMoney(slice.value)}
-                      </ThemedText>
-                    </View>
-                  ))}
-                  {expenseSlices.length > 6 && (
-                    <ThemedText type="small" themeColor="textSecondary">
-                      +{expenseSlices.length - 6} más
-                    </ThemedText>
-                  )}
-                </View>
+              <Skeleton height={120} width="100%" />
+            ) : (summary?.byCategory ?? []).some((c) => c.type === 'EXPENSE' && c.total > 0) ? (
+              <Animated.View entering={CONTENT_FADE_IN}>
+                <CategoryBars byCategory={summary?.byCategory ?? []} />
               </Animated.View>
             ) : (
-              <Animated.View entering={CONTENT_FADE_IN} style={styles.emptyCategoryState}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Todavía no hay gastos registrados.
-                </ThemedText>
-              </Animated.View>
+              <ThemedText type="small" themeColor="textSecondary">
+                Todavía no hay gastos este mes. Apúntalos con el botón +.
+              </ThemedText>
             )}
           </Card>
 
+          <View style={styles.section}>
+            <View style={styles.cardHeader}>
+              <ThemedText type="smallBold" accessibilityRole="header">
+                Últimos movimientos
+              </ThemedText>
+              <AnimatedPressable
+                accessibilityRole="link"
+                accessibilityLabel="Ver todos los movimientos"
+                onPress={() => router.navigate('/transactions')}
+                style={styles.linkButton}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Ver todos
+                </ThemedText>
+              </AnimatedPressable>
+            </View>
+            {isRecentLoading ? (
+              <View>
+                {Array.from({ length: RECENT_COUNT }, (_, i) => (
+                  <TransactionRowSkeleton key={i} isFirst={i === 0} isLast={i === RECENT_COUNT - 1} />
+                ))}
+              </View>
+            ) : recent.length > 0 ? (
+              <Animated.View entering={CONTENT_FADE_IN}>
+                {recent.map((transaction, i) => (
+                  <TransactionRow
+                    key={transaction.id}
+                    transaction={transaction}
+                    onEdit={editTransaction}
+                    isFirst={i === 0}
+                    isLast={i === recent.length - 1}
+                  />
+                ))}
+              </Animated.View>
+            ) : (
+              <ThemedText type="small" themeColor="textSecondary">
+                Sin movimientos este mes.
+              </ThemedText>
+            )}
+          </View>
+
           <Card style={styles.card}>
-            <ThemedText type="smallBold" accessibilityRole="header" style={styles.cardTitle}>
+            <ThemedText type="smallBold" accessibilityRole="header">
               Ingresos y gastos por mes
             </ThemedText>
             {isHistoryLoading ? (

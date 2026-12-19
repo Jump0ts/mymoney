@@ -1,5 +1,5 @@
 import { Platform, StyleSheet } from 'react-native';
-import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { FontFamily, MaxContentWidth, Radius, Spacing, TABULAR_NUMS } from '@/constants/theme';
 
 export const styles = StyleSheet.create({
   container: { flex: 1 },
@@ -15,7 +15,7 @@ export const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   title: { fontSize: 28, lineHeight: 34, letterSpacing: -0.56 },
-  addButton: {
+  filterButton: {
     width: 44,
     height: 44,
     borderRadius: Radius.pill,
@@ -58,6 +58,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  filterPanel: { gap: Spacing.two },
   dayPickerPanel: { gap: Spacing.two, alignItems: 'center' },
   textButton: { minHeight: 44, justifyContent: 'center' },
   chipScrollWrap: {
@@ -84,14 +85,24 @@ export const styles = StyleSheet.create({
   chipArrowLeft: { left: 0 },
   chipArrowRight: { right: 0 },
   listFlex: { flex: 1 },
+  // Sin gap: las filas de un dia se tocan para formar una sola superficie; la separacion la ponen las cabeceras.
   list: {
     padding: Spacing.four,
-    gap: Spacing.two,
+    paddingBottom: Spacing.six + Spacing.five,
     maxWidth: MaxContentWidth,
     width: '100%',
     alignSelf: 'center',
   },
   empty: { textAlign: 'center', marginTop: Spacing.five },
+  dayHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.one,
+    paddingBottom: Spacing.two,
+    paddingTop: Spacing.four,
+  },
+  dayHeaderFirst: { paddingTop: 0 },
+  dayTotal: { fontSize: 13, lineHeight: 18, fontFamily: FontFamily.medium, ...TABULAR_NUMS },
   pagination: {
     flexDirection: 'row',
     alignItems: 'center',
