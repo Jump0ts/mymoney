@@ -31,3 +31,23 @@ export const formatMonthYearLabel = (year: number, month: number): string => {
   const label = monthYearFormatter.format(new Date(year, month - 1, 1));
   return label.charAt(0).toUpperCase() + label.slice(1);
 };
+
+const weekdayFormatter = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric' });
+
+// Cabecera de un dia en la lista de movimientos: "Hoy", "Ayer" o "Martes 16".
+export const formatDayLabel = (dateKey: string, today: Date = new Date()): string => {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const diffDays = Math.round((start.getTime() - date.getTime()) / 86_400_000);
+  if (diffDays === 0) return 'Hoy';
+  if (diffDays === 1) return 'Ayer';
+  const label = weekdayFormatter.format(date);
+  return label.charAt(0).toUpperCase() + label.slice(1);
+};
+
+const monthNameFormatter = new Intl.DateTimeFormat('es-ES', { month: 'long' });
+
+// Nombre del mes en minusculas, para frases ("igual que noviembre").
+export const formatMonthName = (year: number, month: number): string =>
+  monthNameFormatter.format(new Date(year, month - 1, 1));

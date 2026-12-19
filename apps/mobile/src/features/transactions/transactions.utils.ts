@@ -1,6 +1,6 @@
-import { parseDateKey } from '@/utils/date';
+import { formatDateKey, parseDateKey, type YearMonth } from '@/utils/date';
 import type { AddTransactionFormValues } from './transactions.schema';
-import type { CategoryBreakdown } from './transactions.types';
+import type { CategoryBreakdown, Transaction } from './transactions.types';
 import type { TransactionInput } from './useTransactions';
 
 // Cuerpo comun de crear y editar un movimiento a partir del formulario.
@@ -36,13 +36,6 @@ export const toUpdateInput = (values: AddTransactionFormValues): TransactionInpu
   return { ...baseInput(values), budgetEntryId: linkOf(values) };
 };
 
-// Porciones del grafico de gastos del Resumen: lo gastado por categoria, neto de reembolsos. Una categoria con mas
-// reembolsos que gastos queda en cero o en negativo y no tiene porcion que dibujar.
-export const toExpenseSlices = (byCategory: CategoryBreakdown[], colorOf: (color: string) => string) =>
-  byCategory
-    .filter((c) => c.type === 'EXPENSE' && c.total > 0)
-    .map((c) => ({ label: c.categoryName, value: c.total, color: colorOf(c.color) }));
-
 // Formulario de un gasto nuevo que llega desde "+ gasto" de un grupo del presupuesto: el grupo ya viene elegido y la
 // fecha (YYYY-MM-DD) es la de otro mes, si el presupuesto abierto no era el actual. Sin grupo no hay valores propios.
 export const toNewExpenseDefaults = (groupId?: string, date?: string): AddTransactionFormValues | undefined =>
@@ -58,3 +51,50 @@ export const toNewExpenseDefaults = (groupId?: string, date?: string): AddTransa
         budgetGroupId: groupId,
       }
     : undefined;
+
+// Lo que queda por gastar cada dia del mes en curso, contando hoy. Solo tiene sentido en el mes actual y con saldo a
+// favor: en otro mes, o en numeros rojos, no hay nada que repartir (null).
+export const getDailyAllowance = (balance: number, selected: YearMonth, today: Date = new Date()) => {
+  const isCurrent = selected.year === today.getFullYear() && selected.month === today.getMonth() + 1;
+  if (!isCurrent || balance <= 0) return null;
+  const daysInMonth = new Date(selected.year, selected.month, 0).getDate();
+  const daysLeft = daysInMonth - today.getDate() + 1;
+  return { perDay: balance / daysLeft, daysLeft };
+};
+
+// Variacion en tanto por ciento respecto al mes anterior, redondeada. Sin nada con que comparar, null.
+export const percentChange = (current: number, previous: number): number | null =>
+  previous > 0 ? Math.round(((current - previous) / previous) * 100) : null;
+
+// Las categorias de gasto de mas a menos gastado, con su parte del total (0-1) para pintar la barra.
+export const topExpenseCategories = (byCategory: CategoryBreakdown[], limit: number) => {
+  const expenses = byCategory.filter((c) => c.type === 'EXPENSE' && c.total > 0).sort((a, b) => b.total - a.total);
+  const total = expenses.reduce((sum, c) => sum + c.total, 0);
+  return expenses.slice(0, limit).map((c) => ({ ...c, share: total > 0 ? c.total / total : 0 }));
+};
+
+// Importe con signo tal como se suma al saldo: un gasto resta y un reembolso (gasto negativo) suma.
+export const signedAmount = (transaction: Transaction) =>
+  transaction.type === 'EXPENSE' ? -Number(transaction.amount) : Number(transaction.amount);
+
+export interface DaySection {
+  dateKey: string;
+  total: number;
+  transactions: Transaction[];
+}
+
+// Agrupa por dia (hora local) manteniendo el orden en que llegan, que es de mas reciente a mas antiguo.
+export const groupByDay = (transactions: Transaction[]): DaySection[] => {
+  const sections: DaySection[] = [];
+  for (const transaction of transactions) {
+    const dateKey = formatDateKey(new Date(transaction.occurredAt));
+    let section = sections[sections.length - 1];
+    if (!section || section.dateKey !== dateKey) {
+      section = { dateKey, total: 0, transactions: [] };
+      sections.push(section);
+    }
+    section.transactions.push(transaction);
+    section.total += signedAmount(transaction);
+  }
+  return sections;
+};

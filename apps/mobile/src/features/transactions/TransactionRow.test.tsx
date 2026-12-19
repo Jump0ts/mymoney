@@ -28,7 +28,7 @@ describe('TransactionRow', () => {
 
     expect(screen.getByText('Supermercado')).toBeTruthy();
     expect(screen.getByText('Alimentación')).toBeTruthy();
-    expect(screen.getByText(/^-.*42,50/)).toBeTruthy();
+    expect(screen.getByText(/^−.*42,50/)).toBeTruthy();
   });
 
   it('usa el nombre de la categoria cuando no hay descripcion, y muestra el importe en positivo si es un ingreso', () => {
@@ -38,47 +38,28 @@ describe('TransactionRow', () => {
     expect(screen.getByText(/^\+.*42,50/)).toBeTruthy();
   });
 
-  it('llama a onEdit con el movimiento al pulsar el icono de editar', () => {
+  it('tocar la fila edita el movimiento', () => {
     const onEdit = jest.fn();
     render(<TransactionRow transaction={expenseTransaction} onEdit={onEdit} onDelete={jest.fn()} />);
 
-    fireEvent.press(screen.getByTestId('transaction-row-edit'));
+    fireEvent.press(screen.getByTestId('transaction-row'));
 
     expect(onEdit).toHaveBeenCalledWith(expenseTransaction);
   });
 
-  it('llama a onDelete con el movimiento al pulsar el icono de borrar', () => {
+  it('borrar esta tambien como accion de accesibilidad (el gesto no lo alcanza un lector de pantalla)', () => {
     const onDelete = jest.fn();
     render(<TransactionRow transaction={expenseTransaction} onEdit={jest.fn()} onDelete={onDelete} />);
 
-    fireEvent.press(screen.getByTestId('transaction-row-delete'));
+    fireEvent(screen.getByTestId('transaction-row'), 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
 
     expect(onDelete).toHaveBeenCalledWith(expenseTransaction);
   });
 
-  it('se desvanece cuando isDeleting es true', () => {
-    render(
-      <TransactionRow transaction={expenseTransaction} onEdit={jest.fn()} onDelete={jest.fn()} isDeleting />,
-    );
-
-    const wrapper = screen.getByTestId('transaction-row-fade');
-    const flatStyle = Object.assign({}, ...[wrapper.props.style].flat().filter(Boolean));
-    expect(flatStyle.opacity).toBe(0);
-  });
-
-  it('tiene accessibilityLabel descriptivo en editar y borrar', () => {
+  it('anuncia descripcion, tipo e importe', () => {
     render(<TransactionRow transaction={expenseTransaction} onEdit={jest.fn()} onDelete={jest.fn()} />);
 
-    expect(screen.getByLabelText('Editar Supermercado')).toBeTruthy();
-    expect(screen.getByLabelText('Borrar Supermercado')).toBeTruthy();
-  });
-
-  it('no se desvanece por defecto', () => {
-    render(<TransactionRow transaction={expenseTransaction} onEdit={jest.fn()} onDelete={jest.fn()} />);
-
-    const wrapper = screen.getByTestId('transaction-row-fade');
-    const flatStyle = Object.assign({}, ...[wrapper.props.style].flat().filter(Boolean));
-    expect(flatStyle.opacity).toBe(1);
+    expect(screen.getByTestId('transaction-row').props.accessibilityLabel).toMatch(/^Supermercado, gasto de 42,50/);
   });
 });
 
@@ -122,21 +103,8 @@ describe('TransactionRow - linea del presupuesto', () => {
 });
 
 describe('TransactionRow - pantallas estrechas', () => {
-  it('la fecha va en una sola linea (antes se partia en "07 / oct / 2026")', () => {
-    render(<TransactionRow transaction={expenseTransaction} onEdit={jest.fn()} onDelete={jest.fn()} />);
-
-    const date = screen.getByText(/oct|may/i, { exact: false });
-    expect(date.props.numberOfLines).toBe(1);
-  });
-
-  it('la categoria y la fecha pueden pasar a dos lineas en vez de comprimirse', () => {
-    const meta = StyleSheet.flatten(styles.rowMeta);
-    const info = StyleSheet.flatten(styles.rowInfo);
-
-    expect(meta.flexWrap).toBe('wrap');
-    expect(StyleSheet.flatten(styles.date).flexShrink).toBe(0);
-    // minWidth 0 deja que la informacion encoja en vez de empujar el importe y los botones.
-    expect(info.minWidth).toBe(0);
+  it('la informacion puede encoger en vez de empujar el importe (minWidth 0)', () => {
+    expect(StyleSheet.flatten(styles.rowInfo).minWidth).toBe(0);
   });
 });
 
@@ -148,8 +116,10 @@ describe('TransactionRow - reembolso', () => {
     render(<TransactionRow transaction={refund} onEdit={jest.fn()} onDelete={jest.fn()} />);
 
     expect(screen.getByText(/^\+/)).toBeTruthy();
-    expect(screen.queryByText(/^-/)).toBeNull();
-    expect(normalized(screen.getByLabelText(/^Reembolso de 25/).props.accessibilityLabel)).toBe('Reembolso de 25,00 €');
+    expect(screen.queryByText(/^−/)).toBeNull();
+    expect(normalized(screen.getByTestId('transaction-row').props.accessibilityLabel)).toBe(
+      'Supermercado, reembolso de 25,00 €',
+    );
   });
 
   it('sigue en su categoria de gasto', () => {
@@ -161,7 +131,7 @@ describe('TransactionRow - reembolso', () => {
   it('un gasto normal sigue con su signo menos y sin etiqueta de reembolso', () => {
     render(<TransactionRow transaction={expenseTransaction} onEdit={jest.fn()} onDelete={jest.fn()} />);
 
-    expect(screen.getByText(/^-/)).toBeTruthy();
-    expect(screen.queryByLabelText(/^Reembolso de/)).toBeNull();
+    expect(screen.getByText(/^−/)).toBeTruthy();
+    expect(screen.getByTestId('transaction-row').props.accessibilityLabel).not.toMatch(/reembolso/);
   });
 });

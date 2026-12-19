@@ -1,4 +1,4 @@
-import { formatDate, formatMoney, formatMonthLabel } from './format';
+import { formatDate, formatDayLabel, formatMoney, formatMonthLabel } from './format';
 
 describe('formatMoney', () => {
   it('formatea un número como euros', () => {
@@ -22,5 +22,18 @@ describe('formatMonthLabel', () => {
   it('capitaliza el mes abreviado', () => {
     const label = formatMonthLabel('2026-01');
     expect(label[0]).toBe(label[0].toUpperCase());
+  });
+});
+
+describe('formatDayLabel', () => {
+  const today = new Date(2026, 11, 19, 15, 0);
+
+  it('hoy y ayer se nombran', () => {
+    expect(formatDayLabel('2026-12-19', today)).toBe('Hoy');
+    expect(formatDayLabel('2026-12-18', today)).toBe('Ayer');
+  });
+
+  it('el resto lleva dia de la semana y numero, con mayuscula inicial', () => {
+    expect(formatDayLabel('2026-12-16', today)).toMatch(/^Miércoles,? 16$/);
   });
 });

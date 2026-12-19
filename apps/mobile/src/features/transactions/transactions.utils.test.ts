@@ -1,6 +1,14 @@
 import type { AddTransactionFormValues } from './transactions.schema';
-import { toCreateInput, toExpenseSlices, toNewExpenseDefaults, toUpdateInput } from './transactions.utils';
-import type { CategoryBreakdown } from './transactions.types';
+import {
+  getDailyAllowance,
+  groupByDay,
+  percentChange,
+  toCreateInput,
+  toNewExpenseDefaults,
+  topExpenseCategories,
+  toUpdateInput,
+} from './transactions.utils';
+import type { Transaction } from './transactions.types';
 
 const expense: AddTransactionFormValues = {
   type: 'EXPENSE',
@@ -151,28 +159,75 @@ describe('reembolso que sale de un grupo del presupuesto', () => {
   });
 });
 
-describe('toExpenseSlices', () => {
-  const row = (categoryId: string, type: 'EXPENSE' | 'INCOME', total: number): CategoryBreakdown => ({
-    categoryId,
-    categoryName: categoryId,
-    color: '#112233',
+describe('getDailyAllowance', () => {
+  const today = new Date(2026, 11, 19, 10, 0);
+
+  it('reparte el saldo entre los dias que quedan del mes, contando hoy', () => {
+    expect(getDailyAllowance(1300, { year: 2026, month: 12 }, today)).toEqual({ perDay: 100, daysLeft: 13 });
+  });
+
+  it('no reparte nada en otro mes ni con el saldo en rojo', () => {
+    expect(getDailyAllowance(1300, { year: 2026, month: 11 }, today)).toBeNull();
+    expect(getDailyAllowance(-5, { year: 2026, month: 12 }, today)).toBeNull();
+  });
+});
+
+describe('percentChange', () => {
+  it('redondea la variacion respecto al mes anterior', () => {
+    expect(percentChange(92, 100)).toBe(-8);
+    expect(percentChange(100, 100)).toBe(0);
+  });
+
+  it('sin mes anterior con que comparar devuelve null', () => {
+    expect(percentChange(50, 0)).toBeNull();
+  });
+});
+
+describe('topExpenseCategories', () => {
+  const breakdown = (categoryName: string, total: number, type: 'EXPENSE' | 'INCOME' = 'EXPENSE') => ({
+    categoryId: categoryName,
+    categoryName,
+    color: '#000000',
     type,
     total,
   });
 
-  it('solo dibuja gastos y pasa el color por la funcion que le den', () => {
-    const slices = toExpenseSlices([row('ocio', 'EXPENSE', 25), row('nomina', 'INCOME', 1800)], (c) => c.toLowerCase() + '!');
+  it('ordena de mas a menos gastado, ignora ingresos y netos negativos y calcula la parte de cada una', () => {
+    const top = topExpenseCategories(
+      [breakdown('Ocio', 25), breakdown('Casa', 75), breakdown('Nomina', 2000, 'INCOME'), breakdown('Reembolso', -10)],
+      5,
+    );
 
-    expect(slices).toEqual([{ label: 'ocio', value: 25, color: '#112233!' }]);
+    expect(top.map((c) => c.categoryName)).toEqual(['Casa', 'Ocio']);
+    expect(top[0].share).toBeCloseTo(0.75);
   });
 
-  it('el total de una categoria ya viene neto de reembolsos: la cena de 50 con 25 de vuelta pesa 25', () => {
-    expect(toExpenseSlices([row('ocio', 'EXPENSE', 25)], (c) => c)[0].value).toBe(25);
+  it('corta en el limite pero la parte se calcula sobre el total', () => {
+    const top = topExpenseCategories([breakdown('A', 50), breakdown('B', 30), breakdown('C', 20)], 1);
+
+    expect(top).toHaveLength(1);
+    expect(top[0].share).toBeCloseTo(0.5);
+  });
+});
+
+describe('groupByDay', () => {
+  const tx = (id: string, occurredAt: Date, type: 'EXPENSE' | 'INCOME', amount: string) =>
+    ({ id, type, amount, occurredAt: occurredAt.toISOString() }) as Transaction;
+
+  it('agrupa los consecutivos del mismo dia y suma el total con signo (reembolso suma)', () => {
+    const sections = groupByDay([
+      tx('1', new Date(2026, 11, 19, 18), 'EXPENSE', '42.18'),
+      tx('2', new Date(2026, 11, 19, 9), 'EXPENSE', '-3.60'),
+      tx('3', new Date(2026, 11, 18, 12), 'INCOME', '2140'),
+    ]);
+
+    expect(sections.map((s) => s.dateKey)).toEqual(['2026-12-19', '2026-12-18']);
+    expect(sections[0].transactions.map((t) => t.id)).toEqual(['1', '2']);
+    expect(sections[0].total).toBeCloseTo(-38.58);
+    expect(sections[1].total).toBe(2140);
   });
 
-  it('una categoria con mas reembolsos que gastos (cero o negativa) no tiene porcion', () => {
-    const slices = toExpenseSlices([row('ocio', 'EXPENSE', -20), row('casa', 'EXPENSE', 0), row('ropa', 'EXPENSE', 10)], (c) => c);
-
-    expect(slices.map((s) => s.label)).toEqual(['ropa']);
+  it('sin movimientos no hay secciones', () => {
+    expect(groupByDay([])).toEqual([]);
   });
 });
