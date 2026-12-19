@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 
+import { AddTabButton } from '@/components/AddTabButton';
 import { tabBarLabelStyle } from '@/constants/tab-bar';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -11,7 +12,7 @@ const TabsLayout = () => {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: theme.primary,
+        tabBarActiveTintColor: theme.text,
         tabBarInactiveTintColor: theme.textSecondary,
         tabBarStyle: { backgroundColor: theme.backgroundElement, borderTopColor: theme.border },
         tabBarLabelStyle,
@@ -30,18 +31,12 @@ const TabsLayout = () => {
           tabBarIcon: ({ color, size }) => <Feather name="list" color={color} size={size} />,
         }}
       />
+      <Tabs.Screen name="add" options={{ title: 'Añadir', tabBarButton: () => <AddTabButton /> }} />
       <Tabs.Screen
         name="budgets"
         options={{
           title: 'Presupuesto',
-          tabBarIcon: ({ color, size }) => <Feather name="clipboard" color={color} size={size} />,
-        }}
-      />
-      <Tabs.Screen
-        name="categories"
-        options={{
-          title: 'Categorías',
-          tabBarIcon: ({ color, size }) => <Feather name="tag" color={color} size={size} />,
+          tabBarIcon: ({ color, size }) => <Feather name="pie-chart" color={color} size={size} />,
         }}
       />
       <Tabs.Screen

@@ -35,3 +35,16 @@ describe('Button', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 });
+
+describe('Button (colores)', () => {
+  const flat = (node: ReturnType<typeof screen.getByText>) =>
+    Object.assign({}, ...[node.props.style].flat(Infinity).filter(Boolean));
+
+  it('el secundario es un contorno sin relleno', () => {
+    render(<Button label="Cancelar" variant="secondary" onPress={jest.fn()} />);
+    const style = flat(screen.getByLabelText('Cancelar'));
+
+    expect(style.backgroundColor).toBe('transparent');
+    expect(style.borderWidth).toBeGreaterThan(0);
+  });
+});

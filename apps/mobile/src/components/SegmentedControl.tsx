@@ -61,7 +61,7 @@ export const SegmentedControl = <T extends string | undefined>({
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
-      style={[styles.container, { backgroundColor: theme.backgroundElement }]}>
+      style={[styles.container, { backgroundColor: theme.backgroundSelected }]}>
       <Animated.View style={[styles.pill, { backgroundColor: theme.primary }, pillStyle]} />
       {options.map((option, index) => {
         const active = option.value === value;

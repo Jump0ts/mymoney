@@ -14,7 +14,7 @@ export const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  title: { fontSize: 28, lineHeight: 34 },
+  title: { fontSize: 28, lineHeight: 34, letterSpacing: -0.56 },
   addButton: {
     width: 44,
     height: 44,

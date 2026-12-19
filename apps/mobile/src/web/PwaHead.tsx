@@ -2,7 +2,7 @@
 // en Node durante el renderizado estatico: este modulo no puede importar 'react-native' ni theme.ts.
 // Los colores deben mantenerse en sincronia manual con Colors.*.background en constants/theme.ts
 // (lo comprueba src/web/pwa.test.ts).
-export const PWA_THEME_COLOR = { light: '#F7F7FA', dark: '#0D0E12' } as const;
+export const PWA_THEME_COLOR = { light: '#F4F2EE', dark: '#0F0F12' } as const;
 
 const PwaHead = () => (
   <>
