@@ -20,12 +20,12 @@
     "@prisma/client": "^6.3.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
-    "dotenv": "^18.0.9",
+    "dotenv": "^18.0.10",
     "express": "^4.21.2",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
     "prisma": "^6.3.0",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -38,9 +38,9 @@
     "@eslint/js": "^9.18.0",
     "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^9.18.0",
-    "supertest": "^7.3.1",
+    "supertest": "^7.3.2",
     "typescript": "^5.7.3",
-    "typescript-eslint": "^8.72.1",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^4.1.12"
   },
   "prisma": {
