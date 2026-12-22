@@ -11,6 +11,7 @@ beforeEach(async () => {
   await prisma.budgetMonth.deleteMany();
   await prisma.budgetGroup.deleteMany();
   await prisma.transaction.deleteMany();
+  await prisma.favorite.deleteMany();
   await prisma.category.deleteMany();
   await prisma.savedColor.deleteMany();
   await prisma.user.deleteMany();

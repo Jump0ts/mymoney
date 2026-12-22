@@ -7,6 +7,9 @@ import {
   toNewExpenseDefaults,
   topExpenseCategories,
   toUpdateInput,
+  pressAmountKey,
+  recentCategoryIds,
+  shortlistCategories,
 } from './transactions.utils';
 import type { Transaction } from './transactions.types';
 
@@ -229,5 +232,44 @@ describe('groupByDay', () => {
 
   it('sin movimientos no hay secciones', () => {
     expect(groupByDay([])).toEqual([]);
+  });
+});
+
+describe('pressAmountKey', () => {
+  it('se teclea en centimos', () => {
+    expect((['1', '2', '8', '0'] as const).reduce(pressAmountKey, '')).toBe('12,80');
+    expect((['5', '00'] as const).reduce(pressAmountKey, '')).toBe('5,00');
+  });
+
+  it('borrar quita la ultima cifra y acaba en vacio, no en 0,00', () => {
+    expect(pressAmountKey('12,80', 'back')).toBe('1,28');
+    expect(pressAmountKey('0,01', 'back')).toBe('');
+    expect(pressAmountKey('', 'back')).toBe('');
+    expect(pressAmountKey('', '00')).toBe('');
+  });
+
+  it('sigue desde un importe escrito a mano y no pasa del millon', () => {
+    expect(pressAmountKey('12,5', '0')).toBe('125,00');
+    expect(pressAmountKey('texto', '3')).toBe('0,03');
+    expect(pressAmountKey('999999,99', '9')).toBe('999999,99');
+  });
+});
+
+describe('categorias recientes', () => {
+  const cats = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id }));
+  const ids = (list: { id: string }[]) => list.map((c) => c.id).join('');
+
+  it('salen de los ultimos movimientos, sin repetir', () => {
+    const used = (id: string) => ({ category: { id } }) as Transaction;
+    expect(recentCategoryIds([used('b'), used('a'), used('b')])).toEqual(['b', 'a']);
+  });
+
+  it('van delante, hasta el limite, y la elegida sale siempre', () => {
+    expect(ids(shortlistCategories(cats, ['e', 'otra', 'c'], '', 3))).toBe('eca');
+    expect(ids(shortlistCategories(cats, ['e', 'c'], 'f', 3))).toBe('ecaf');
+  });
+
+  it('si solo sobraria una, se ensenan todas', () => {
+    expect(ids(shortlistCategories(cats, ['e'], '', 5))).toBe('eabcdf');
   });
 });

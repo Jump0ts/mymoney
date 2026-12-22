@@ -37,6 +37,8 @@ interface BudgetLinkPickerProps {
   onGroupChange?: (groupId: string) => void;
   // Linea que nacio con este gasto y lo sigue (si cambia de mes se rehace en el nuevo): nunca se quita sola.
   ownLineId?: string;
+  // La lista se abre o se cierra (el formulario esconde su teclado para dejarle sitio).
+  onExpandedChange?: (expanded: boolean) => void;
 }
 
 // Elige de donde sale este gasto en el presupuesto del mes: una linea que ya existe (solo salen lineas de gasto, no
@@ -53,12 +55,17 @@ export const BudgetLinkPicker = ({
   groupValue = null,
   onGroupChange,
   ownLineId,
+  onExpandedChange,
 }: BudgetLinkPickerProps) => {
   const theme = useTheme();
   // Una linea de reembolso se guarda con importe negativo; al enlazar un reembolso se ofrece y se rellena lo que te
   // devuelven, sin signo.
   const plannedOf = (amount: string) => (refund ? amount.replace(/^-/, '') : amount);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpandedState] = useState(false);
+  const setExpanded = (next: boolean) => {
+    setExpandedState(next);
+    onExpandedChange?.(next);
+  };
   const { data, isLoading, isError, isFetching } = useBudgetMonth(month);
 
   // Un mes futuro sin guardar aun no tiene lineas reales: no se puede enlazar a ellas.
@@ -120,7 +127,7 @@ export const BudgetLinkPicker = ({
         accessibilityLabel={`Línea del presupuesto: ${summary}`}
         accessibilityState={{ expanded }}
         testID="budget-link-toggle"
-        onPress={() => setExpanded((open) => !open)}
+        onPress={() => setExpanded(!expanded)}
         style={styles.toggle}>
         <Feather name="link" size={18} color={linked ? theme.primary : theme.textSecondary} />
         <ThemedText numberOfLines={1} themeColor={linked ? 'text' : 'textSecondary'} style={styles.toggleText}>

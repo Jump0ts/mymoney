@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { Duration, EASE_OUT_CSS } from '@/constants/motion';
@@ -16,6 +16,18 @@ interface AnimatedPressableProps extends Omit<PressableProps, 'style'> {
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
 }
+
+// react-native-web ignora accessibilityState: sin esto, en la web el lector de pantalla no sabe que opcion esta elegida
+// ni si un panel esta abierto. En un radio lo elegido es aria-checked y en un boton, aria-pressed.
+export const webAriaState = ({ accessibilityRole, accessibilityState }: PressableProps) => {
+  if (Platform.OS !== 'web' || !accessibilityState) return undefined;
+  const { selected, expanded, busy } = accessibilityState;
+  return {
+    [accessibilityRole === 'radio' ? 'aria-checked' : 'aria-pressed']: selected,
+    'aria-expanded': expanded,
+    'aria-busy': busy,
+  };
+};
 
 // Feedback al pulsar para toda la app: encoge un 3% en 120ms. Es el techo
 // recomendado para algo que se toca decenas de veces por sesion (ver
@@ -38,6 +50,7 @@ export const AnimatedPressable = ({
     <AnimatedPressableHost
       hitSlop={8}
       pressRetentionOffset={12}
+      {...webAriaState(props)}
       {...props}
       disabled={disabled}
       onPressIn={(event) => {
