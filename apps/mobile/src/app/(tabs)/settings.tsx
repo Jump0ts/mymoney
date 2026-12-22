@@ -53,6 +53,18 @@ const SettingsScreen = () => {
               <ThemedText style={styles.rowLabel}>Categorías</ThemedText>
               <Feather name="chevron-right" size={20} color={theme.textSecondary} />
             </AnimatedPressable>
+            <AnimatedPressable
+              accessibilityRole="button"
+              accessibilityLabel="Recurrentes"
+              accessibilityHint="Suscripciones y recibos que se repiten"
+              onPress={() => router.push('/recurring')}
+              style={styles.row}>
+              <View style={[styles.rowIcon, { backgroundColor: theme.backgroundSelected }]}>
+                <Feather name="repeat" size={18} color={theme.text} />
+              </View>
+              <ThemedText style={styles.rowLabel}>Recurrentes</ThemedText>
+              <Feather name="chevron-right" size={20} color={theme.textSecondary} />
+            </AnimatedPressable>
           </Card>
 
           <Card style={styles.card}>

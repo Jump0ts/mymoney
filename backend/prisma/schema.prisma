@@ -12,6 +12,12 @@ enum TransactionType {
   EXPENSE
 }
 
+enum RecurringFrequency {
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
 model User {
   id            String        @id @default(cuid())
   name          String
@@ -26,6 +32,7 @@ model User {
   budgetEntries BudgetEntry[]
   savedColors   SavedColor[]
   favorites     Favorite[]
+  recurrings    Recurring[]
 }
 
 model Category {
@@ -39,6 +46,7 @@ model Category {
   createdAt    DateTime        @default(now())
   transactions Transaction[]
   favorites    Favorite[]
+  recurrings   Recurring[]
 
   @@unique([userId, name, type])
   @@index([userId])
@@ -183,4 +191,26 @@ model Favorite {
 
   @@unique([userId, categoryId, amount, description])
   @@index([categoryId])
+}
+
+// Gasto que se repite (una suscripcion, un recibo). Al llegar `nextDate` se crea su movimiento, solo (autoPost) o cuando
+// el usuario lo confirma, y la fecha pasa a la siguiente. Privado de cada usuario; su categoria es siempre de gasto.
+model Recurring {
+  id         String             @id @default(cuid())
+  user       User               @relation(fields: [userId], references: [id])
+  userId     String
+  category   Category           @relation(fields: [categoryId], references: [id])
+  categoryId String
+  name       String
+  amount     Decimal            @db.Decimal(12, 2)
+  frequency  RecurringFrequency
+  nextDate   DateTime           @db.Date
+  // Dia del mes en que se cobra de verdad: uno del 31 pasa por el 28 de febrero y vuelve al 31 en marzo.
+  anchorDay  Int
+  autoPost   Boolean            @default(true)
+  createdAt  DateTime           @default(now())
+
+  @@index([userId, nextDate])
+  @@index([categoryId])
+  @@index([autoPost, nextDate])
 }

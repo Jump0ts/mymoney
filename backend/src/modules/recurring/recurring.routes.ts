@@ -1,0 +1,121 @@
+import { Router } from "express";
+import { prisma } from "../../prisma.js";
+import { requireAuth } from "../../middleware/auth.js";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import { badRequest, conflict, notFound } from "../../utils/errors.js";
+import { chargeSchema, createRecurringSchema, updateRecurringSchema } from "./recurring.schema.js";
+import { advanceRecurring, postDue } from "./recurring.service.js";
+import { dayKey, todayIn, toRecurringResponse } from "./recurring.utils.js";
+
+export const recurringRouter = Router();
+recurringRouter.use(requireAuth);
+
+const findOwned = async (id: string, userId: string) => {
+  const recurring = await prisma.recurring.findFirst({ where: { id, userId } });
+  if (!recurring) throw notFound("Gasto recurrente no encontrado");
+  return recurring;
+};
+
+const assertExpenseCategory = async (id: string, userId: string) => {
+  const category = await prisma.category.findFirst({ where: { id, userId } });
+  if (!category) throw notFound("Categoría no encontrada");
+  if (category.type !== "EXPENSE") throw badRequest("Un gasto recurrente necesita una categoría de gasto");
+};
+
+const assertNotPast = (date: Date) => {
+  if (date < todayIn()) throw badRequest("El próximo cargo no puede ser en el pasado");
+};
+
+// Los recurrentes del usuario, por fecha del proximo cargo.
+recurringRouter.get(
+  "/",
+  asyncHandler(async (req, res) => {
+    const recurring = await prisma.recurring.findMany({
+      where: { userId: req.auth!.userId },
+      orderBy: [{ nextDate: "asc" }, { name: "asc" }, { id: "asc" }],
+    });
+    res.json({ recurring: recurring.map(toRecurringResponse) });
+  }),
+);
+
+recurringRouter.post(
+  "/",
+  asyncHandler(async (req, res) => {
+    const body = createRecurringSchema.parse(req.body);
+    const userId = req.auth!.userId;
+    await assertExpenseCategory(body.categoryId, userId);
+    assertNotPast(body.nextDate);
+
+    const created = await prisma.recurring.create({
+      data: { ...body, userId, anchorDay: body.nextDate.getUTCDate() },
+    });
+    // Si se cobra hoy se apunta ya, sin esperar a la pasada de cada hora.
+    res.status(201).json({ recurring: toRecurringResponse(await postDue(created)) });
+  }),
+);
+
+recurringRouter.patch(
+  "/:id",
+  asyncHandler(async (req, res) => {
+    const body = updateRecurringSchema.parse(req.body);
+    const userId = req.auth!.userId;
+    const existing = await findOwned(req.params.id, userId);
+    if (body.categoryId) await assertExpenseCategory(body.categoryId, userId);
+
+    // Mandar la misma fecha no la cambia: uno del 31 que ahora cae en 28 de febrero sigue siendo del 31, y uno por
+    // confirmar con fecha pasada se puede editar sin moverlo.
+    const dateChanged = body.nextDate !== undefined && dayKey(body.nextDate) !== dayKey(existing.nextDate);
+    if (dateChanged) assertNotPast(body.nextDate!);
+    const frequencyChanged = body.frequency !== undefined && body.frequency !== existing.frequency;
+
+    const updated = await prisma.recurring.update({
+      where: { id: existing.id },
+      data: {
+        ...body,
+        ...((dateChanged || frequencyChanged) && { anchorDay: (body.nextDate ?? existing.nextDate).getUTCDate() }),
+      },
+    });
+    res.json({ recurring: toRecurringResponse(await postDue(updated)) });
+  }),
+);
+
+const ALREADY_DONE = "Ese cargo ya estaba apuntado o saltado";
+
+// Confirma un cargo que ya ha llegado: crea su movimiento y pasa al siguiente.
+recurringRouter.post(
+  "/:id/confirm",
+  asyncHandler(async (req, res) => {
+    const { date } = chargeSchema.parse(req.body);
+    const recurring = await findOwned(req.params.id, req.auth!.userId);
+    if (dayKey(recurring.nextDate) !== dayKey(date)) throw conflict(ALREADY_DONE);
+    if (recurring.nextDate > todayIn()) throw badRequest("Ese cargo todavía no ha llegado");
+
+    const next = await advanceRecurring(recurring, { post: true });
+    if (!next) throw conflict(ALREADY_DONE);
+    res.json({ recurring: toRecurringResponse(next) });
+  }),
+);
+
+// Salta el proximo cargo (este mes no se cobra) sin crear movimiento.
+recurringRouter.post(
+  "/:id/skip",
+  asyncHandler(async (req, res) => {
+    const { date } = chargeSchema.parse(req.body);
+    const recurring = await findOwned(req.params.id, req.auth!.userId);
+    if (dayKey(recurring.nextDate) !== dayKey(date)) throw conflict(ALREADY_DONE);
+
+    const next = await advanceRecurring(recurring, { post: false });
+    if (!next) throw conflict(ALREADY_DONE);
+    res.json({ recurring: toRecurringResponse(next) });
+  }),
+);
+
+// Deja de repetirse; los movimientos ya apuntados se quedan.
+recurringRouter.delete(
+  "/:id",
+  asyncHandler(async (req, res) => {
+    const recurring = await findOwned(req.params.id, req.auth!.userId);
+    await prisma.recurring.delete({ where: { id: recurring.id } });
+    res.status(204).send();
+  }),
+);

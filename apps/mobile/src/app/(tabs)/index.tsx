@@ -16,6 +16,7 @@ import { CONTENT_FADE_IN } from '@/constants/motion';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { BalanceHero } from '@/features/transactions/BalanceHero';
 import { CategoryBars } from '@/features/transactions/CategoryBars';
+import { RecurringNotices } from '@/features/recurring/RecurringNotices';
 import { TransactionRow } from '@/features/transactions/TransactionRow';
 import { TransactionRowSkeleton } from '@/features/transactions/TransactionRowSkeleton';
 import type { Transaction } from '@/features/transactions/transactions.types';
@@ -84,6 +85,8 @@ const DashboardScreen = () => {
           </View>
 
           <BalanceHero summary={summary} selected={selected} isLoading={isLoading} />
+
+          <RecurringNotices limit={2} />
 
           <View style={styles.totalsRow}>
             {totals.map((total) => (
