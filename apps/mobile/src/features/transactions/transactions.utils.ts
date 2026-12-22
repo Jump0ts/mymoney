@@ -1,3 +1,4 @@
+import type { AmountKey } from '@/components/AmountKeypad';
 import { formatDateKey, parseDateKey, type YearMonth } from '@/utils/date';
 import type { AddTransactionFormValues } from './transactions.schema';
 import type { CategoryBreakdown, Transaction } from './transactions.types';
@@ -97,4 +98,34 @@ export const groupByDay = (transactions: Transaction[]): DaySection[] => {
     section.total += signedAmount(transaction);
   }
   return sections;
+};
+
+const MAX_CENTS = 100_000_000;
+
+// Texto del importe tras pulsar una tecla: se teclea en centimos, asi que las cifras entran por la derecha
+// ("" -> 1 -> "0,01" -> 8 -> "0,18"). Parte del valor que haya, aunque se escribiera a mano ("12,5" es 12,50).
+export const pressAmountKey = (text: string, key: AmountKey): string => {
+  const cents = Math.round(Number(text.replace(',', '.')) * 100) || 0;
+  const next = Number(key === 'back' ? String(cents).slice(0, -1) : `${cents}${key}`);
+  if (next > MAX_CENTS) return text;
+  return next > 0 ? (next / 100).toFixed(2).replace('.', ',') : '';
+};
+
+// Categorias de los ultimos movimientos, de la usada mas recientemente a la menos y sin repetir.
+export const recentCategoryIds = (transactions: Transaction[]): string[] => [
+  ...new Set(transactions.map((transaction) => transaction.category.id)),
+];
+
+// Las primeras `limit` categorias, con las recientes delante. La elegida sale siempre, y si solo quedaria una fuera se
+// ensenan todas: el boton "Mas" ocuparia lo mismo que ella.
+export const shortlistCategories = <T extends { id: string }>(
+  categories: T[],
+  recentIds: string[],
+  selectedId: string,
+  limit: number,
+): T[] => {
+  const recent = recentIds.flatMap((id) => categories.filter((category) => category.id === id));
+  const ordered = [...recent, ...categories.filter((category) => !recentIds.includes(category.id))];
+  if (ordered.length <= limit + 1) return ordered;
+  return ordered.filter((category, index) => index < limit || category.id === selectedId);
 };

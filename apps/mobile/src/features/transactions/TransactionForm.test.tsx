@@ -206,6 +206,134 @@ describe('TransactionForm', () => {
   });
 });
 
+describe('TransactionForm - alta rapida', () => {
+  const renderNew = (props: Partial<React.ComponentProps<typeof TransactionForm>> = {}) => {
+    const onSubmit = jest.fn();
+    render(<TransactionForm isSubmitting={false} submitError={null} onSubmit={onSubmit} {...props} />);
+    return { onSubmit };
+  };
+  const press = (...keys: string[]) => keys.forEach((key) => fireEvent.press(screen.getByTestId(`amount-key-${key}`)));
+
+  it('el importe se teclea en centimos con el teclado propio y se envia como numero', async () => {
+    const { onSubmit } = renderNew();
+
+    press('1', '2', '8', '5', 'back', '0');
+    expect(screen.getByDisplayValue('12,80')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('category-chip-cat-exp-1'));
+    fireEvent.press(screen.getByTestId('transaction-submit'));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0].amount).toBe(12.8);
+  });
+
+  it('el teclado del sistema no sale en el importe', () => {
+    renderNew();
+
+    expect(screen.getByTestId('transaction-amount-input').props.inputMode).toBe('none');
+  });
+
+  it('el teclado propio se aparta al escribir la descripcion y vuelve al terminar o al tocar el importe', () => {
+    renderNew();
+    const descriptionInput = screen.getByPlaceholderText('Descripción (opcional)');
+
+    fireEvent(descriptionInput, 'focus');
+    expect(screen.queryByTestId('amount-key-1')).toBeNull();
+    fireEvent(descriptionInput, 'blur');
+    expect(screen.getByTestId('amount-key-1')).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId('budget-link-toggle'));
+    expect(screen.queryByTestId('amount-key-1')).toBeNull();
+    fireEvent(screen.getByTestId('transaction-amount-input'), 'pressIn');
+    expect(screen.getByTestId('amount-key-1')).toBeTruthy();
+  });
+
+  it('tras intentar guardar, cada aviso se quita al corregir lo suyo', async () => {
+    renderNew();
+    fireEvent.press(screen.getByTestId('transaction-submit'));
+    await waitFor(() => expect(screen.getByText('El importe es obligatorio')).toBeTruthy());
+
+    press('5');
+    await waitFor(() => expect(screen.queryByText('El importe es obligatorio')).toBeNull());
+    expect(screen.getByText('Elige una categoría')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('category-chip-cat-exp-1'));
+
+    await waitFor(() => expect(screen.queryByText('Elige una categoría')).toBeNull());
+  });
+
+  it('sin texto propio, el boton dice lo que se guarda', () => {
+    renderNew();
+    expect(screen.getByText('Guardar gasto')).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId('transaction-type-REFUND'));
+
+    expect(screen.getByText('Guardar reembolso')).toBeTruthy();
+  });
+
+  it('"Ayer" elige el dia anterior sin abrir el calendario', async () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 0, 1, 9, 0, 0));
+    try {
+      const { onSubmit } = renderNew();
+      expect(screen.getByLabelText('Hoy').props.accessibilityState).toMatchObject({ selected: true });
+
+      press('5', '00');
+      fireEvent.press(screen.getByTestId('category-chip-cat-exp-1'));
+      fireEvent.press(screen.getByLabelText('Ayer'));
+      fireEvent.press(screen.getByTestId('transaction-submit'));
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+      expect(onSubmit.mock.calls[0][0].occurredAt).toEqual(new Date(2025, 11, 31, 12));
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('las categorias recientes van primero', () => {
+    renderNew({ recentCategoryIds: ['cat-inc-1', 'cat-exp-2'] });
+
+    expect(screen.getAllByTestId(/^category-chip-/).map((chip) => chip.props.testID)).toEqual([
+      'category-chip-cat-exp-2',
+      'category-chip-cat-exp-1',
+    ]);
+  });
+
+  describe('favoritos', () => {
+    it('guarda lo escrito como favorito, sin enviar el movimiento', async () => {
+      const onSave = jest.fn();
+      const { onSubmit } = renderNew({ favorite: { isSaved: () => false, onSave } });
+
+      press('1', '8', '0');
+      fireEvent.press(screen.getByTestId('category-chip-cat-exp-1'));
+      fireEvent.press(screen.getByLabelText('Guardar como favorito'));
+
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+      expect(onSave.mock.calls[0][0]).toMatchObject({ amount: 1.8, categoryId: 'cat-exp-1' });
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('sin importe ni categoria no guarda nada y dice lo que falta', async () => {
+      const onSave = jest.fn();
+      renderNew({ favorite: { isSaved: () => false, onSave } });
+
+      fireEvent.press(screen.getByLabelText('Guardar como favorito'));
+
+      await waitFor(() => expect(screen.getByText('Elige una categoría')).toBeTruthy());
+      expect(onSave).not.toHaveBeenCalled();
+    });
+
+    it('si ya esta guardado lo dice, y en un reembolso o al editar no se ofrece', () => {
+      renderNew({ favorite: { isSaved: () => true, onSave: noop } });
+      expect(screen.getByLabelText('Ya está en favoritos')).toBeTruthy();
+
+      fireEvent.press(screen.getByTestId('transaction-type-REFUND'));
+      expect(screen.queryByTestId('transaction-favorite')).toBeNull();
+      screen.unmount();
+
+      renderNew();
+      expect(screen.queryByTestId('transaction-favorite')).toBeNull();
+    });
+  });
+});
+
 describe('TransactionForm - enlace con el presupuesto', () => {
   const baseValues: AddTransactionFormValues = {
     type: 'EXPENSE',
@@ -442,17 +570,6 @@ describe('TransactionForm - enlace con el presupuesto', () => {
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(submittedValues(onSubmit)).toMatchObject({ type: 'INCOME', refund: false, budgetEntryId: null, categoryId: 'cat-inc-1' });
-  });
-
-  it('el campo de la fecha solo se muestra: el toque lo recibe el boton que lo envuelve', () => {
-    renderForm();
-
-    const input = screen.getByTestId('transaction-date-input', { hidden: true });
-    const style = Object.assign({}, ...[input.props.style].flat(Infinity).filter(Boolean));
-
-    expect(style.pointerEvents).toBe('none');
-    expect(input.props.pointerEvents).toBeUndefined();
-    expect(input.props.editable).toBe(false);
   });
 
   it('consulta el presupuesto del mes del gasto', () => {

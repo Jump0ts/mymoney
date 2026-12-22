@@ -25,6 +25,7 @@ model User {
   budgetMonths  BudgetMonth[]
   budgetEntries BudgetEntry[]
   savedColors   SavedColor[]
+  favorites     Favorite[]
 }
 
 model Category {
@@ -37,6 +38,7 @@ model Category {
   type         TransactionType
   createdAt    DateTime        @default(now())
   transactions Transaction[]
+  favorites    Favorite[]
 
   @@unique([userId, name, type])
   @@index([userId])
@@ -164,4 +166,21 @@ model SavedColor {
   createdAt DateTime @default(now())
 
   @@unique([userId, hex])
+}
+
+// Movimiento que el usuario repite mucho ("Café, 1,80 €") y quiere apuntar de un toque. Es privado de cada usuario. No
+// lleva tipo: es el de su categoria. Si la categoria se borra, el favorito se va con ella.
+model Favorite {
+  id          String   @id @default(cuid())
+  user        User     @relation(fields: [userId], references: [id])
+  userId      String
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  categoryId  String
+  amount      Decimal  @db.Decimal(12, 2)
+  // Vacia y no null: asi la restriccion de abajo tambien impide repetir un favorito sin descripcion.
+  description String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, categoryId, amount, description])
+  @@index([categoryId])
 }
