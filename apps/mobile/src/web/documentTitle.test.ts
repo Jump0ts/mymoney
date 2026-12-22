@@ -6,6 +6,7 @@ describe('pageTitle', () => {
     ['/transactions', 'Movimientos · MyMoney'],
     ['/budgets', 'Presupuesto · MyMoney'],
     ['/categories', 'Categorías · MyMoney'],
+    ['/analysis', 'Análisis · MyMoney'],
     ['/recurring', 'Recurrentes · MyMoney'],
     ['/recurring-form', 'Gasto recurrente · MyMoney'],
     ['/settings', 'Ajustes · MyMoney'],

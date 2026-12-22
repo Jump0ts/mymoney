@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { monthParamsSchema } from "../budgets/budgets.schema.js";
 
 export const transactionTypeSchema = z.enum(["INCOME", "EXPENSE"]);
 
@@ -46,3 +47,6 @@ export const summaryQuerySchema = z.object({
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
 });
+
+// Sin mes, el ano entero.
+export const exportQuerySchema = monthParamsSchema.partial({ month: true });

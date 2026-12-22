@@ -7,10 +7,12 @@ import { badRequest, notFound } from "../../utils/errors.js";
 import {
   INCOME_POSITIVE,
   createTransactionSchema,
+  exportQuerySchema,
   listTransactionsQuerySchema,
   summaryQuerySchema,
   updateTransactionSchema,
 } from "./transactions.schema.js";
+import { toCsv } from "./transactions.csv.js";
 import type { MonthlyBreakdownRow } from "./transactions.types.js";
 import { ensureMonth, findOwnedGroup } from "../budgets/budgets.service.js";
 import {
@@ -141,6 +143,29 @@ transactionsRouter.get(
         type: row.type,
         total: Number(row.total),
       })),
+    });
+  }),
+);
+
+// Movimientos de un mes, o de todo un ano si no se manda el mes, en CSV. Va dentro de un JSON porque es lo que lee el
+// cliente de la app, que luego guarda o comparte el fichero.
+transactionsRouter.get(
+  "/export",
+  asyncHandler(async (req, res) => {
+    const { year, month } = exportQuerySchema.parse(req.query);
+    const from = new Date(Date.UTC(year, month ? month - 1 : 0, 1));
+    const until = month ? new Date(Date.UTC(year, month, 1)) : new Date(Date.UTC(year + 1, 0, 1));
+
+    const transactions = await prisma.transaction.findMany({
+      where: { userId: req.auth!.userId, occurredAt: { gte: from, lt: until } },
+      include: { category: true },
+      orderBy: [{ occurredAt: "asc" }, { id: "asc" }],
+    });
+
+    res.json({
+      fileName: `mymoney-${year}${month ? `-${String(month).padStart(2, "0")}` : ""}.csv`,
+      count: transactions.length,
+      csv: toCsv(transactions),
     });
   }),
 );
