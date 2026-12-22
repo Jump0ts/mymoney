@@ -65,6 +65,18 @@ const SettingsScreen = () => {
               <ThemedText style={styles.rowLabel}>Recurrentes</ThemedText>
               <Feather name="chevron-right" size={20} color={theme.textSecondary} />
             </AnimatedPressable>
+            <AnimatedPressable
+              accessibilityRole="button"
+              accessibilityLabel="Análisis y exportar"
+              accessibilityHint="En qué gastas más y tus movimientos en CSV"
+              onPress={() => router.push('/analysis')}
+              style={styles.row}>
+              <View style={[styles.rowIcon, { backgroundColor: theme.backgroundSelected }]}>
+                <Feather name="bar-chart-2" size={18} color={theme.text} />
+              </View>
+              <ThemedText style={styles.rowLabel}>Análisis y exportar</ThemedText>
+              <Feather name="chevron-right" size={20} color={theme.textSecondary} />
+            </AnimatedPressable>
           </Card>
 
           <Card style={styles.card}>

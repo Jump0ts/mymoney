@@ -1,6 +1,7 @@
 import type { Recurring } from "@prisma/client";
 import { prisma } from "../../prisma.js";
-import { nextChargeDate, todayIn } from "./recurring.utils.js";
+import { todayIn } from "../../utils/day.js";
+import { nextChargeDate } from "./recurring.utils.js";
 
 const HOUR = 60 * 60 * 1000;
 
