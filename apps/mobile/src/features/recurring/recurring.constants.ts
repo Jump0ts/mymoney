@@ -1,0 +1,17 @@
+import type { SegmentOption } from '@/components/SegmentedControl';
+import type { RecurringFrequency } from './recurring.types';
+
+export const FREQUENCY_LABELS: Record<RecurringFrequency, string> = {
+  WEEKLY: 'Semanal',
+  MONTHLY: 'Mensual',
+  YEARLY: 'Anual',
+};
+
+export const FREQUENCY_OPTIONS: SegmentOption<RecurringFrequency>[] = (
+  Object.keys(FREQUENCY_LABELS) as RecurringFrequency[]
+).map((value) => ({ value, label: FREQUENCY_LABELS[value] }));
+
+export const POST_OPTIONS: SegmentOption<'auto' | 'manual'>[] = [
+  { value: 'auto', label: 'Se apunta solo' },
+  { value: 'manual', label: 'Lo confirmo yo' },
+];

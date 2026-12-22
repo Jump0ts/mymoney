@@ -1,0 +1,73 @@
+import { parseAmountInput } from '@/features/budgets/budgets.utils';
+import { formatDateKey } from '@/utils/date';
+import { formatMonthLabel } from '@/utils/format';
+import type { RecurringFormValues } from './recurring.schema';
+import type { Recurring, RecurringChanges, RecurringFrequency, RecurringInput } from './recurring.types';
+
+const CHARGES_PER_YEAR: Record<RecurringFrequency, number> = { WEEKLY: 52, MONTHLY: 12, YEARLY: 1 };
+
+// Lo que cuestan todos juntos: lo anual repartido entre doce meses y lo semanal, por 52 semanas.
+export const recurringTotals = (items: Recurring[]) => {
+  const yearly = items.reduce((sum, item) => sum + Number(item.amount) * CHARGES_PER_YEAR[item.frequency], 0);
+  return { monthly: yearly / 12, yearly };
+};
+
+const dayNumber = (dateKey: string) => Date.parse(`${dateKey}T00:00:00Z`) / 86_400_000;
+
+// Dias que faltan para el cargo (negativo: ya paso).
+export const daysUntil = (dateKey: string, today: Date = new Date()): number =>
+  dayNumber(dateKey) - dayNumber(formatDateKey(today));
+
+// A partir de aqui "21 dic" podria leerse como el de este ano.
+const YEAR_SHOWN_FROM_DAYS = 300;
+
+// "22" y "dic", para la columna de la fecha; "dic 27" si falta casi un ano.
+export const dayAndMonth = (dateKey: string, today: Date = new Date()) => {
+  const month = formatMonthLabel(dateKey.slice(0, 7)).toLowerCase();
+  const farAway = daysUntil(dateKey, today) >= YEAR_SHOWN_FROM_DAYS;
+  return { day: dateKey.slice(8), month: farAway ? `${month} ${dateKey.slice(2, 4)}` : month };
+};
+
+// "hoy", "mañana", "ayer" o "el 22 dic".
+export const whenLabel = (dateKey: string, today: Date = new Date()): string => {
+  const days = daysUntil(dateKey, today);
+  if (days === 0) return 'hoy';
+  if (days === 1) return 'mañana';
+  if (days === -1) return 'ayer';
+  const { day, month } = dayAndMonth(dateKey, today);
+  return `el ${Number(day)} ${month}`;
+};
+
+// Un cargo que ya ha llegado y espera a que el usuario diga si se ha cobrado.
+export const isWaiting = (item: Recurring, today: Date = new Date()): boolean =>
+  !item.autoPost && daysUntil(item.nextDate, today) <= 0;
+
+// De lo que hay que avisar: lo que espera confirmacion y lo que se cobra hoy o mañana. Llegan ya ordenados por fecha.
+export const recurringNotices = (items: Recurring[], today: Date = new Date()): Recurring[] =>
+  items.filter((item) => daysUntil(item.nextDate, today) <= 1);
+
+export const toRecurringInput = (values: RecurringFormValues): RecurringInput => ({
+  ...values,
+  name: values.name.trim(),
+  // El formulario ya lo ha validado.
+  amount: parseAmountInput(values.amount) ?? 0,
+});
+
+// Quita la fecha si no se ha tocado. El servidor puede haber apuntado el cargo despues de abrir el formulario: mandar de
+// vuelta la fecha vieja lo apuntaria otra vez.
+export const withoutSameDate = (input: RecurringInput, item: Recurring | undefined): RecurringChanges => {
+  const { nextDate, ...rest } = input;
+  return nextDate === item?.nextDate ? rest : input;
+};
+
+export const toRecurringFormValues = (item: Recurring | undefined, today: Date = new Date()): RecurringFormValues =>
+  item
+    ? {
+        name: item.name,
+        amount: String(Number(item.amount)).replace('.', ','),
+        categoryId: item.categoryId,
+        frequency: item.frequency,
+        nextDate: item.nextDate,
+        autoPost: item.autoPost,
+      }
+    : { name: '', amount: '', categoryId: '', frequency: 'MONTHLY', nextDate: formatDateKey(today), autoPost: true };

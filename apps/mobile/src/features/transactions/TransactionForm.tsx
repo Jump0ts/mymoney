@@ -15,8 +15,8 @@ import { MonthYearPicker } from '@/components/MonthYearPicker';
 import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { CategoryChips } from '@/features/categories/CategoryChips';
 import { useCategories } from '@/features/categories/useCategories';
-import { useLegibleColor } from '@/hooks/use-legible-color';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDateKey, type YearMonth } from '@/utils/date';
 import { formatDate } from '@/utils/format';
@@ -78,7 +78,6 @@ export const TransactionForm = ({
   header,
 }: TransactionFormProps) => {
   const theme = useTheme();
-  const legible = useLegibleColor();
   const [showAllCategories, setShowAllCategories] = useState(false);
   // El teclado propio deja su sitio al del sistema (descripcion), al calendario y a la lista del presupuesto.
   const [showKeypad, setShowKeypad] = useState(true);
@@ -234,37 +233,14 @@ export const TransactionForm = ({
             <ThemedText type="small" themeColor="textSecondary">
               Categoría
             </ThemedText>
-            <View accessibilityRole="radiogroup" accessibilityLabel="Categoría" style={styles.chipWrap}>
-              {visibleCategories.map((category) => {
-                const selected = categoryId === category.id;
-                return (
-                  <AnimatedPressable
-                    key={category.id}
-                    accessibilityRole="radio"
-                    accessibilityLabel={category.name}
-                    accessibilityState={{ selected }}
-                    testID={`category-chip-${category.id}`}
-                    hitSlop={0}
-                    onPress={() => {
-                      setValue('categoryId', category.id);
-                      clearErrors('categoryId');
-                      setShowAllCategories(false);
-                    }}
-                    style={[
-                      styles.chip,
-                      selected
-                        ? { backgroundColor: theme.primary, borderColor: theme.primary }
-                        : { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-                    ]}>
-                    <View
-                      style={[styles.dot, { backgroundColor: selected ? theme.primaryText : legible(category.color) }]}
-                    />
-                    <ThemedText type="small" themeColor={selected ? 'primaryText' : 'text'}>
-                      {category.name}
-                    </ThemedText>
-                  </AnimatedPressable>
-                );
-              })}
+            <CategoryChips
+              categories={visibleCategories}
+              value={categoryId}
+              onChange={(id) => {
+                setValue('categoryId', id);
+                clearErrors('categoryId');
+                setShowAllCategories(false);
+              }}>
               {visibleCategories.length < typeCategories.length && (
                 <AnimatedPressable
                   accessibilityRole="button"
@@ -272,13 +248,13 @@ export const TransactionForm = ({
                   testID="category-more"
                   hitSlop={0}
                   onPress={() => setShowAllCategories(true)}
-                  style={[styles.chip, { borderColor: 'transparent' }]}>
+                  style={styles.moreChip}>
                   <ThemedText type="small" themeColor="textSecondary">
                     Más…
                   </ThemedText>
                 </AnimatedPressable>
               )}
-            </View>
+            </CategoryChips>
           </View>
 
           <View style={styles.field}>

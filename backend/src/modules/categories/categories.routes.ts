@@ -68,6 +68,10 @@ categoriesRouter.patch(
       if (usageCount > 0) {
         throw badRequest("No se puede cambiar el tipo de una categoría con movimientos asociados");
       }
+      // Un recurrente es siempre un gasto.
+      if ((await prisma.recurring.count({ where: { categoryId: category.id } })) > 0) {
+        throw badRequest("No se puede cambiar el tipo de una categoría con gastos recurrentes");
+      }
     }
 
     try {
@@ -94,6 +98,9 @@ categoriesRouter.delete(
     const usageCount = await prisma.transaction.count({ where: { categoryId: category.id } });
     if (usageCount > 0) {
       throw badRequest("No se puede borrar una categoría con movimientos asociados");
+    }
+    if ((await prisma.recurring.count({ where: { categoryId: category.id } })) > 0) {
+      throw badRequest("No se puede borrar una categoría con gastos recurrentes");
     }
 
     await prisma.category.delete({ where: { id: category.id } });

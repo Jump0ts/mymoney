@@ -11,11 +11,13 @@ interface CalendarGridProps {
   selectedDate?: string;
   onSelectDate: (dateKey: string) => void;
   maxDate?: Date;
+  // Primer dia que se puede elegir (se compara el dia, no la hora).
+  minDate?: Date;
 }
 
 const WEEKDAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
-export const CalendarGrid = ({ year, month, selectedDate, onSelectDate, maxDate }: CalendarGridProps) => {
+export const CalendarGrid = ({ year, month, selectedDate, onSelectDate, maxDate, minDate }: CalendarGridProps) => {
   const theme = useTheme();
 
   const daysInMonth = new Date(year, month, 0).getDate();
@@ -42,7 +44,7 @@ export const CalendarGrid = ({ year, month, selectedDate, onSelectDate, maxDate 
           const date = new Date(year, month - 1, day);
           const dateKey = formatDateKey(date);
           const isSelected = dateKey === selectedDate;
-          const isDisabled = Boolean(maxDate) && date > (maxDate as Date);
+          const isDisabled = (maxDate !== undefined && date > maxDate) || (minDate !== undefined && dateKey < formatDateKey(minDate));
 
           return (
             <AnimatedPressable

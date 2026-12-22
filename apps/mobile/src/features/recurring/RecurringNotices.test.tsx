@@ -1,0 +1,75 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+
+import { confirmAsync } from '@/utils/alert';
+import { formatDateKey } from '@/utils/date';
+import type { Recurring } from './recurring.types';
+import { RecurringNotices } from './RecurringNotices';
+
+const inDays = (days: number) => {
+  const now = new Date();
+  return formatDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 12));
+};
+const item = (over: Partial<Recurring>): Recurring => ({
+  id: 'r1',
+  categoryId: 'c1',
+  name: 'Netflix',
+  amount: '12.99',
+  frequency: 'MONTHLY',
+  nextDate: inDays(0),
+  autoPost: false,
+  ...over,
+});
+
+let mockItems: Recurring[] = [];
+const mockConfirm = jest.fn();
+const mockSkip = jest.fn();
+jest.mock('./useRecurring', () => ({
+  useRecurring: () => ({ data: mockItems }),
+  useConfirmCharge: () => ({ mutate: mockConfirm, isPending: false }),
+  useSkipCharge: () => ({ mutate: mockSkip, isPending: false }),
+}));
+jest.mock('@/utils/alert', () => ({ confirmAsync: jest.fn(), notify: jest.fn() }));
+
+beforeEach(() => {
+  mockConfirm.mockReset();
+  mockSkip.mockReset();
+});
+
+describe('RecurringNotices', () => {
+  it('pregunta por el que espera y lo apunta con un toque', () => {
+    mockItems = [item({})];
+    render(<RecurringNotices />);
+
+    expect(screen.getByText('¿Se ha cobrado Netflix?')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Apuntar Netflix'));
+
+    expect(mockConfirm.mock.calls[0][0]).toMatchObject({ id: 'r1', nextDate: inDays(0) });
+  });
+
+  it('el automatico de mañana solo se puede saltar, y pide confirmacion antes', async () => {
+    mockItems = [item({ autoPost: true, nextDate: inDays(1) })];
+    render(<RecurringNotices />);
+    expect(screen.getByText('Netflix se cobra mañana')).toBeTruthy();
+    expect(screen.getByText(/se apuntará solo/)).toBeTruthy();
+    expect(screen.queryByLabelText('Apuntar Netflix')).toBeNull();
+
+    jest.mocked(confirmAsync).mockResolvedValueOnce(false);
+    fireEvent.press(screen.getByLabelText('Saltar Netflix'));
+    await waitFor(() => expect(confirmAsync).toHaveBeenCalledTimes(1));
+    expect(mockSkip).not.toHaveBeenCalled();
+
+    jest.mocked(confirmAsync).mockResolvedValueOnce(true);
+    fireEvent.press(screen.getByLabelText('Saltar Netflix'));
+    await waitFor(() => expect(mockSkip).toHaveBeenCalledTimes(1));
+  });
+
+  it('respeta el limite, y sin nada cercano no pinta nada', () => {
+    mockItems = [item({}), item({ id: 'r2' }), item({ id: 'r3' })];
+    const { rerender } = render(<RecurringNotices limit={2} />);
+    expect(screen.getAllByText('¿Se ha cobrado Netflix?')).toHaveLength(2);
+
+    mockItems = [item({ nextDate: inDays(5) })];
+    rerender(<RecurringNotices limit={2} />);
+    expect(screen.toJSON()).toBeNull();
+  });
+});

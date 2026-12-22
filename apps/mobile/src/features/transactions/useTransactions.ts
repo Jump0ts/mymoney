@@ -55,7 +55,7 @@ export interface TransactionInput {
   budgetGroupId?: string;
 }
 
-const invalidateAll = (queryClient: ReturnType<typeof useQueryClient>) => {
+export const invalidateTransactions = (queryClient: ReturnType<typeof useQueryClient>) => {
   queryClient.invalidateQueries({ queryKey: ['transactions'] });
   queryClient.invalidateQueries({ queryKey: ['summary'] });
   // Enlazar o desenlazar cambia lo pagado en el presupuesto.
@@ -67,7 +67,7 @@ export const useCreateTransaction = () => {
   return useMutation({
     mutationFn: (input: TransactionInput) =>
       apiRequest<{ transaction: Transaction }>('/api/transactions', { method: 'POST', body: input }),
-    onSuccess: () => invalidateAll(queryClient),
+    onSuccess: () => invalidateTransactions(queryClient),
   });
 };
 
@@ -79,7 +79,7 @@ export const useUpdateTransaction = () => {
         method: 'PATCH',
         body: input,
       }),
-    onSuccess: () => invalidateAll(queryClient),
+    onSuccess: () => invalidateTransactions(queryClient),
   });
 };
 
@@ -87,6 +87,6 @@ export const useDeleteTransaction = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => apiRequest<void>(`/api/transactions/${id}`, { method: 'DELETE' }),
-    onSuccess: () => invalidateAll(queryClient),
+    onSuccess: () => invalidateTransactions(queryClient),
   });
 };

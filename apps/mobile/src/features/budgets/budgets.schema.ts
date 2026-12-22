@@ -3,7 +3,7 @@ import type { BudgetLineType, BudgetScope } from './budgets.types';
 import { parseAmountInput } from './budgets.utils';
 
 // Importe positivo con como mucho dos decimales: la base guarda centimos y 0,001 se quedaria en 0,00.
-const isValidAmount = (text: string) => {
+export const isValidAmount = (text: string) => {
   const amount = parseAmountInput(text);
   return amount !== null && amount > 0 && amount <= 1_000_000 && Math.round(amount * 100) / 100 === amount;
 };

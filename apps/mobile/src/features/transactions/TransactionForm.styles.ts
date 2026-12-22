@@ -35,17 +35,7 @@ export const styles = StyleSheet.create({
   },
   currency: { fontSize: AMOUNT_SIZE, lineHeight: 60, fontFamily: FontFamily.semibold },
   field: { gap: Spacing.two },
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    minHeight: 44,
-    paddingHorizontal: Spacing.three - 2,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-  },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  moreChip: { minHeight: 44, paddingHorizontal: Spacing.three - 2, justifyContent: 'center' },
   dateRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   dateChip: {
     minHeight: 44,
