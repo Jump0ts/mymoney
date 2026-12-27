@@ -1,5 +1,5 @@
 import type { AmountKey } from '@/components/AmountKeypad';
-import { formatDateKey, parseDateKey, type YearMonth } from '@/utils/date';
+import { compareYearMonth, formatDateKey, parseDateKey, toYearMonth, type YearMonth } from '@/utils/date';
 import type { AddTransactionFormValues } from './transactions.schema';
 import type { CategoryBreakdown, Transaction, TransactionsPage } from './transactions.types';
 import type { TransactionInput } from './useTransactions';
@@ -53,11 +53,13 @@ export const toNewExpenseDefaults = (groupId?: string, date?: string): AddTransa
       }
     : undefined;
 
+export const isCurrentMonth = (month: YearMonth, today: Date = new Date()): boolean =>
+  compareYearMonth(month, toYearMonth(today)) === 0;
+
 // Lo que queda por gastar cada dia del mes en curso, contando hoy. Solo tiene sentido en el mes actual y con saldo a
 // favor: en otro mes, o en numeros rojos, no hay nada que repartir (null).
 export const getDailyAllowance = (balance: number, selected: YearMonth, today: Date = new Date()) => {
-  const isCurrent = selected.year === today.getFullYear() && selected.month === today.getMonth() + 1;
-  if (!isCurrent || balance <= 0) return null;
+  if (!isCurrentMonth(selected, today) || balance <= 0) return null;
   const daysInMonth = new Date(selected.year, selected.month, 0).getDate();
   const daysLeft = daysInMonth - today.getDate() + 1;
   return { perDay: balance / daysLeft, daysLeft };
@@ -74,8 +76,12 @@ export const topExpenseCategories = (byCategory: CategoryBreakdown[], limit: num
   return expenses.slice(0, limit).map((c) => ({ ...c, share: total > 0 ? c.total / total : 0 }));
 };
 
+// Un reembolso es un gasto de importe negativo: lo que te devuelven por un gasto.
+export const isRefund = ({ type, amount }: Pick<Transaction, 'type' | 'amount'>): boolean =>
+  type === 'EXPENSE' && Number(amount) < 0;
+
 // Importe con signo tal como se suma al saldo: un gasto resta y un reembolso (gasto negativo) suma.
-export const signedAmount = (transaction: Transaction) =>
+const signedAmount = (transaction: Transaction) =>
   transaction.type === 'EXPENSE' ? -Number(transaction.amount) : Number(transaction.amount);
 
 // Cuantos movimientos hay con el filtro y cuanto suman, sin los que se acaban de borrar y aun se pueden deshacer.
@@ -88,7 +94,7 @@ export const visibleTotals = (page: TransactionsPage | undefined, hiddenIds: Rea
   };
 };
 
-export interface DaySection {
+interface DaySection {
   dateKey: string;
   total: number;
   transactions: Transaction[];

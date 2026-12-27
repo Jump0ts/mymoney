@@ -11,6 +11,10 @@ export class ApiError extends Error {
   }
 }
 
+// Lo que se le dice al usuario cuando algo falla: el mensaje del servidor o, si el fallo no viene de el, `fallback`.
+export const errorMessage = (error: unknown, fallback = 'Error inesperado'): string =>
+  error instanceof ApiError ? error.message : fallback;
+
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;

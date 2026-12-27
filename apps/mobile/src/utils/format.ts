@@ -1,3 +1,7 @@
+import { parseMonthKey } from './date';
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 const currencyFormatter = new Intl.NumberFormat('es-ES', {
   style: 'currency',
   currency: 'EUR',
@@ -30,17 +34,14 @@ export const formatDate = (isoDate: string): string => dateFormatter.format(new 
 const monthFormatter = new Intl.DateTimeFormat('es-ES', { month: 'short' });
 
 export const formatMonthLabel = (monthKey: string): string => {
-  const [year, month] = monthKey.split('-').map(Number);
-  const label = monthFormatter.format(new Date(year, month - 1, 1));
-  return label.charAt(0).toUpperCase() + label.slice(1);
+  const { year, month } = parseMonthKey(monthKey);
+  return capitalize(monthFormatter.format(new Date(year, month - 1, 1)));
 };
 
 const monthYearFormatter = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' });
 
-export const formatMonthYearLabel = (year: number, month: number): string => {
-  const label = monthYearFormatter.format(new Date(year, month - 1, 1));
-  return label.charAt(0).toUpperCase() + label.slice(1);
-};
+export const formatMonthYearLabel = (year: number, month: number): string =>
+  capitalize(monthYearFormatter.format(new Date(year, month - 1, 1)));
 
 const weekdayFormatter = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric' });
 
@@ -52,8 +53,7 @@ export const formatDayLabel = (dateKey: string, today: Date = new Date()): strin
   const diffDays = Math.round((start.getTime() - date.getTime()) / 86_400_000);
   if (diffDays === 0) return 'Hoy';
   if (diffDays === 1) return 'Ayer';
-  const label = weekdayFormatter.format(date);
-  return label.charAt(0).toUpperCase() + label.slice(1);
+  return capitalize(weekdayFormatter.format(date));
 };
 
 const monthNameFormatter = new Intl.DateTimeFormat('es-ES', { month: 'long' });
