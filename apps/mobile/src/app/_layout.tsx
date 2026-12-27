@@ -1,4 +1,3 @@
-import { QueryClientProvider } from '@tanstack/react-query';
 import { Geist_400Regular } from '@expo-google-fonts/geist/400Regular';
 import { Geist_500Medium } from '@expo-google-fonts/geist/500Medium';
 import { Geist_600SemiBold } from '@expo-google-fonts/geist/600SemiBold';
@@ -10,13 +9,13 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ThemedView } from '@/components/themed-view';
 import { PAY_ENTRY_SCREEN_OPTIONS } from '@/constants/screen-options';
 import { FontFamily } from '@/constants/theme';
+import SessionQueryProvider from '@/features/auth/SessionQueryProvider';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { useAppearanceStore } from '@/features/appearance/appearance.store';
 import { LockGate } from '@/features/lock/LockGate';
 import { useLockStore } from '@/features/lock/lock.store';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useRunOnce } from '@/hooks/useRunOnce';
-import { queryClient } from '@/lib/queryClient';
 import PageTitle from '@/web/PageTitle';
 
 const RootLayout = () => {
@@ -49,7 +48,7 @@ const RootLayout = () => {
   // GestureHandlerRootView: sin el, los gestos (el selector de color) no responden y no avisa de nada.
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <QueryClientProvider client={queryClient}>
+      <SessionQueryProvider>
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
           <PageTitle />
           <LockGate>
@@ -80,7 +79,7 @@ const RootLayout = () => {
             </Stack>
           </LockGate>
         </ThemeProvider>
-      </QueryClientProvider>
+      </SessionQueryProvider>
     </GestureHandlerRootView>
   );
 };
