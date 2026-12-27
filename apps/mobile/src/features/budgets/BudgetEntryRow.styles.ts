@@ -1,19 +1,34 @@
 import { StyleSheet } from 'react-native';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing, TABULAR_NUMS } from '@/constants/theme';
 
 export const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 44 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three - 4,
+    minHeight: 52,
+    paddingVertical: Spacing.two,
+    borderTopWidth: 1,
+  },
+  check: {
+    width: 22,
+    height: 22,
+    borderRadius: Radius.small - 2,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   // En modo edicion la fila es el boton de editar mas las flechas de mover, que no pueden anidarse.
-  editRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
-  // minWidth 0: sin esto el boton no encoge por debajo del ancho de sus textos y el importe se sale
-  // por encima de las flechas en pantallas estrechas.
+  editRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, minHeight: 52, paddingVertical: Spacing.one, borderTopWidth: 1 },
+  // minWidth 0: sin esto el boton no encoge por debajo del ancho de sus textos y se mete bajo las flechas en
+  // pantallas estrechas.
   editMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 44 },
-  // flexShrink + minWidth 0: el nombre se parte en varias lineas antes que empujar el importe fuera.
-  name: { flex: 1, flexShrink: 1, minWidth: 0 },
-  amount: { flexShrink: 0 },
-  // Nombre (con el icono de enlace) y, debajo, el importe previsto cuando difiere del real.
+  amount: { flexShrink: 0, ...TABULAR_NUMS },
+  // Nombre y, debajo, el importe (al editar) o lo previsto cuando difiere del real. flexShrink + minWidth 0: el nombre
+  // se parte en varias lineas antes que empujar lo de al lado fuera.
   nameBlock: { flex: 1, flexShrink: 1, minWidth: 0 },
   nameLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   // Sin flex: 1, para que el icono de enlace quede pegado al nombre y no arrinconado junto al importe.
   nameText: { flexShrink: 1, minWidth: 0 },
+  paidName: { textDecorationLine: 'line-through' },
 });

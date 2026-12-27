@@ -50,16 +50,18 @@ export const getGroupTotals = (entries: BudgetEntry[]): BudgetTotals => ({
   paid: roundMoney(entries.reduce((sum, entry) => sum + getEntryActual(entry), 0)),
 });
 
+// Lo que falta por pagar de una linea. Lo ya pagado no deja nada pendiente aunque costara menos de lo previsto, y un
+// sobre pasado tampoco: lo de mas ya esta gastado, no resta de lo pendiente de otras lineas.
+export const getEntryPending = (entry: BudgetEntry): number => {
+  if (entry.envelope) return Math.max(getEnvelopeStatus(entry).remaining, 0);
+  return entry.paid || isEntryLinked(entry) ? 0 : Number(entry.amount);
+};
+
 export const getMonthTotals = (groups: BudgetGroup[], income: number): BudgetMonthTotals => {
-  const planned = roundMoney(groups.reduce((sum, group) => sum + getGroupTotals(group.entries).planned, 0));
-  const paid = roundMoney(groups.reduce((sum, group) => sum + getGroupTotals(group.entries).paid, 0));
-  return {
-    income,
-    planned,
-    paid,
-    remainingPlanned: roundMoney(income - planned),
-    remainingReal: roundMoney(income - paid),
-  };
+  const entries = groups.flatMap((group) => group.entries);
+  const { paid } = getGroupTotals(entries);
+  const pending = roundMoney(entries.reduce((sum, entry) => sum + getEntryPending(entry), 0));
+  return { income, paid, pending, free: roundMoney(income - paid - pending) };
 };
 
 // Lo que un grupo aparta del sueldo: su limite, aunque aun no tenga lineas que lo llenen, o lo que suman sus

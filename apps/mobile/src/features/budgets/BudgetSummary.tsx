@@ -6,12 +6,12 @@ import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { Card } from '@/components/Card';
 import { FieldError } from '@/components/FieldError';
 import { Input } from '@/components/Input';
+import { ProgressFill } from '@/components/ProgressFill';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { formatMoney } from '@/utils/format';
 import type { BudgetMonthTotals } from './budgets.types';
 import { parseAmountInput } from './budgets.utils';
-import { BudgetAmountCell } from './BudgetAmountCell';
 import { styles } from './BudgetSummary.styles';
 
 interface BudgetSummaryProps {
@@ -19,6 +19,7 @@ interface BudgetSummaryProps {
   onSaveIncome: (income: number) => Promise<unknown>;
 }
 
+// La cifra protagonista del mes: lo pagado y gastado, y como se reparte el sueldo con lo que falta por pagar.
 export const BudgetSummary = ({ totals, onSaveIncome }: BudgetSummaryProps) => {
   const theme = useTheme();
   const [editing, setEditing] = useState(false);
@@ -45,83 +46,102 @@ export const BudgetSummary = ({ totals, onSaveIncome }: BudgetSummaryProps) => {
     }
   };
 
+  // La barra es el sueldo entero o, si no llega, todo lo comprometido.
+  const whole = Math.max(totals.income, totals.paid + totals.pending);
+  const share = (value: number) => (whole > 0 ? Math.min(Math.max(value / whole, 0), 1) : 0);
+  const isShort = totals.free < 0;
+  const secondary = { color: theme.heroTextSecondary };
+
   return (
-    <Card style={styles.card}>
-      {editing ? (
-        <View style={styles.editRow}>
-          <Input
-            testID="budget-income-input"
-            accessibilityLabel="Sueldo previsto"
-            keyboardType="decimal-pad"
-            autoFocus
-            value={text}
-            onChangeText={setText}
-            onSubmitEditing={save}
-            style={styles.incomeInput}
-          />
-          <AnimatedPressable
-            testID="budget-income-save"
-            accessibilityRole="button"
-            accessibilityLabel="Guardar sueldo"
-            onPress={save}
-            style={[styles.saveButton, { backgroundColor: theme.primary }]}>
-            <ThemedText type="smallBold" themeColor="primaryText">
-              Guardar
+    <View style={styles.container}>
+      <View style={[styles.hero, { backgroundColor: theme.hero }]}>
+        <View style={styles.top}>
+          <View style={styles.legendItem}>
+            <View style={[styles.dot, { backgroundColor: theme.accent }]} />
+            <ThemedText type="small" style={secondary}>
+              Pagado y gastado
             </ThemedText>
-          </AnimatedPressable>
+          </View>
           <AnimatedPressable
-            testID="budget-income-cancel"
+            testID="budget-income-edit"
             accessibilityRole="button"
-            accessibilityLabel="Cancelar edición del sueldo"
-            onPress={() => {
-              setError(null);
-              setEditing(false);
-            }}
-            style={styles.cancelButton}>
-            <Feather name="x" size={20} color={theme.textSecondary} />
+            accessibilityLabel={`Sueldo: ${formatMoney(totals.income)}. Pulsa para editar`}
+            onPress={startEditing}
+            style={styles.incomeButton}>
+            <ThemedText type="small" style={[styles.figures, secondary]}>
+              Sueldo {formatMoney(totals.income)}
+            </ThemedText>
+            <Feather name="edit-2" size={14} color={theme.heroTextSecondary} />
           </AnimatedPressable>
         </View>
-      ) : (
-        <AnimatedPressable
-          testID="budget-income-edit"
-          accessibilityRole="button"
-          accessibilityLabel={`Sueldo: ${formatMoney(totals.income)}. Pulsa para editar`}
-          onPress={startEditing}
-          style={styles.incomeRow}>
-          <ThemedText type="smallBold" style={styles.incomeLabel}>
-            Sueldo
+        <ThemedText type="title" style={[styles.amount, { color: theme.heroText }]}>
+          {formatMoney(totals.paid)}
+        </ThemedText>
+        <View
+          testID="budget-summary-bar"
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel="Sueldo pagado y gastado"
+          accessibilityValue={{ min: 0, max: 100, now: Math.round(share(totals.paid) * 100) }}
+          style={[styles.track, { backgroundColor: theme.heroTrack }]}>
+          {/* Lo pendiente llega hasta su final y lo gastado va encima. */}
+          <ProgressFill
+            testID="budget-summary-pending"
+            ratio={share(totals.paid + totals.pending)}
+            color={theme.heroTextSecondary}
+          />
+          <ProgressFill testID="budget-summary-paid" ratio={share(totals.paid)} color={theme.accent} />
+        </View>
+        <View style={styles.legend}>
+          <View style={styles.legendItem}>
+            <View style={[styles.dot, { backgroundColor: theme.heroTextSecondary }]} />
+            <ThemedText style={[styles.legendText, secondary]}>Pendiente {formatMoney(totals.pending)}</ThemedText>
+          </View>
+          <ThemedText style={[styles.legendText, styles.free, { color: theme.heroText }]}>
+            {isShort ? 'Faltan' : 'Libre'} {formatMoney(Math.abs(totals.free))}
           </ThemedText>
-          <ThemedText type="smallBold">{formatMoney(totals.income)}</ThemedText>
-          <Feather name="edit-2" size={16} color={theme.textSecondary} />
-        </AnimatedPressable>
+        </View>
+      </View>
+
+      {editing && (
+        <Card style={styles.card}>
+          <ThemedText type="smallBold">Sueldo previsto</ThemedText>
+          <View style={styles.editRow}>
+            <Input
+              testID="budget-income-input"
+              accessibilityLabel="Sueldo previsto"
+              keyboardType="decimal-pad"
+              autoFocus
+              value={text}
+              onChangeText={setText}
+              onSubmitEditing={save}
+              style={styles.incomeInput}
+            />
+            <AnimatedPressable
+              testID="budget-income-save"
+              accessibilityRole="button"
+              accessibilityLabel="Guardar sueldo"
+              onPress={save}
+              style={[styles.saveButton, { backgroundColor: theme.primary }]}>
+              <ThemedText type="smallBold" themeColor="primaryText">
+                Guardar
+              </ThemedText>
+            </AnimatedPressable>
+            <AnimatedPressable
+              testID="budget-income-cancel"
+              accessibilityRole="button"
+              accessibilityLabel="Cancelar edición del sueldo"
+              onPress={() => {
+                setError(null);
+                setEditing(false);
+              }}
+              style={styles.cancelButton}>
+              <Feather name="x" size={20} color={theme.textSecondary} />
+            </AnimatedPressable>
+          </View>
+          <FieldError message={error} />
+        </Card>
       )}
-      <FieldError message={error} />
-
-      <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-      <View style={styles.totalsRow}>
-        <ThemedText type="smallBold" style={styles.rowLabel}>
-          Total a gastar
-        </ThemedText>
-        <BudgetAmountCell label="Previsto" value={totals.planned} />
-        <BudgetAmountCell label="Pagado" value={totals.paid} />
-      </View>
-
-      <View style={styles.totalsRow}>
-        <ThemedText type="smallBold" style={styles.rowLabel}>
-          Resto
-        </ThemedText>
-        <BudgetAmountCell
-          label="Previsto"
-          value={totals.remainingPlanned}
-          themeColor={totals.remainingPlanned < 0 ? 'expense' : 'text'}
-        />
-        <BudgetAmountCell
-          label="Real"
-          value={totals.remainingReal}
-          themeColor={totals.remainingReal < 0 ? 'expense' : 'text'}
-        />
-      </View>
-    </Card>
+    </View>
   );
 };

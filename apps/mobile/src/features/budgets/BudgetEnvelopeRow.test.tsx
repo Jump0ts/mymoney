@@ -54,7 +54,7 @@ describe('BudgetEnvelopeRow', () => {
   it('al pasarse avisa de cuanto, con la barra llena y no mas', () => {
     render(<BudgetEnvelopeRow entry={envelope(['40.00', '35.00', '42.00', '10.00'], '120.00')} onPress={jest.fn()} />);
 
-    expect(screen.getByText('Te pasas 7,00 €')).toBeTruthy();
+    expect(screen.getByText('Te has pasado 7,00 €')).toBeTruthy();
     expect(screen.queryByText(/Quedan/)).toBeNull();
     expect(barWidth()).toBe('100%');
   });
@@ -63,7 +63,7 @@ describe('BudgetEnvelopeRow', () => {
     render(<BudgetEnvelopeRow entry={envelope(['60.00', '40.00'], '100.00')} onPress={jest.fn()} />);
 
     expect(screen.getByText('Quedan 0,00 €')).toBeTruthy();
-    expect(screen.queryByText(/Te pasas/)).toBeNull();
+    expect(screen.queryByText(/Te has pasado/)).toBeNull();
   });
 
   it('es un boton accesible que resume el estado y dice como apuntar un gasto', () => {
@@ -78,7 +78,7 @@ describe('BudgetEnvelopeRow', () => {
   it('al pasarse el resumen accesible dice cuanto', () => {
     render(<BudgetEnvelopeRow entry={envelope(['127.00'], '120.00')} onPress={jest.fn()} />);
 
-    expect(labelOf()).toBe('Supermercado, gastado 127,00 € de 120,00 €. Te pasas 7,00 €');
+    expect(labelOf()).toBe('Supermercado, gastado 127,00 € de 120,00 €. Te has pasado 7,00 €');
   });
 
   it('tocarlo llama a onPress con la linea', () => {

@@ -18,6 +18,7 @@ export const styles = StyleSheet.create({
     minWidth: 72,
     paddingHorizontal: Spacing.three,
     borderRadius: Radius.pill,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

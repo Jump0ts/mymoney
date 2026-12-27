@@ -82,10 +82,13 @@ export interface BudgetTotals {
   paid: number;
 }
 
-export interface BudgetMonthTotals extends BudgetTotals {
+export interface BudgetMonthTotals {
   income: number;
-  remainingPlanned: number;
-  remainingReal: number;
+  paid: number;
+  // Lo que aun falta por pagar de lo previsto.
+  pending: number;
+  // Lo que queda del sueldo tras lo pagado y lo pendiente; negativo si no llega.
+  free: number;
 }
 
 export interface BudgetLimitStatus {

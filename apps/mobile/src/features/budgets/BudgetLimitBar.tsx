@@ -24,7 +24,7 @@ export const BudgetLimitBar = ({ group, remainderAvailable = 0 }: BudgetLimitBar
 
   const statusText = status.isOver
     ? `Te pasas ${formatMoney(Math.abs(status.remaining))}`
-    : `Quedan ${formatMoney(status.remaining)}`;
+    : `Quedan ${formatMoney(status.remaining)} por repartir`;
 
   return (
     <View
@@ -33,7 +33,7 @@ export const BudgetLimitBar = ({ group, remainderAvailable = 0 }: BudgetLimitBar
       accessibilityRole="progressbar"
       accessibilityLabel={`${capLabel} de ${group.name}: ${formatMoney(status.used)} de ${formatMoney(status.limit)}. ${statusText}`}
       accessibilityValue={{ min: 0, max: Math.max(status.limit, 0), now: Math.min(Math.max(status.used, 0), Math.max(status.limit, 0)) }}
-      style={styles.container}>
+      style={[styles.container, { borderTopColor: theme.border }]}>
       <View style={styles.header}>
         <ThemedText type="small" themeColor="textSecondary">
           {capLabel} {formatMoney(status.limit)}
@@ -46,7 +46,7 @@ export const BudgetLimitBar = ({ group, remainderAvailable = 0 }: BudgetLimitBar
         <ProgressFill
           testID={`budget-limit-fill-${group.id}`}
           ratio={status.ratio}
-          color={status.isOver ? theme.expense : theme.primary}
+          color={status.isOver ? theme.expense : theme.textSecondary}
         />
       </View>
     </View>

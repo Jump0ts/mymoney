@@ -13,14 +13,6 @@ export const luminance = (hex: string) => {
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 };
 
-// Texto negro o blanco, el que mas contraste (WCAG) tenga sobre un fondo #RRGGBB.
-export const getReadableTextColor = (backgroundHex: string): '#000000' | '#FFFFFF' => {
-  const bg = luminance(backgroundHex);
-  const contrastWithWhite = 1.05 / (bg + 0.05);
-  const contrastWithBlack = (bg + 0.05) / 0.05;
-  return contrastWithBlack >= contrastWithWhite ? '#000000' : '#FFFFFF';
-};
-
 // ---- Formato ----
 
 // Lo que el usuario escribe ("#1a2b3c", "1A2B3C", "#abc", " abc ") a #RRGGBB en mayusculas; null si no es un color.

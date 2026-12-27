@@ -209,7 +209,9 @@ const BudgetsScreen = () => {
               onPress={toggleEditMode}
               style={[
                 styles.editButton,
-                { backgroundColor: editMode ? theme.primary : theme.backgroundElement },
+                editMode
+                  ? { backgroundColor: theme.primary, borderColor: theme.primary }
+                  : { backgroundColor: theme.backgroundElement, borderColor: theme.border },
               ]}>
               <ThemedText type="smallBold" themeColor={editMode ? 'primaryText' : 'text'}>
                 {editMode ? 'Listo' : 'Editar'}
