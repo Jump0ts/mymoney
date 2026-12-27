@@ -21,7 +21,7 @@ interface BudgetEnvelopeRowProps {
 export const BudgetEnvelopeRow = ({ entry, onPress }: BudgetEnvelopeRowProps) => {
   const theme = useTheme();
   const { planned, spent, remaining, ratio, isOver } = getEnvelopeStatus(entry);
-  const statusText = isOver ? `Te pasas ${formatMoney(Math.abs(remaining))}` : `Quedan ${formatMoney(remaining)}`;
+  const statusText = isOver ? `Te has pasado ${formatMoney(Math.abs(remaining))}` : `Quedan ${formatMoney(remaining)}`;
 
   return (
     <AnimatedPressable
@@ -30,11 +30,11 @@ export const BudgetEnvelopeRow = ({ entry, onPress }: BudgetEnvelopeRowProps) =>
       accessibilityLabel={`${entry.name}, gastado ${formatMoney(spent)} de ${formatMoney(planned)}. ${statusText}`}
       accessibilityHint="Para apuntar un gasto en esta línea"
       onPress={() => onPress(entry)}
-      style={styles.row}>
+      style={[styles.row, { borderTopColor: theme.border }]}>
       <View style={styles.top}>
         <Feather name="plus-circle" size={ENVELOPE_ICON_SIZE} color={theme.primary} />
         <ThemedText style={styles.name}>{entry.name}</ThemedText>
-        <ThemedText type="smallBold" style={styles.amount}>
+        <ThemedText type="smallBold" themeColor={isOver ? 'expense' : 'text'} style={styles.amount}>
           {formatMoney(spent)}
         </ThemedText>
       </View>

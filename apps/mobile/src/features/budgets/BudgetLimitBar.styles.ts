@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 import { Radius, Spacing } from '@/constants/theme';
 
 export const styles = StyleSheet.create({
-  container: { gap: Spacing.one, paddingHorizontal: Spacing.four, paddingBottom: Spacing.two },
+  container: { gap: Spacing.one + 2, paddingVertical: Spacing.three - 4, borderTopWidth: 1 },
   header: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -10,5 +10,5 @@ export const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Spacing.two,
   },
-  track: { height: 8, borderRadius: Radius.pill, overflow: 'hidden' },
+  track: { height: 4, borderRadius: Radius.pill, overflow: 'hidden' },
 });

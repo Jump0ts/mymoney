@@ -61,7 +61,7 @@ describe('BudgetLimitBar', () => {
     render(<BudgetLimitBar group={group('600.00', ['350.00', '100.00'])} />);
 
     expect(screen.getByText(/Límite.*600,00/)).toBeTruthy();
-    expect(screen.getByText(/Quedan.*150,00/)).toBeTruthy();
+    expect(screen.getByText(/Quedan.*150,00.*por repartir/)).toBeTruthy();
   });
 
   it('avisa cuando te pasas del limite', () => {

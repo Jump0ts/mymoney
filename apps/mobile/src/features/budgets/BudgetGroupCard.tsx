@@ -5,12 +5,12 @@ import { View } from 'react-native';
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { Card } from '@/components/Card';
 import { ThemedText } from '@/components/themed-text';
+import { useLegibleColor } from '@/hooks/use-legible-color';
 import { useTheme } from '@/hooks/use-theme';
-import { getReadableTextColor } from '@/utils/color';
+import { formatMoney } from '@/utils/format';
 import type { YearMonth } from '@/utils/date';
 import type { BudgetEntry, BudgetGroup } from './budgets.types';
 import { getGroupTotals } from './budgets.utils';
-import { BudgetAmountCell } from './BudgetAmountCell';
 import { BudgetEntryEditor } from './BudgetEntryEditor';
 import { BudgetEntryRow } from './BudgetEntryRow';
 import { BudgetGroupEditor } from './BudgetGroupEditor';
@@ -57,7 +57,7 @@ export const BudgetGroupCard = memo(
   }: BudgetGroupCardProps) => {
     const theme = useTheme();
     const totals = getGroupTotals(group.entries);
-    const headerTextColor = getReadableTextColor(group.color);
+    const legible = useLegibleColor();
     const [editingGroup, setEditingGroup] = useState(false);
     const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
     const [addingLine, setAddingLine] = useState(false);
@@ -78,13 +78,27 @@ export const BudgetGroupCard = memo(
 
     return (
       <Card style={styles.card}>
-        <View style={[styles.header, { backgroundColor: group.color }]}>
-          <ThemedText
-            type="smallBold"
-            accessibilityRole="header"
-            style={[styles.title, { color: headerTextColor }]}>
-            {group.name}
-          </ThemedText>
+        <View style={styles.header}>
+          <View testID={`budget-group-dot-${group.id}`} style={[styles.dot, { backgroundColor: legible(group.color) }]} />
+          <View style={styles.titleBlock}>
+            <ThemedText accessibilityRole="header" style={styles.title}>
+              {group.name}
+            </ThemedText>
+            {editMode ? (
+              // Al editar se cambia lo previsto, y con los botones al lado no caben las dos cifras.
+              <ThemedText type="small" themeColor="textSecondary" style={styles.totals}>
+                Previsto {formatMoney(totals.planned)}
+              </ThemedText>
+            ) : (
+              <ThemedText
+                type="small"
+                themeColor="textSecondary"
+                style={styles.totals}
+                accessibilityLabel={`Pagado ${formatMoney(totals.paid)} de ${formatMoney(totals.planned)} previstos`}>
+                {formatMoney(totals.paid)} de {formatMoney(totals.planned)}
+              </ThemedText>
+            )}
+          </View>
           {editMode && onMoveGroup && (
             <BudgetMoveButtons
               label={`grupo ${group.name}`}
@@ -92,7 +106,7 @@ export const BudgetGroupCard = memo(
               canMoveUp={!isFirst}
               canMoveDown={!isLast}
               onMove={(delta) => onMoveGroup(group, delta)}
-              color={headerTextColor}
+              color={theme.textSecondary}
               position={groupPosition}
               total={groupCount}
             />
@@ -104,7 +118,7 @@ export const BudgetGroupCard = memo(
               accessibilityLabel={`Añadir gasto a ${group.name}`}
               onPress={() => onAddExpense(group)}
               style={styles.headerButton}>
-              <Feather name="plus" size={22} color={headerTextColor} />
+              <Feather name="plus" size={22} color={theme.text} />
             </AnimatedPressable>
           )}
           {editMode && (
@@ -117,7 +131,7 @@ export const BudgetGroupCard = memo(
                 setEditingGroup(true);
               }}
               style={styles.headerButton}>
-              <Feather name="edit-2" size={18} color={headerTextColor} />
+              <Feather name="edit-2" size={18} color={theme.textSecondary} />
             </AnimatedPressable>
           )}
         </View>
@@ -176,14 +190,6 @@ export const BudgetGroupCard = memo(
         </View>
 
         {!editingGroup && <BudgetLimitBar group={group} remainderAvailable={remainderAvailable} />}
-
-        <View style={styles.footer}>
-          <ThemedText type="smallBold" style={styles.footerLabel}>
-            Total
-          </ThemedText>
-          <BudgetAmountCell label="Previsto" value={totals.planned} />
-          <BudgetAmountCell label="Pagado" value={totals.paid} />
-        </View>
       </Card>
     );
   },
