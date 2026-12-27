@@ -52,7 +52,7 @@ transactionsRouter.get(
       }),
     };
 
-    const [transactions, total] = await Promise.all([
+    const [transactions, byType] = await Promise.all([
       prisma.transaction.findMany({
         where,
         include: transactionInclude,
@@ -60,11 +60,18 @@ transactionsRouter.get(
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
       }),
-      prisma.transaction.count({ where }),
+      prisma.transaction.groupBy({ by: ["type"], where, _count: true, _sum: { amount: true } }),
     ]);
+    const total = byType.reduce((sum, t) => sum + t._count, 0);
+    // De todo lo filtrado, no solo de esta pagina: los ingresos suman y los gastos restan (un reembolso es un gasto negativo).
+    const balance = byType.reduce(
+      (sum, t) => (t.type === "INCOME" ? sum.plus(t._sum.amount ?? 0) : sum.minus(t._sum.amount ?? 0)),
+      new Prisma.Decimal(0),
+    );
 
     res.json({
       transactions,
+      balance: Number(balance),
       pagination: {
         page: query.page,
         pageSize: query.pageSize,

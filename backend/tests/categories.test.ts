@@ -15,6 +15,8 @@ describe("GET /api/categories", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.categories.length).toBeGreaterThan(0);
+    // "car" no existe en Feather, el juego de iconos de la app.
+    expect(res.body.categories.find((c: { name: string }) => c.name === "Transporte").icon).toBe("truck");
   });
 
   it("no muestra las categorías de otro usuario", async () => {

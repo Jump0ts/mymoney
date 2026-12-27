@@ -83,6 +83,17 @@ describe('CategoryForm (crear)', () => {
     expect(mockUpdateCategory).not.toHaveBeenCalled();
   });
 
+  it('crea la categoria con el icono elegido', async () => {
+    render(<CategoryForm onDone={jest.fn()} />);
+
+    fireEvent.changeText(nameInput(), 'Pruebas');
+    fireEvent.press(screen.getByLabelText('Café'));
+    submit();
+
+    await waitFor(() => expect(mockCreateCategory).toHaveBeenCalledTimes(1));
+    expect(mockCreateCategory.mock.calls[0][0]).toMatchObject({ icon: 'coffee' });
+  });
+
   it('con el nombre vacio avisa y no crea nada', async () => {
     render(<CategoryForm onDone={jest.fn()} />);
 
@@ -201,6 +212,17 @@ describe('CategoryForm (editar)', () => {
 
       await waitFor(() => expect(mockUpdateCategory).toHaveBeenCalledTimes(1));
       expect(mockUpdateCategory.mock.calls[0][0]).toEqual({ id: 'cat-1', color: ColorPalette[3] });
+    });
+
+    it('cambiar solo el icono manda solo el icono', async () => {
+      render(<CategoryForm category={existing} onDone={jest.fn()} />);
+
+      expect(screen.getByLabelText('Café').props.accessibilityState).toMatchObject({ selected: true });
+      fireEvent.press(screen.getByLabelText('Casa'));
+      submit();
+
+      await waitFor(() => expect(mockUpdateCategory).toHaveBeenCalledTimes(1));
+      expect(mockUpdateCategory.mock.calls[0][0]).toEqual({ id: 'cat-1', icon: 'home' });
     });
 
     it('cambiar las dos cosas las manda juntas, y el nombre sin espacios sobrantes', async () => {

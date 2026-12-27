@@ -12,6 +12,7 @@ import type {
 } from './budgets.types';
 import type { TransactionInput } from '@/features/transactions/useTransactions';
 import { compareYearMonth, formatDateKey, getCurrentYearMonth, parseDateKey, type YearMonth } from '@/utils/date';
+import { toAmountText } from '@/utils/format';
 
 // Evita arrastrar errores de coma flotante (0.1 + 0.2) a lo que se muestra.
 const roundMoney = (value: number) => Math.round(value * 100) / 100;
@@ -113,7 +114,7 @@ export const getLineType = (entry: BudgetEntry): BudgetLineType => {
 };
 
 // Importe sin signo para el campo de texto del formulario ("21,99").
-export const formatAmountForInput = (amount: string): string => String(Math.abs(Number(amount))).replace('.', ',');
+export const formatAmountForInput = (amount: string): string => toAmountText(Math.abs(Number(amount)));
 
 export const toLinePayload = (values: { name: string; lineType: BudgetLineType; amount: string }): BudgetLinePayload => {
   const magnitude = parseAmountInput(values.amount) ?? 0;

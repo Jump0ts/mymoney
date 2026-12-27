@@ -24,6 +24,8 @@ export interface Transaction {
 
 export interface TransactionsPage {
   transactions: Transaction[];
+  // Saldo de todo lo filtrado, no solo de esta pagina. Falta si el servidor aun no se ha actualizado.
+  balance?: number;
   pagination: {
     page: number;
     pageSize: number;

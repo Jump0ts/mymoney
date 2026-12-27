@@ -3,7 +3,7 @@ export const DEFAULT_CATEGORIES = [
   { name: "Otros ingresos", icon: "plus-circle", color: "#27AE60", type: "INCOME" },
   { name: "Alimentación", icon: "shopping-cart", color: "#E67E22", type: "EXPENSE" },
   { name: "Vivienda", icon: "home", color: "#8E44AD", type: "EXPENSE" },
-  { name: "Transporte", icon: "car", color: "#2980B9", type: "EXPENSE" },
+  { name: "Transporte", icon: "truck", color: "#2980B9", type: "EXPENSE" },
   { name: "Ocio", icon: "smile", color: "#F1C40F", type: "EXPENSE" },
   { name: "Salud", icon: "heart", color: "#E74C3C", type: "EXPENSE" },
   { name: "Compras", icon: "shopping-bag", color: "#EA738D", type: "EXPENSE" },

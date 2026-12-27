@@ -172,6 +172,36 @@ describe("GET /api/transactions (paginación)", () => {
   });
 });
 
+describe("GET /api/transactions (saldo de lo filtrado)", () => {
+  it("suma todas las páginas: ingresos menos gastos, con los reembolsos a favor", async () => {
+    const { token, expenseCategory, incomeCategory } = await setup();
+    const add = (type: string, categoryId: string, amount: number) =>
+      request(app)
+        .post("/api/transactions")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ categoryId, type, amount, occurredAt: "2026-01-01" });
+    await add("INCOME", incomeCategory.id, 100);
+    await add("EXPENSE", expenseCategory.id, 30.1);
+    await add("EXPENSE", expenseCategory.id, 20.2);
+    await add("EXPENSE", expenseCategory.id, -5);
+    // De otro usuario: no cuenta.
+    const other = await setup();
+    await request(app)
+      .post("/api/transactions")
+      .set("Authorization", `Bearer ${other.token}`)
+      .send({ categoryId: other.expenseCategory.id, type: "EXPENSE", amount: 999, occurredAt: "2026-01-01" });
+
+    const list = (query: object) =>
+      request(app).get("/api/transactions").query(query).set("Authorization", `Bearer ${token}`);
+
+    const all = await list({ pageSize: 1 });
+    expect(all.body.balance).toBe(54.7);
+    expect(all.body.pagination.total).toBe(4);
+    expect((await list({ type: "EXPENSE" })).body.balance).toBe(-45.3);
+    expect((await list({ search: "nada" })).body).toMatchObject({ balance: 0, pagination: { total: 0 } });
+  });
+});
+
 describe("PATCH /api/transactions/:id", () => {
   it("actualiza el importe y la descripción de un movimiento propio", async () => {
     const { token, expenseCategory } = await setup();

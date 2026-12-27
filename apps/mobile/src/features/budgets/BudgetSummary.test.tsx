@@ -19,7 +19,7 @@ describe('BudgetSummary', () => {
     render(<BudgetSummary totals={totals} onSaveIncome={jest.fn()} />);
 
     expect(screen.getByText(/^558,62/)).toBeTruthy();
-    expect(screen.getByLabelText(/^Sueldo: 1594,90/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Sueldo: 1\.594,90/)).toBeTruthy();
     expect(screen.getByText(/^Pendiente 775,21/)).toBeTruthy();
     expect(screen.getByText(/^Libre 261,07/)).toBeTruthy();
   });

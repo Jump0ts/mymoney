@@ -15,7 +15,8 @@ export const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   title: { fontSize: 28, lineHeight: 34, letterSpacing: -0.56 },
-  filterButton: {
+  headerActions: { flexDirection: 'row', gap: Spacing.two },
+  headerButton: {
     width: 44,
     height: 44,
     borderRadius: Radius.pill,
@@ -60,30 +61,8 @@ export const styles = StyleSheet.create({
   },
   filterPanel: { gap: Spacing.two },
   dayPickerPanel: { gap: Spacing.two, alignItems: 'center' },
-  textButton: { minHeight: 44, justifyContent: 'center' },
-  chipScrollWrap: {
-    position: 'relative',
-    justifyContent: 'center',
-    paddingHorizontal: Platform.select({ web: 32, default: 0 }),
-  },
-  chipRow: { gap: Spacing.two, paddingVertical: Spacing.one },
-  // La CategoryPill visible es pequena; esto solo agranda la zona pulsable
-  // alrededor a 44px de alto sin cambiar el tamano visual del chip.
-  chipTouchArea: { minHeight: 44, justifyContent: 'center' },
-  chipArrow: {
-    position: 'absolute',
-    top: '50%',
-    marginTop: -14,
-    width: 28,
-    height: 28,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1,
-  },
-  chipArrowLeft: { left: 0 },
-  chipArrowRight: { right: 0 },
+  // Cuatro filas y media: la que asoma cortada dice que hay mas categorias debajo.
+  categoryScroll: { maxHeight: 232 },
   listFlex: { flex: 1 },
   // Sin gap: las filas de un dia se tocan para formar una sola superficie; la separacion la ponen las cabeceras.
   list: {

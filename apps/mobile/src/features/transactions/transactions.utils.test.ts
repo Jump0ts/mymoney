@@ -10,8 +10,9 @@ import {
   pressAmountKey,
   recentCategoryIds,
   shortlistCategories,
+  visibleTotals,
 } from './transactions.utils';
-import type { Transaction } from './transactions.types';
+import type { Transaction, TransactionsPage } from './transactions.types';
 
 const expense: AddTransactionFormValues = {
   type: 'EXPENSE',
@@ -271,5 +272,30 @@ describe('categorias recientes', () => {
 
   it('si solo sobraria una, se ensenan todas', () => {
     expect(ids(shortlistCategories(cats, ['e'], '', 5))).toBe('eabcdf');
+  });
+});
+
+describe('visibleTotals', () => {
+  const page = {
+    transactions: [
+      { id: 'cena', type: 'EXPENSE', amount: '32.50' },
+      { id: 'nomina', type: 'INCOME', amount: '2140' },
+    ] as Transaction[],
+    balance: 1000,
+    pagination: { page: 1, pageSize: 2, total: 34, totalPages: 17 },
+  } satisfies TransactionsPage;
+
+  it('cuenta y suma todo lo filtrado, no solo la pagina', () => {
+    expect(visibleTotals(page, new Set())).toEqual({ count: 34, balance: 1000 });
+  });
+
+  it('descuenta lo que se acaba de borrar y aun se puede deshacer', () => {
+    expect(visibleTotals(page, new Set(['cena']))).toEqual({ count: 33, balance: 1032.5 });
+    expect(visibleTotals(page, new Set(['nomina']))).toEqual({ count: 33, balance: -1140 });
+  });
+
+  it('sin datos, o con un servidor que aun no manda el saldo, no dice nada', () => {
+    expect(visibleTotals(undefined, new Set())).toBeNull();
+    expect(visibleTotals({ ...page, balance: undefined }, new Set())).toBeNull();
   });
 });
