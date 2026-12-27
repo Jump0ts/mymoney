@@ -11,6 +11,7 @@ export const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
+  sections: { gap: Spacing.three },
   title: { fontSize: 28, lineHeight: 34, letterSpacing: -0.56, marginBottom: Spacing.two },
   card: { gap: Spacing.two },
   // La lista de enlaces lleva su propio relleno por fila: asi toda la fila es la zona tactil.

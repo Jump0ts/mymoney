@@ -16,6 +16,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Spacing.two,
   },
+  toastDesktop: { maxWidth: 480, marginHorizontal: 'auto' },
   message: { flexShrink: 1 },
   action: { minHeight: 44, paddingHorizontal: Spacing.three, justifyContent: 'center' },
   actionLabel: { fontSize: 15, lineHeight: 20, fontFamily: FontFamily.semibold },

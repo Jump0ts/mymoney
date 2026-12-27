@@ -12,9 +12,11 @@ import { ThemedView } from '@/components/themed-view';
 import { useLogin } from '@/features/auth/useAuthApi';
 import { loginSchema, type LoginFormValues } from '@/features/auth/auth.schema';
 import { ApiError } from '@/lib/api';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { styles } from '@/screens/login.styles';
 
 const LoginScreen = () => {
+  const isDesktop = useIsDesktop();
   const login = useLogin();
   const {
     control,
@@ -38,7 +40,7 @@ const LoginScreen = () => {
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.form}>
+          style={[styles.form, isDesktop && styles.formDesktop]}>
           <ThemedText type="title" accessibilityRole="header" style={styles.title}>
             MyMoney
           </ThemedText>

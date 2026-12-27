@@ -3,6 +3,7 @@ import { AccessibilityInfo } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { TOAST_IN, TOAST_OUT } from '@/constants/motion';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useTheme } from '@/hooks/use-theme';
 import { AnimatedPressable } from './AnimatedPressable';
 import { ThemedText } from './themed-text';
@@ -16,6 +17,7 @@ interface UndoToastProps {
 // Aviso flotante sobre tinta con la accion de deshacer en el acento. Se monta solo mientras hay algo que deshacer.
 export const UndoToast = ({ message, onUndo }: UndoToastProps) => {
   const theme = useTheme();
+  const isDesktop = useIsDesktop();
 
   // accessibilityLiveRegion solo existe en Android: en iOS el aviso se anuncia a mano.
   useEffect(() => {
@@ -27,7 +29,7 @@ export const UndoToast = ({ message, onUndo }: UndoToastProps) => {
       entering={TOAST_IN}
       exiting={TOAST_OUT}
       accessibilityLiveRegion="polite"
-      style={[styles.toast, { backgroundColor: theme.hero }]}>
+      style={[styles.toast, isDesktop && styles.toastDesktop, { backgroundColor: theme.hero }]}>
       <ThemedText type="small" numberOfLines={2} style={[styles.message, { color: theme.heroText }]}>
         {message}
       </ThemedText>

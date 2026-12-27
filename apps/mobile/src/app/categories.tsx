@@ -12,14 +12,17 @@ import { CategoryGroupSkeleton } from '@/features/categories/CategoryGroupSkelet
 import { CategoryForm } from '@/features/categories/CategoryForm';
 import type { Category } from '@/features/categories/categories.types';
 import { useCategories, useDeleteCategory } from '@/features/categories/useCategories';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiError } from '@/lib/api';
 import { styles } from '@/screens/categories.styles';
+import { DESKTOP_COLUMNS, DESKTOP_CONTENT } from '@/constants/desktop';
 import { CONTENT_FADE_IN } from '@/constants/motion';
 import { confirmAsync, notify } from '@/utils/alert';
 
 const CategoriesScreen = () => {
   const theme = useTheme();
+  const isDesktop = useIsDesktop();
   const { data: categories, isLoading } = useCategories();
   const deleteCategory = useDeleteCategory();
   const [isCreating, setIsCreating] = useState(false);
@@ -57,7 +60,7 @@ const CategoriesScreen = () => {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={[styles.content, isDesktop && DESKTOP_CONTENT]}>
           <View style={styles.headerRow}>
             <BackTitle title="Categorías" backLabel="Volver a Ajustes" fallback="/settings" />
             <AnimatedPressable
@@ -80,7 +83,7 @@ const CategoriesScreen = () => {
               <CategoryGroupSkeleton />
             </>
           ) : (
-            <Animated.View entering={CONTENT_FADE_IN} style={styles.groups}>
+            <Animated.View entering={CONTENT_FADE_IN} style={isDesktop ? DESKTOP_COLUMNS : styles.groups}>
               <CategoryGroup
                 title="Gastos"
                 categories={expense}

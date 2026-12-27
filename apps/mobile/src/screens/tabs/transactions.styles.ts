@@ -4,6 +4,8 @@ import { FontFamily, MaxContentWidth, Radius, Spacing, TABULAR_NUMS } from '@/co
 export const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
+  // Escritorio: mismo ancho y margenes que DESKTOP_CONTENT, sin tocar los verticales de cada bloque.
+  wide: { maxWidth: 1200, paddingHorizontal: Spacing.five },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -59,10 +61,15 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  searchRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
+  searchField: { flexGrow: 1, flexBasis: 280 },
+  typeField: { flexGrow: 1, flexBasis: 300, maxWidth: 400 },
   filterPanel: { gap: Spacing.two },
   dayPickerPanel: { gap: Spacing.two, alignItems: 'center' },
   // Cuatro filas y media: la que asoma cortada dice que hay mas categorias debajo.
   categoryScroll: { maxHeight: 232 },
+  // Dos filas y media: con el panel abierto en una ventana justa, la lista sigue teniendo sitio.
+  categoryScrollDesktop: { maxHeight: 118 },
   listFlex: { flex: 1 },
   // Sin gap: las filas de un dia se tocan para formar una sola superficie; la separacion la ponen las cabeceras.
   list: {

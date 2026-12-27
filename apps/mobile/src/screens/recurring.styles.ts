@@ -11,6 +11,7 @@ export const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
+  sections: { gap: Spacing.three },
   hero: {
     flexDirection: 'row',
     flexWrap: 'wrap',
