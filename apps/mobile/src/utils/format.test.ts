@@ -1,12 +1,41 @@
-import { formatDate, formatDayLabel, formatMoney, formatMonthLabel } from './format';
+import { formatDate, formatDayLabel, formatMoney, formatMonthLabel, formatSignedMoney, toAmountText } from './format';
 
 describe('formatMoney', () => {
   it('formatea un número como euros', () => {
-    expect(formatMoney(1234.5)).toContain('1234,50');
+    expect(formatMoney(1234.5)).toContain('1.234,50');
+  });
+
+  it.each([
+    [999.99, '999,99'],
+    [-1327.6, '-1.327,60'],
+    [12430.15, '12.430,15'],
+    [1234567, '1.234.567,00'],
+  ])('separa los miles con punto: %d', (amount, expected) => {
+    expect(formatMoney(amount)).toBe(`${expected}\u00a0€`);
   });
 
   it('acepta un string numérico', () => {
     expect(formatMoney('45.5')).toContain('45,50');
+  });
+});
+
+describe('formatSignedMoney', () => {
+  it('lleva el signo delante, y el cero ninguno', () => {
+    expect(formatSignedMoney(20)).toBe('+20,00\u00a0€');
+    expect(formatSignedMoney(-1327.6)).toBe('−1.327,60\u00a0€');
+    expect(formatSignedMoney(0)).toBe('0,00\u00a0€');
+  });
+});
+
+describe('toAmountText', () => {
+  it.each([
+    [32.5, '32,50'],
+    ['21.99', '21,99'],
+    ['60.00', '60'],
+    [1500.5, '1500,50'],
+    [0.1 + 0.2, '0,30'],
+  ])('%s se escribe %s', (amount, expected) => {
+    expect(toAmountText(amount)).toBe(expected);
   });
 });
 

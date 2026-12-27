@@ -1,7 +1,7 @@
 import type { AmountKey } from '@/components/AmountKeypad';
 import { formatDateKey, parseDateKey, type YearMonth } from '@/utils/date';
 import type { AddTransactionFormValues } from './transactions.schema';
-import type { CategoryBreakdown, Transaction } from './transactions.types';
+import type { CategoryBreakdown, Transaction, TransactionsPage } from './transactions.types';
 import type { TransactionInput } from './useTransactions';
 
 // Cuerpo comun de crear y editar un movimiento a partir del formulario.
@@ -77,6 +77,16 @@ export const topExpenseCategories = (byCategory: CategoryBreakdown[], limit: num
 // Importe con signo tal como se suma al saldo: un gasto resta y un reembolso (gasto negativo) suma.
 export const signedAmount = (transaction: Transaction) =>
   transaction.type === 'EXPENSE' ? -Number(transaction.amount) : Number(transaction.amount);
+
+// Cuantos movimientos hay con el filtro y cuanto suman, sin los que se acaban de borrar y aun se pueden deshacer.
+export const visibleTotals = (page: TransactionsPage | undefined, hiddenIds: ReadonlySet<string>) => {
+  if (page?.balance === undefined) return null;
+  const hidden = page.transactions.filter((transaction) => hiddenIds.has(transaction.id));
+  return {
+    count: page.pagination.total - hidden.length,
+    balance: hidden.reduce((sum, transaction) => sum - signedAmount(transaction), page.balance),
+  };
+};
 
 export interface DaySection {
   dateKey: string;

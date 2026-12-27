@@ -5,6 +5,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AmountInput } from '@/components/AmountInput';
 import { AmountKeypad } from '@/components/AmountKeypad';
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { Button } from '@/components/Button';
@@ -19,11 +20,11 @@ import { CategoryChips } from '@/features/categories/CategoryChips';
 import { useCategories } from '@/features/categories/useCategories';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDateKey, type YearMonth } from '@/utils/date';
-import { formatDate } from '@/utils/format';
+import { formatDate, toAmountText } from '@/utils/format';
 import { BudgetLinkPicker } from './BudgetLinkPicker';
 import { addTransactionSchema, type AddTransactionFormValues } from './transactions.schema';
 import { pressAmountKey, shortlistCategories } from './transactions.utils';
-import { AMOUNT_CHAR_WIDTH, styles } from './TransactionForm.styles';
+import { styles } from './TransactionForm.styles';
 
 type TransactionKind = 'EXPENSE' | 'INCOME' | 'REFUND';
 
@@ -87,7 +88,7 @@ export const TransactionForm = ({
     return { year: initial.getFullYear(), month: initial.getMonth() + 1 };
   });
   const [amountText, setAmountText] = useState(
-    defaultValues?.amount != null ? String(defaultValues.amount).replace('.', ',') : '',
+    defaultValues?.amount != null ? toAmountText(defaultValues.amount) : '',
   );
 
   const { data: categories } = useCategories();
@@ -187,28 +188,17 @@ export const TransactionForm = ({
             </ThemedText>
           )}
 
-          <View style={styles.amountRow}>
-            <Input
-              testID="transaction-amount-input"
-              accessibilityLabel="Importe en euros"
-              placeholder="0,00"
-              // Sin teclado del sistema: el importe se pulsa en el de abajo. Con un teclado fisico se escribe igual.
-              inputMode="none"
-              autoFocus={defaultValues?.amount == null}
-              maxFontSizeMultiplier={1}
-              value={amountText}
-              onChangeText={changeAmount}
-              onFocus={() => setShowKeypad(true)}
-              onPressIn={() => setShowKeypad(true)}
-              style={[styles.amountInput, { width: (amountText || '0,00').length * AMOUNT_CHAR_WIDTH }]}
-            />
-            <ThemedText
-              maxFontSizeMultiplier={1}
-              themeColor={amountText ? 'text' : 'textSecondary'}
-              style={styles.currency}>
-              €
-            </ThemedText>
-          </View>
+          <AmountInput
+            testID="transaction-amount-input"
+            accessibilityLabel="Importe en euros"
+            // Sin teclado del sistema: el importe se pulsa en el de abajo. Con un teclado fisico se escribe igual.
+            inputMode="none"
+            autoFocus={defaultValues?.amount == null}
+            value={amountText}
+            onChangeText={changeAmount}
+            onFocus={() => setShowKeypad(true)}
+            onPressIn={() => setShowKeypad(true)}
+          />
 
           <Controller
             control={control}
@@ -353,7 +343,7 @@ export const TransactionForm = ({
                   // como descripcion); lo que ya este escrito no se toca.
                   const planned = Number(line.plannedAmount);
                   if (amountText.trim() === '' && planned > 0) {
-                    changeAmount(String(planned).replace('.', ','));
+                    changeAmount(toAmountText(planned));
                   }
                   if ((getValues('description') ?? '').trim() === '') {
                     setValue('description', line.name, { shouldDirty: true });

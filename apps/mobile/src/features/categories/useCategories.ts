@@ -19,12 +19,12 @@ export const useCreateCategory = () => {
   });
 };
 
-// Cambiar el nombre o el color. Los movimientos, el resumen y el presupuesto llevan el nombre y el color de la
+// Cambiar el nombre, el icono o el color. Los movimientos, el resumen y el presupuesto llevan los datos de la
 // categoria dentro, asi que tambien se refrescan.
 export const useUpdateCategory = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...changes }: { id: string; name?: string; color?: string }) =>
+    mutationFn: ({ id, ...changes }: { id: string; name?: string; color?: string; icon?: string }) =>
       apiRequest<{ category: Category }>(`/api/categories/${id}`, { method: 'PATCH', body: changes }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['categories'] });

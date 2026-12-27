@@ -1,6 +1,6 @@
 import { parseAmountInput } from '@/features/budgets/budgets.utils';
 import { formatDateKey } from '@/utils/date';
-import { formatMonthLabel } from '@/utils/format';
+import { formatMonthLabel, toAmountText } from '@/utils/format';
 import type { RecurringFormValues } from './recurring.schema';
 import type { Recurring, RecurringChanges, RecurringFrequency, RecurringInput } from './recurring.types';
 
@@ -64,7 +64,7 @@ export const toRecurringFormValues = (item: Recurring | undefined, today: Date =
   item
     ? {
         name: item.name,
-        amount: String(Number(item.amount)).replace('.', ','),
+        amount: toAmountText(item.amount),
         categoryId: item.categoryId,
         frequency: item.frequency,
         nextDate: item.nextDate,

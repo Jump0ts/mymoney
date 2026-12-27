@@ -11,6 +11,7 @@ export const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
+  groups: { gap: Spacing.four },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   addButton: { width: 44, height: 44, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
 });

@@ -9,7 +9,7 @@ import { Input } from '@/components/Input';
 import { ProgressFill } from '@/components/ProgressFill';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
-import { formatMoney } from '@/utils/format';
+import { formatMoney, toAmountText } from '@/utils/format';
 import type { BudgetMonthTotals } from './budgets.types';
 import { parseAmountInput } from './budgets.utils';
 import { styles } from './BudgetSummary.styles';
@@ -27,7 +27,7 @@ export const BudgetSummary = ({ totals, onSaveIncome }: BudgetSummaryProps) => {
   const [error, setError] = useState<string | null>(null);
 
   const startEditing = () => {
-    setText(String(totals.income).replace('.', ','));
+    setText(toAmountText(totals.income));
     setError(null);
     setEditing(true);
   };

@@ -359,7 +359,7 @@ describe('formatAmountForInput', () => {
   it('quita el signo y usa coma decimal', () => {
     expect(formatAmountForInput('21.99')).toBe('21,99');
     expect(formatAmountForInput('-50.00')).toBe('50');
-    expect(formatAmountForInput('1500.50')).toBe('1500,5');
+    expect(formatAmountForInput('1500.50')).toBe('1500,50');
   });
 });
 

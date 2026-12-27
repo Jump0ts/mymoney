@@ -7,9 +7,12 @@ import { styles } from './CategoryIcon.styles';
 
 type FeatherName = keyof typeof Feather.glyphMap;
 
-// Las categorias guardan un nombre de icono que puede no existir en Feather (las de por defecto traen "car"): entonces
-// se usa la etiqueta generica en vez de pintar un hueco.
-export const categoryGlyph = (icon: string): FeatherName => (icon in Feather.glyphMap ? (icon as FeatherName) : 'tag');
+// Transporte se creaba con "car", que Feather no tiene: las cuentas que lo guardaron asi ven el camion.
+const ICON_ALIASES: Record<string, FeatherName> = { car: 'truck' };
+
+// Un nombre de icono que no existe en Feather se pinta como la etiqueta generica en vez de dejar un hueco.
+export const categoryGlyph = (icon: string): FeatherName =>
+  icon in Feather.glyphMap ? (icon as FeatherName) : (ICON_ALIASES[icon] ?? 'tag');
 
 // Icono de la categoria sobre un tinte de su color; el color fuerte solo en el glifo, ajustado para que se lea.
 export const CategoryIcon = ({ category }: { category: Pick<Category, 'icon' | 'color'> }) => {

@@ -1,25 +1,26 @@
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, ScrollView, useWindowDimensions, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { CalendarGrid } from '@/components/CalendarGrid';
-import { CategoryPill } from '@/components/CategoryPill';
 import { Input } from '@/components/Input';
 import { MonthYearPicker } from '@/components/MonthYearPicker';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { UndoToast } from '@/components/UndoToast';
+import { CategoryChips } from '@/features/categories/CategoryChips';
 import { useCategories } from '@/features/categories/useCategories';
+import { ActiveFilters, type ActiveFilter } from '@/features/transactions/ActiveFilters';
 import { TRANSACTION_TYPE_FILTERS } from '@/features/transactions/transactions.constants';
 import type { Transaction, TransactionType } from '@/features/transactions/transactions.types';
 import { TransactionRow } from '@/features/transactions/TransactionRow';
 import { TransactionRowSkeleton } from '@/features/transactions/TransactionRowSkeleton';
-import { groupByDay } from '@/features/transactions/transactions.utils';
+import { groupByDay, visibleTotals } from '@/features/transactions/transactions.utils';
 import { useDeleteTransaction, useTransactions } from '@/features/transactions/useTransactions';
 import { useUndoableDelete } from '@/features/transactions/useUndoableDelete';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -31,9 +32,8 @@ import { monthRowStyles, styles } from '@/screens/tabs/transactions.styles';
 import { CONTENT_FADE_IN, ROW_REFLOW } from '@/constants/motion';
 import { useResetWhenChanged } from '@/hooks/useResetWhenChanged';
 import { notify } from '@/utils/alert';
-import { formatDayLabel, formatMoney } from '@/utils/format';
+import { formatDayLabel, formatMonthYearLabel, formatSignedMoney } from '@/utils/format';
 
-const CHIP_SCROLL_STEP = 160;
 const SKELETON_ROWS = 5;
 
 type ListItem =
@@ -52,10 +52,8 @@ const TransactionsScreen = () => {
   const [selectedDay, setSelectedDay] = useState<string | undefined>(undefined);
   const [showDayPicker, setShowDayPicker] = useState(false);
   const [page, setPage] = useState(1);
-  const [canScrollChipsLeft, setCanScrollChipsLeft] = useState(false);
-  const [canScrollChipsRight, setCanScrollChipsRight] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-  const chipScrollRef = useRef<ScrollView>(null);
 
   const { data: categories } = useCategories();
   const deleteTransaction = useDeleteTransaction();
@@ -74,6 +72,16 @@ const TransactionsScreen = () => {
   useRefetchOnFocus(refetch);
   const pagination = data?.pagination;
 
+  const changeType = (next: TransactionType | undefined) => {
+    setType(next);
+    setCategoryId(undefined);
+  };
+
+  const headerButtonStyle = (on: boolean) => [
+    styles.headerButton,
+    on ? { backgroundColor: theme.hero } : { backgroundColor: theme.backgroundElement, borderColor: theme.border, borderWidth: 1 },
+  ];
+
   const visibleCategories = categories?.filter((c) => !type || c.type === type) ?? [];
 
   // Un dia solo tiene sentido dentro del mes que hay seleccionado.
@@ -83,30 +91,6 @@ const TransactionsScreen = () => {
     [type, categoryId, debouncedSearch, selectedMonth.year, selectedMonth.month, selectedDay].join('|'),
     () => setPage(1),
   );
-
-  const getChipScrollNode = () =>
-    (chipScrollRef.current as unknown as { getScrollableNode?: () => HTMLElement })?.getScrollableNode?.();
-
-  // En web no hay gesto tactil: se ofrecen flechas de navegacion en su lugar.
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    const node = getChipScrollNode();
-    if (!node) return;
-
-    const updateScrollState = () => {
-      setCanScrollChipsLeft(node.scrollLeft > 0);
-      setCanScrollChipsRight(node.scrollLeft + node.clientWidth < node.scrollWidth - 1);
-    };
-
-    updateScrollState();
-    node.addEventListener('scroll', updateScrollState);
-    return () => node.removeEventListener('scroll', updateScrollState);
-  }, [visibleCategories.length]);
-
-  const scrollChips = (direction: 'left' | 'right') => {
-    const node = getChipScrollNode();
-    node?.scrollBy({ left: direction === 'left' ? -CHIP_SCROLL_STEP : CHIP_SCROLL_STEP, behavior: 'smooth' });
-  };
 
   const handleEditTransaction = useCallback((transaction: Transaction) => {
     // Solo el id va en la URL. En web, Expo Router serializa los params en la
@@ -145,7 +129,23 @@ const TransactionsScreen = () => {
     ]);
   }, [data?.transactions, hiddenIds]);
 
-  const activeFilters = [type, categoryId, debouncedSearch.trim() || undefined].filter(Boolean).length;
+  const searchText = debouncedSearch.trim();
+  const activeFilters: ActiveFilter[] = [
+    ...(type ? [{ label: type === 'EXPENSE' ? 'Gastos' : 'Ingresos', onClear: () => changeType(undefined) }] : []),
+    ...(categoryId
+      ? [
+          {
+            label: categories?.find((c) => c.id === categoryId)?.name ?? 'Categoría',
+            onClear: () => setCategoryId(undefined),
+          },
+        ]
+      : []),
+    ...(selectedDay ? [{ label: formatDayLabel(selectedDay), onClear: () => setSelectedDay(undefined) }] : []),
+    ...(searchText ? [{ label: `«${searchText}»`, onClear: () => setSearch('') }] : []),
+  ];
+  const panelFilters = [type, categoryId].filter(Boolean).length;
+  const filtersOn = panelFilters > 0 || showFilters;
+  const searchOn = Boolean(search) || showSearch;
 
   const renderItem = useCallback(
     ({ item }: { item: ListItem }) =>
@@ -153,8 +153,7 @@ const TransactionsScreen = () => {
         <View style={[styles.dayHeader, item.isFirst && styles.dayHeaderFirst]} accessibilityRole="header">
           <ThemedText type="smallBold">{item.label}</ThemedText>
           <ThemedText themeColor={item.total > 0 ? 'income' : 'textSecondary'} style={styles.dayTotal}>
-            {item.total > 0 ? '+' : item.total < 0 ? '−' : ''}
-            {formatMoney(Math.abs(item.total))}
+            {formatSignedMoney(item.total)}
           </ThemedText>
         </View>
       ) : (
@@ -176,23 +175,44 @@ const TransactionsScreen = () => {
           <ThemedText type="title" accessibilityRole="header" style={styles.title}>
             Movimientos
           </ThemedText>
-          <AnimatedPressable
-            accessibilityRole="button"
-            accessibilityLabel={activeFilters > 0 ? `Filtros, ${activeFilters} activos` : 'Filtros'}
-            accessibilityState={{ expanded: showFilters }}
-            testID="filters-toggle"
-            onPress={() => setShowFilters((v) => !v)}
-            style={[
-              styles.filterButton,
-              activeFilters > 0 || showFilters
-                ? { backgroundColor: theme.hero }
-                : { backgroundColor: theme.backgroundElement, borderColor: theme.border, borderWidth: 1 },
-            ]}>
-            <Feather name="sliders" size={18} color={activeFilters > 0 || showFilters ? theme.accent : theme.text} />
-          </AnimatedPressable>
+          <View style={styles.headerActions}>
+            <AnimatedPressable
+              accessibilityRole="button"
+              accessibilityLabel="Buscar"
+              accessibilityState={{ expanded: showSearch }}
+              testID="search-toggle"
+              hitSlop={0}
+              onPress={() => setShowSearch((v) => !v)}
+              style={headerButtonStyle(searchOn)}>
+              <Feather name="search" size={18} color={searchOn ? theme.accent : theme.text} />
+            </AnimatedPressable>
+            <AnimatedPressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                panelFilters > 0 ? `Filtros, ${panelFilters} ${panelFilters === 1 ? 'activo' : 'activos'}` : 'Filtros'
+              }
+              accessibilityState={{ expanded: showFilters }}
+              testID="filters-toggle"
+              hitSlop={0}
+              onPress={() => setShowFilters((v) => !v)}
+              style={headerButtonStyle(filtersOn)}>
+              <Feather name="sliders" size={18} color={filtersOn ? theme.accent : theme.text} />
+            </AnimatedPressable>
+          </View>
         </View>
 
         <View style={styles.filters}>
+          {showSearch && (
+            // Sin fundido: en la web el campo empieza oculto y no recibiria el foco.
+            <Input
+              accessibilityLabel="Buscar por descripción"
+              placeholder="Buscar por descripción"
+              autoFocus
+              returnKeyType="search"
+              value={search}
+              onChangeText={setSearch}
+            />
+          )}
           <View style={monthRow.row}>
             <MonthYearPicker
               year={selectedMonth.year}
@@ -225,85 +245,34 @@ const TransactionsScreen = () => {
                 maxDate={new Date()}
                 onSelectDate={(dateKey) => setSelectedDay(dateKey === selectedDay ? undefined : dateKey)}
               />
-              {selectedDay && (
-                <AnimatedPressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Ver todo el mes"
-                  style={styles.textButton}
-                  onPress={() => setSelectedDay(undefined)}>
-                  <ThemedText type="small" themeColor="primary">
-                    Ver todo el mes
-                  </ThemedText>
-                </AnimatedPressable>
-              )}
             </View>
           )}
 
           {showFilters && (
             <Animated.View entering={CONTENT_FADE_IN} style={styles.filterPanel}>
-              <Input placeholder="Buscar por descripción" value={search} onChangeText={setSearch} />
-
               <SegmentedControl
+                accessibilityLabel="Tipo de movimiento"
                 options={TRANSACTION_TYPE_FILTERS}
                 value={type}
-                onChange={(next) => {
-                  setType(next);
-                  setCategoryId(undefined);
-                }}
+                onChange={changeType}
               />
 
               {visibleCategories.length > 0 && (
-                <View style={styles.chipScrollWrap}>
-                  {Platform.OS === 'web' && canScrollChipsLeft && (
-                    <AnimatedPressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Desplazar categorías a la izquierda"
-                      onPress={() => scrollChips('left')}
-                      style={[
-                        styles.chipArrow,
-                        styles.chipArrowLeft,
-                        { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-                      ]}>
-                      <Feather name="chevron-left" size={16} color={theme.text} />
-                    </AnimatedPressable>
-                  )}
-                  <ScrollView
-                    ref={chipScrollRef}
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.chipRow}>
-                    {visibleCategories.map((category) => (
-                      <AnimatedPressable
-                        key={category.id}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Filtrar por ${category.name}`}
-                        accessibilityState={{ selected: categoryId === category.id }}
-                        onPress={() => setCategoryId(categoryId === category.id ? undefined : category.id)}
-                        style={[
-                          styles.chipTouchArea,
-                          { opacity: !categoryId || categoryId === category.id ? 1 : 0.4 },
-                        ]}>
-                        <CategoryPill category={category} />
-                      </AnimatedPressable>
-                    ))}
-                  </ScrollView>
-                  {Platform.OS === 'web' && canScrollChipsRight && (
-                    <AnimatedPressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Desplazar categorías a la derecha"
-                      onPress={() => scrollChips('right')}
-                      style={[
-                        styles.chipArrow,
-                        styles.chipArrowRight,
-                        { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-                      ]}>
-                      <Feather name="chevron-right" size={16} color={theme.text} />
-                    </AnimatedPressable>
-                  )}
-                </View>
+                <ScrollView style={styles.categoryScroll} keyboardShouldPersistTaps="handled">
+                  <CategoryChips
+                    categories={visibleCategories}
+                    value={categoryId ?? ''}
+                    onChange={(id) => {
+                      setCategoryId(id === categoryId ? undefined : id);
+                      setShowFilters(false);
+                    }}
+                  />
+                </ScrollView>
               )}
             </Animated.View>
           )}
+
+          <ActiveFilters filters={activeFilters} totals={visibleTotals(data, hiddenIds)} />
         </View>
 
         {isLoading ? (
@@ -321,7 +290,9 @@ const TransactionsScreen = () => {
               itemLayoutAnimation={ROW_REFLOW}
               ListEmptyComponent={
                 <ThemedText type="small" themeColor="textSecondary" style={styles.empty}>
-                  No hay movimientos que coincidan con el filtro.
+                  {activeFilters.length > 0
+                    ? 'No hay movimientos que coincidan con el filtro.'
+                    : `Sin movimientos en ${formatMonthYearLabel(selectedMonth.year, selectedMonth.month).toLowerCase()}. Toca + para apuntar uno.`}
                 </ThemedText>
               }
               renderItem={renderItem}

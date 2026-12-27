@@ -80,7 +80,7 @@ const CategoriesScreen = () => {
               <CategoryGroupSkeleton />
             </>
           ) : (
-            <Animated.View entering={CONTENT_FADE_IN}>
+            <Animated.View entering={CONTENT_FADE_IN} style={styles.groups}>
               <CategoryGroup
                 title="Gastos"
                 categories={expense}
