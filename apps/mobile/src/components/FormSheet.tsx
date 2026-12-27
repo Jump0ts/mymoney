@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, type ScrollViewProps } from 'react-native';
 
-import { styles } from './FormSheet.styles';
+import { styles } from './Screen.styles';
 import { ThemedView } from './themed-view';
 
 interface FormSheetProps extends Pick<ScrollViewProps, 'contentContainerStyle' | 'children'> {
