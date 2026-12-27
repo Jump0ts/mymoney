@@ -40,6 +40,7 @@ const config: ExpoConfig = {
   },
   plugins: [
     'expo-router',
+    ['expo-local-authentication', { faceIDPermission: 'MyMoney usa Face ID para desbloquear la app.' }],
     [
       'expo-splash-screen',
       {

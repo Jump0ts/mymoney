@@ -12,6 +12,7 @@ import { ThemedView } from '@/components/themed-view';
 import { APPEARANCE_OPTIONS } from '@/features/appearance/appearance.constants';
 import { useAppearanceStore } from '@/features/appearance/appearance.store';
 import { useAuthStore } from '@/features/auth/auth.store';
+import { LockSetting } from '@/features/lock/LockSetting';
 import { useTheme } from '@/hooks/use-theme';
 import { styles } from '@/screens/tabs/settings.styles';
 
@@ -90,6 +91,8 @@ const SettingsScreen = () => {
               onChange={(next) => void setPreference(next)}
             />
           </Card>
+
+          <LockSetting />
 
           <Button label="Cerrar sesión" variant="secondary" onPress={() => logout()} />
         </ScrollView>
