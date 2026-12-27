@@ -14,3 +14,6 @@ export const ColorPalette = [
   '#2ECC71',
   '#7F8C8D',
 ] as const;
+
+// Con el que se abre el selector si el color guardado no es valido (el que pone el servidor por defecto).
+export const FALLBACK_COLOR = '#6C5CE7';

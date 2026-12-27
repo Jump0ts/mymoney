@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { type Request, Router } from "express";
 import { prisma } from "../../prisma.js";
 import { requireAuth } from "../../middleware/auth.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
@@ -80,20 +80,25 @@ recurringRouter.patch(
   }),
 );
 
-const ALREADY_DONE = "Ese cargo ya estaba apuntado o saltado";
+// Resuelve el proximo cargo: lo apunta (post) o lo salta, y pasa al siguiente. Si `date` ya no es el proximo (dos toques
+// seguidos, otra pestana), no hace nada.
+const resolveCharge = async (req: Request, { post }: { post: boolean }) => {
+  const alreadyDone = () => conflict("Ese cargo ya estaba apuntado o saltado");
+  const { date } = chargeSchema.parse(req.body);
+  const recurring = await findOwned(req.params.id, req.auth!.userId);
+  if (dayKey(recurring.nextDate) !== dayKey(date)) throw alreadyDone();
+  if (post && recurring.nextDate > todayIn()) throw badRequest("Ese cargo todavía no ha llegado");
+
+  const next = await advanceRecurring(recurring, { post });
+  if (!next) throw alreadyDone();
+  return { recurring: toRecurringResponse(next) };
+};
 
 // Confirma un cargo que ya ha llegado: crea su movimiento y pasa al siguiente.
 recurringRouter.post(
   "/:id/confirm",
   asyncHandler(async (req, res) => {
-    const { date } = chargeSchema.parse(req.body);
-    const recurring = await findOwned(req.params.id, req.auth!.userId);
-    if (dayKey(recurring.nextDate) !== dayKey(date)) throw conflict(ALREADY_DONE);
-    if (recurring.nextDate > todayIn()) throw badRequest("Ese cargo todavía no ha llegado");
-
-    const next = await advanceRecurring(recurring, { post: true });
-    if (!next) throw conflict(ALREADY_DONE);
-    res.json({ recurring: toRecurringResponse(next) });
+    res.json(await resolveCharge(req, { post: true }));
   }),
 );
 
@@ -101,13 +106,7 @@ recurringRouter.post(
 recurringRouter.post(
   "/:id/skip",
   asyncHandler(async (req, res) => {
-    const { date } = chargeSchema.parse(req.body);
-    const recurring = await findOwned(req.params.id, req.auth!.userId);
-    if (dayKey(recurring.nextDate) !== dayKey(date)) throw conflict(ALREADY_DONE);
-
-    const next = await advanceRecurring(recurring, { post: false });
-    if (!next) throw conflict(ALREADY_DONE);
-    res.json({ recurring: toRecurringResponse(next) });
+    res.json(await resolveCharge(req, { post: false }));
   }),
 );
 

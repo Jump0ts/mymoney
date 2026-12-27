@@ -1,11 +1,10 @@
-import { Feather } from '@expo/vector-icons';
 import { memo } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { ROW_EXIT, ROW_REFLOW } from '@/constants/motion';
 import { CategoryIcon } from '@/components/CategoryIcon';
+import { IconButton } from '@/components/IconButton';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import type { Category } from './categories.types';
@@ -44,24 +43,24 @@ export const CategoryGroup = memo(({ title, categories, onDelete, onEdit, editin
                 <CategoryIcon category={category} />
                 <ThemedText style={styles.categoryName}>{category.name}</ThemedText>
                 <View style={styles.actions}>
-                  <AnimatedPressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Editar ${category.name}`}
+                  <IconButton
+                    icon="edit-2"
+                    size={16}
+                    color="textSecondary"
+                    label={`Editar ${category.name}`}
                     testID={`category-group-edit-${category.id}`}
                     hitSlop={0}
-                    style={styles.iconButton}
-                    onPress={() => onEdit(category)}>
-                    <Feather name="edit-2" size={16} color={theme.textSecondary} />
-                  </AnimatedPressable>
-                  <AnimatedPressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Borrar ${category.name}`}
+                    onPress={() => onEdit(category)}
+                  />
+                  <IconButton
+                    icon="trash-2"
+                    size={16}
+                    color="textSecondary"
+                    label={`Borrar ${category.name}`}
                     testID={`category-group-delete-${category.id}`}
                     hitSlop={0}
-                    style={styles.iconButton}
-                    onPress={() => onDelete(category)}>
-                    <Feather name="trash-2" size={16} color={theme.textSecondary} />
-                  </AnimatedPressable>
+                    onPress={() => onDelete(category)}
+                  />
                 </View>
               </View>
             )}

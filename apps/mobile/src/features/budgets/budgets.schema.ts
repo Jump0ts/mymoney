@@ -5,7 +5,7 @@ import { parseAmountInput, roundMoney } from './budgets.utils';
 const MAX_AMOUNT = 1_000_000;
 
 // Importe positivo con como mucho dos decimales: la base guarda centimos y 0,001 se quedaria en 0,00.
-export const isValidAmount = (text: string) => {
+const isValidAmount = (text: string) => {
   const amount = parseAmountInput(text);
   return amount !== null && amount > 0 && amount <= MAX_AMOUNT && roundMoney(amount) === amount;
 };

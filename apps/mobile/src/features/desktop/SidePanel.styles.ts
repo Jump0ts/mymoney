@@ -17,6 +17,5 @@ export const styles = StyleSheet.create({
     paddingTop: Spacing.four,
   },
   title: { fontSize: 20, lineHeight: 28, flexShrink: 1 },
-  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1 },
 });

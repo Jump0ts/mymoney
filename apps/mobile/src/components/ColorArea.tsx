@@ -4,9 +4,11 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { BLACK, WHITE } from '@/constants/theme';
 import { useDragPosition } from '@/hooks/useDragPosition';
-import { areaToSv, hsvToHex, svToArea } from '@/utils/color';
-import { AREA_THUMB, styles } from './ColorArea.styles';
+import { areaToSv, clamp01, hsvToHex, svToArea } from '@/utils/color';
+import { COLOR_THUMB } from './colorThumb.styles';
+import { styles } from './ColorArea.styles';
 
 interface ColorAreaProps {
   hue: number; // 0..360
@@ -19,8 +21,6 @@ interface ColorAreaProps {
 // Paso con el que los lectores de pantalla mueven la saturacion y el brillo.
 const A11Y_STEP = 0.05;
 
-const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
-
 // El cuadrado clasico de un selector de color: saturacion de izquierda a derecha y brillo de abajo a arriba, sobre
 // el matiz elegido. Se pinta con tres capas: el matiz puro, un degradado de blanco (saturacion) y uno de negro (brillo).
 export const ColorArea = ({ hue, saturation, value, onChange, accessibilityLabel = 'Saturación y brillo' }: ColorAreaProps) => {
@@ -32,7 +32,7 @@ export const ColorArea = ({ hue, saturation, value, onChange, accessibilityLabel
   });
   // El tirador va por transform (hilo de UI): su posicion sale de los valores compartidos, no del estado de React.
   const thumbStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.get() - AREA_THUMB / 2 }, { translateY: y.get() - AREA_THUMB / 2 }],
+    transform: [{ translateX: x.get() - COLOR_THUMB / 2 }, { translateY: y.get() - COLOR_THUMB / 2 }],
   }));
 
   const onAccessibilityAction = (event: AccessibilityActionEvent) => {
@@ -71,12 +71,12 @@ export const ColorArea = ({ hue, saturation, value, onChange, accessibilityLabel
           <Svg width="100%" height="100%">
             <Defs>
               <LinearGradient id={`${id}-sat`} x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0" stopColor="#FFFFFF" stopOpacity="1" />
-                <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
+                <Stop offset="0" stopColor={WHITE} stopOpacity="1" />
+                <Stop offset="1" stopColor={WHITE} stopOpacity="0" />
               </LinearGradient>
               <LinearGradient id={`${id}-val`} x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#000000" stopOpacity="0" />
-                <Stop offset="1" stopColor="#000000" stopOpacity="1" />
+                <Stop offset="0" stopColor={BLACK} stopOpacity="0" />
+                <Stop offset="1" stopColor={BLACK} stopOpacity="1" />
               </LinearGradient>
             </Defs>
             <Rect x="0" y="0" width="100%" height="100%" fill={hsvToHex({ h: hue, s: 1, v: 1 })} />

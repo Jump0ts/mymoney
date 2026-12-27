@@ -33,6 +33,8 @@ export const normalizeHex = (text: string): string | null => {
   return `#${digits.toUpperCase()}`;
 };
 
+export const sameColor = (a: string, b: string): boolean => a.toUpperCase() === b.toUpperCase();
+
 const rgbToHex = ([r, g, b]: Rgb) =>
   `#${[r, g, b].map((value) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
 

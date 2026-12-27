@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-export const ADD_TAB_BUTTON_SIZE = 52;
+const ADD_TAB_BUTTON_SIZE = 52;
 
 export const styles = StyleSheet.create({
   // Ocupa su hueco en la barra igual que una pestaña; el botón se centra dentro.

@@ -1,31 +1,29 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { Card } from '@/components/Card';
 import { MonthlyBarChart } from '@/components/MonthlyBarChart';
 import { MonthlyBarChartSkeleton } from '@/components/MonthlyBarChartSkeleton';
 import { MonthYearPicker } from '@/components/MonthYearPicker';
+import { SectionHeader } from '@/components/SectionHeader';
 import { Skeleton } from '@/components/Skeleton';
+import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { DESKTOP_COLUMNS, DESKTOP_CONTENT, DESKTOP_HEADER } from '@/constants/desktop';
+import { DESKTOP_COLUMNS, DESKTOP_HEADER } from '@/constants/desktop';
 import { CONTENT_FADE_IN } from '@/constants/motion';
 import { useAuthStore } from '@/features/auth/auth.store';
-import { openForm } from '@/features/desktop/sidePanel.store';
 import { BalanceHero } from '@/features/transactions/BalanceHero';
 import { CategoryBars } from '@/features/transactions/CategoryBars';
 import { RecurringNotices } from '@/features/recurring/RecurringNotices';
+import { openEditTransaction } from '@/features/transactions/openEditTransaction';
 import { TransactionRow } from '@/features/transactions/TransactionRow';
 import { TransactionRowSkeleton } from '@/features/transactions/TransactionRowSkeleton';
-import type { Transaction } from '@/features/transactions/transactions.types';
 import { percentChange } from '@/features/transactions/transactions.utils';
 import { useSummary, useTransactions } from '@/features/transactions/useTransactions';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
-import { addMonths, getCurrentYearMonth, getMonthRange } from '@/utils/date';
+import { addMonths, formatMonthKey, getCurrentYearMonth, getMonthRange, parseMonthKey } from '@/utils/date';
 import { formatMoney, formatMonthName } from '@/utils/format';
 import { styles } from '@/screens/tabs/index.styles';
 
@@ -41,15 +39,12 @@ const changeLabel = (current: number, previous: number | undefined, monthName: s
   return `${change > 0 ? '+' : '−'}${Math.abs(change)} % que ${monthName}`;
 };
 
-const editTransaction = (transaction: Transaction) =>
-  openForm({ pathname: '/edit-transaction/[id]', params: { id: transaction.id } });
-
 const DashboardScreen = () => {
   const isDesktop = useIsDesktop();
   const recentCount = isDesktop ? RECENT_COUNT_DESKTOP : RECENT_COUNT;
   const user = useAuthStore((s) => s.user);
   const [selected, setSelected] = useState(getCurrentYearMonth());
-  const selectedMonthKey = `${selected.year}-${String(selected.month).padStart(2, '0')}`;
+  const selectedMonthKey = formatMonthKey(selected);
   const previous = addMonths(selected, -1);
   const previousName = formatMonthName(previous.year, previous.month);
   const monthRange = getMonthRange(selected.year, selected.month);
@@ -112,20 +107,14 @@ const DashboardScreen = () => {
 
   const categoriesCard = (
     <Card style={styles.card}>
-      <View style={styles.cardHeader}>
-        <ThemedText type="smallBold" accessibilityRole="header">
-          En qué se va
-        </ThemedText>
-        <AnimatedPressable
-          accessibilityRole="link"
-          accessibilityLabel="Ver análisis del mes"
-          onPress={() => router.push({ pathname: '/analysis', params: { month: selectedMonthKey } })}
-          style={styles.linkButton}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Ver análisis
-          </ThemedText>
-        </AnimatedPressable>
-      </View>
+      <SectionHeader
+        title="En qué se va"
+        link={{
+          label: 'Ver análisis',
+          accessibilityLabel: 'Ver análisis del mes',
+          onPress: () => router.push({ pathname: '/analysis', params: { month: selectedMonthKey } }),
+        }}
+      />
       {isLoading ? (
         <Skeleton height={120} width="100%" />
       ) : (summary?.byCategory ?? []).some((c) => c.type === 'EXPENSE' && c.total > 0) ? (
@@ -142,20 +131,14 @@ const DashboardScreen = () => {
 
   const recentSection = (
     <View style={styles.section}>
-      <View style={styles.cardHeader}>
-        <ThemedText type="smallBold" accessibilityRole="header">
-          Últimos movimientos
-        </ThemedText>
-        <AnimatedPressable
-          accessibilityRole="link"
-          accessibilityLabel="Ver todos los movimientos"
-          onPress={() => router.navigate('/transactions')}
-          style={styles.linkButton}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Ver todos
-          </ThemedText>
-        </AnimatedPressable>
-      </View>
+      <SectionHeader
+        title="Últimos movimientos"
+        link={{
+          label: 'Ver todos',
+          accessibilityLabel: 'Ver todos los movimientos',
+          onPress: () => router.navigate('/transactions'),
+        }}
+      />
       {isRecentLoading ? (
         <View>
           {Array.from({ length: recentCount }, (_, i) => (
@@ -168,7 +151,7 @@ const DashboardScreen = () => {
             <TransactionRow
               key={transaction.id}
               transaction={transaction}
-              onEdit={editTransaction}
+              onEdit={openEditTransaction}
               isFirst={i === 0}
               isLast={i === recent.length - 1}
             />
@@ -194,10 +177,7 @@ const DashboardScreen = () => {
           <MonthlyBarChart
             data={history?.byMonth ?? []}
             selectedMonth={selectedMonthKey}
-            onSelectMonth={(monthKey) => {
-              const [year, month] = monthKey.split('-').map(Number);
-              setSelected({ year, month });
-            }}
+            onSelectMonth={(monthKey) => setSelected(parseMonthKey(monthKey))}
           />
         </Animated.View>
       )}
@@ -205,49 +185,45 @@ const DashboardScreen = () => {
   );
 
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <ScrollView contentContainerStyle={[styles.content, isDesktop && DESKTOP_CONTENT]}>
-          {isDesktop ? (
-            <>
-              <View style={DESKTOP_HEADER}>
-                <ThemedText type="title" accessibilityRole="header" style={styles.title}>
-                  Resumen
-                </ThemedText>
-                {monthPicker}
-              </View>
-              <View style={[DESKTOP_COLUMNS, styles.topRow]}>
-                <BalanceHero summary={summary} selected={selected} isLoading={isLoading} />
-                {totalCards}
-              </View>
-              <RecurringNotices limit={2} />
-              <View style={DESKTOP_COLUMNS}>
-                {recentSection}
-                <View style={styles.column}>
-                  {categoriesCard}
-                  {historyCard}
-                </View>
-              </View>
-            </>
-          ) : (
-            <>
-              <View style={styles.header}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Hola, {user?.name}
-                </ThemedText>
-                {monthPicker}
-              </View>
-              <BalanceHero summary={summary} selected={selected} isLoading={isLoading} />
-              <RecurringNotices limit={2} />
-              {totalCards}
+    <Screen>
+      {isDesktop ? (
+        <>
+          <View style={DESKTOP_HEADER}>
+            <ThemedText type="heading" accessibilityRole="header">
+              Resumen
+            </ThemedText>
+            {monthPicker}
+          </View>
+          <View style={[DESKTOP_COLUMNS, styles.topRow]}>
+            <BalanceHero summary={summary} selected={selected} isLoading={isLoading} />
+            {totalCards}
+          </View>
+          <RecurringNotices limit={2} />
+          <View style={DESKTOP_COLUMNS}>
+            {recentSection}
+            <View style={styles.column}>
               {categoriesCard}
-              {recentSection}
               {historyCard}
-            </>
-          )}
-        </ScrollView>
-      </SafeAreaView>
-    </ThemedView>
+            </View>
+          </View>
+        </>
+      ) : (
+        <>
+          <View style={styles.header}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Hola, {user?.name}
+            </ThemedText>
+            {monthPicker}
+          </View>
+          <BalanceHero summary={summary} selected={selected} isLoading={isLoading} />
+          <RecurringNotices limit={2} />
+          {totalCards}
+          {categoriesCard}
+          {recentSection}
+          {historyCard}
+        </>
+      )}
+    </Screen>
   );
 };
 

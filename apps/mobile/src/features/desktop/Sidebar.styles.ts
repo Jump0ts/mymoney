@@ -1,4 +1,5 @@
 import { StyleSheet } from 'react-native';
+import { TOUCH_TARGET } from '@/constants/layout';
 import { SIDEBAR_WIDTH } from '@/constants/desktop';
 import { Radius, Spacing } from '@/constants/theme';
 
@@ -10,7 +11,7 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three - 4,
-    minHeight: 44,
+    minHeight: TOUCH_TARGET,
     paddingHorizontal: Spacing.three - 4,
     borderRadius: Radius.medium,
   },

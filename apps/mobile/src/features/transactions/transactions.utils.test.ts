@@ -10,8 +10,7 @@ import {
   pressAmountKey,
   recentCategoryIds,
   shortlistCategories,
-  visibleTotals,
-} from './transactions.utils';
+  visibleTotals, isCurrentMonth, isRefund } from './transactions.utils';
 import type { Transaction, TransactionsPage } from './transactions.types';
 
 const expense: AddTransactionFormValues = {
@@ -297,5 +296,21 @@ describe('visibleTotals', () => {
   it('sin datos, o con un servidor que aun no manda el saldo, no dice nada', () => {
     expect(visibleTotals(undefined, new Set())).toBeNull();
     expect(visibleTotals({ ...page, balance: undefined }, new Set())).toBeNull();
+  });
+});
+
+describe('isRefund', () => {
+  it('solo es un reembolso un gasto de importe negativo', () => {
+    expect(isRefund({ type: 'EXPENSE', amount: '-12.50' })).toBe(true);
+    expect(isRefund({ type: 'EXPENSE', amount: '12.50' })).toBe(false);
+    expect(isRefund({ type: 'INCOME', amount: '12.50' })).toBe(false);
+  });
+});
+
+describe('isCurrentMonth', () => {
+  it('compara mes y año', () => {
+    const today = new Date(2026, 11, 27);
+    expect(isCurrentMonth({ year: 2026, month: 12 }, today)).toBe(true);
+    expect(isCurrentMonth({ year: 2025, month: 12 }, today)).toBe(false);
   });
 });

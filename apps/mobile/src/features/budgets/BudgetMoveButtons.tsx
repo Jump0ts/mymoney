@@ -42,6 +42,7 @@ export const BudgetMoveButtons = ({
         label={`Subir ${label}`}
         testID={`${testIDPrefix}-up`}
         disabled={!canMoveUp}
+        style={!canMoveUp && styles.disabled}
         onPress={() => move(-1)}
       />
       <IconButton
@@ -51,6 +52,7 @@ export const BudgetMoveButtons = ({
         label={`Bajar ${label}`}
         testID={`${testIDPrefix}-down`}
         disabled={!canMoveDown}
+        style={!canMoveDown && styles.disabled}
         onPress={() => move(1)}
       />
     </View>
