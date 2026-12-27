@@ -54,6 +54,12 @@ export interface Summary {
   byMonth: MonthBreakdown[];
 }
 
+export interface TransactionsExport {
+  fileName: string;
+  count: number;
+  csv: string;
+}
+
 export interface TransactionFilters {
   type?: TransactionType;
   categoryId?: string;

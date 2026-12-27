@@ -1,12 +1,11 @@
 import { Feather } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
-import { ThemedText } from '@/components/themed-text';
+import { BackTitle } from '@/components/BackTitle';
 import { ThemedView } from '@/components/themed-view';
 import { CategoryGroup } from '@/features/categories/CategoryGroup';
 import { CategoryGroupSkeleton } from '@/features/categories/CategoryGroupSkeleton';
@@ -60,18 +59,7 @@ const CategoriesScreen = () => {
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.headerRow}>
-            <View style={styles.titleRow}>
-              <AnimatedPressable
-                accessibilityRole="button"
-                accessibilityLabel="Volver a Ajustes"
-                onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
-                style={styles.backButton}>
-                <Feather name="chevron-left" size={24} color={theme.text} />
-              </AnimatedPressable>
-              <ThemedText type="title" accessibilityRole="header" style={styles.title}>
-                Categorías
-              </ThemedText>
-            </View>
+            <BackTitle title="Categorías" backLabel="Volver a Ajustes" fallback="/settings" />
             <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel={isCreating ? 'Cerrar formulario' : 'Añadir categoría'}

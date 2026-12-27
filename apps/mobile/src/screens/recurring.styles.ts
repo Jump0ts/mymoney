@@ -11,10 +11,6 @@ export const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
-  // El chevron se mete en el margen para que el titulo quede alineado con el resto del contenido.
-  backButton: { width: 44, height: 44, marginLeft: -Spacing.three, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 28, lineHeight: 34, letterSpacing: -0.56 },
   hero: {
     flexDirection: 'row',
     flexWrap: 'wrap',

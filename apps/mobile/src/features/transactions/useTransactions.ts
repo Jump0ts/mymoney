@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api';
+import { saveCsv } from '@/lib/saveCsv';
 import type {
   Summary,
   Transaction,
   TransactionFilters,
   TransactionsPage,
   TransactionType,
+  TransactionsExport,
 } from './transactions.types';
 
 export const useTransactions = (filters: TransactionFilters) =>
@@ -58,6 +60,7 @@ export interface TransactionInput {
 export const invalidateTransactions = (queryClient: ReturnType<typeof useQueryClient>) => {
   queryClient.invalidateQueries({ queryKey: ['transactions'] });
   queryClient.invalidateQueries({ queryKey: ['summary'] });
+  queryClient.invalidateQueries({ queryKey: ['analysis'] });
   // Enlazar o desenlazar cambia lo pagado en el presupuesto.
   queryClient.invalidateQueries({ queryKey: ['budgets'] });
 };
@@ -90,3 +93,16 @@ export const useDeleteTransaction = () => {
     onSuccess: () => invalidateTransactions(queryClient),
   });
 };
+
+// Pide el CSV de un mes (o de todo el ano, sin mes) y lo guarda o lo comparte. Sin movimientos no crea un fichero vacio:
+// devuelve 0 y la pantalla lo dice.
+export const useExportTransactions = () =>
+  useMutation({
+    mutationFn: async (period: { year: number; month?: number }) => {
+      const { fileName, count, csv } = await apiRequest<TransactionsExport>('/api/transactions/export', {
+        query: period,
+      });
+      if (count > 0) await saveCsv(fileName, csv);
+      return count;
+    },
+  });

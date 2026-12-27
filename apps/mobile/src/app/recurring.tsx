@@ -1,10 +1,9 @@
-import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Fragment } from 'react';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedPressable } from '@/components/AnimatedPressable';
+import { BackTitle } from '@/components/BackTitle';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Skeleton } from '@/components/Skeleton';
@@ -29,18 +28,7 @@ const RecurringScreen = () => {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.titleRow}>
-            <AnimatedPressable
-              accessibilityRole="button"
-              accessibilityLabel="Volver a Ajustes"
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
-              style={styles.backButton}>
-              <Feather name="chevron-left" size={24} color={theme.text} />
-            </AnimatedPressable>
-            <ThemedText type="title" accessibilityRole="header" style={styles.title}>
-              Recurrentes
-            </ThemedText>
-          </View>
+          <BackTitle title="Recurrentes" backLabel="Volver a Ajustes" fallback="/settings" />
 
           {isLoading && <Skeleton height={200} width="100%" />}
 

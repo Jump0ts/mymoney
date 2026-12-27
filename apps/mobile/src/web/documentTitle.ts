@@ -10,6 +10,7 @@ const SECTIONS: { path: string; prefix?: boolean; title: string; whenParam?: { n
   { path: '/transactions', title: 'Movimientos' },
   { path: '/budgets', title: 'Presupuesto' },
   { path: '/categories', title: 'Categorías' },
+  { path: '/analysis', title: 'Análisis' },
   { path: '/recurring', title: 'Recurrentes' },
   { path: '/recurring-form', title: 'Gasto recurrente' },
   { path: '/settings', title: 'Ajustes' },

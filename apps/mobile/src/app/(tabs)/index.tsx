@@ -117,6 +117,15 @@ const DashboardScreen = () => {
               <ThemedText type="smallBold" accessibilityRole="header">
                 En qué se va
               </ThemedText>
+              <AnimatedPressable
+                accessibilityRole="link"
+                accessibilityLabel="Ver análisis del mes"
+                onPress={() => router.push({ pathname: '/analysis', params: { month: selectedMonthKey } })}
+                style={styles.linkButton}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Ver análisis
+                </ThemedText>
+              </AnimatedPressable>
             </View>
             {isLoading ? (
               <Skeleton height={120} width="100%" />

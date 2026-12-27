@@ -3,7 +3,8 @@ import request from "supertest";
 import { app, registerUser } from "./helpers.js";
 import { prisma } from "../src/prisma.js";
 import { postAllDue } from "../src/modules/recurring/recurring.service.js";
-import { dayKey, nextChargeDate, todayIn } from "../src/modules/recurring/recurring.utils.js";
+import { nextChargeDate } from "../src/modules/recurring/recurring.utils.js";
+import { dayKey, todayIn } from "../src/utils/day.js";
 
 const as = (token: string) => ({
   get: (url: string) => request(app).get(url).set("Authorization", `Bearer ${token}`),
