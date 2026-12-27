@@ -1,7 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useBudgetMonth } from '@/features/budgets/useBudgets';
 import { TransactionForm } from './TransactionForm';
 import type { AddTransactionFormValues } from './transactions.schema';
+
+jest.mock('@/hooks/useIsDesktop', () => ({ useIsDesktop: jest.fn(() => false) }));
 
 const mockCategories = [
   { id: 'cat-exp-1', name: 'Alimentación', icon: 'shopping-cart', color: '#E67E22', type: 'EXPENSE' },
@@ -65,6 +68,18 @@ jest.mock('@/features/budgets/useBudgets', () => ({
 const noop = () => {};
 
 describe('TransactionForm', () => {
+  it('en escritorio no muestra el teclado de pantalla', () => {
+    const form = <TransactionForm submitLabel="Guardar" isSubmitting={false} submitError={null} onSubmit={noop} />;
+    render(form);
+    expect(screen.getByLabelText('7')).toBeTruthy();
+
+    jest.mocked(useIsDesktop).mockReturnValue(true);
+    screen.rerender(<TransactionForm submitLabel="Guardar " isSubmitting={false} submitError={null} onSubmit={noop} />);
+
+    expect(screen.queryByLabelText('7')).toBeNull();
+    jest.mocked(useIsDesktop).mockReturnValue(false);
+  });
+
   it('solo muestra las categorías del tipo seleccionado', () => {
     render(
       <TransactionForm submitLabel="Guardar" isSubmitting={false} submitError={null} onSubmit={noop} />,

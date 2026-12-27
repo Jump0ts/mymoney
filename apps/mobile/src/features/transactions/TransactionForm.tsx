@@ -18,6 +18,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { CategoryChips } from '@/features/categories/CategoryChips';
 import { useCategories } from '@/features/categories/useCategories';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDateKey, type YearMonth } from '@/utils/date';
 import { formatDate, toAmountText } from '@/utils/format';
@@ -79,6 +80,7 @@ export const TransactionForm = ({
   header,
 }: TransactionFormProps) => {
   const theme = useTheme();
+  const isDesktop = useIsDesktop();
   const [showAllCategories, setShowAllCategories] = useState(false);
   // El teclado propio deja su sitio al del sistema (descripcion), al calendario y a la lista del presupuesto.
   const [showKeypad, setShowKeypad] = useState(true);
@@ -361,7 +363,8 @@ export const TransactionForm = ({
           <FieldError message={errors.amount?.message} />
           <FieldError message={errors.categoryId?.message} />
           <FieldError message={submitError} />
-          {showKeypad && <AmountKeypad onKey={(key) => changeAmount(pressAmountKey(amountText, key))} />}
+          {/* En escritorio hay teclado fisico: el de pantalla sobra. */}
+          {showKeypad && !isDesktop && <AmountKeypad onKey={(key) => changeAmount(pressAmountKey(amountText, key))} />}
           <Button
             testID="transaction-submit"
             label={submitLabel ?? `Guardar ${KIND_NAMES[kind]}`}

@@ -3,10 +3,12 @@ import { Tabs } from 'expo-router';
 
 import { AddTabButton } from '@/components/AddTabButton';
 import { tabBarLabelStyle } from '@/constants/tab-bar';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useTheme } from '@/hooks/use-theme';
 
 const TabsLayout = () => {
   const theme = useTheme();
+  const isDesktop = useIsDesktop();
 
   return (
     <Tabs
@@ -14,7 +16,10 @@ const TabsLayout = () => {
         headerShown: false,
         tabBarActiveTintColor: theme.text,
         tabBarInactiveTintColor: theme.textSecondary,
-        tabBarStyle: { backgroundColor: theme.backgroundElement, borderTopColor: theme.border },
+        // En escritorio navega el menu lateral (DesktopShell).
+        tabBarStyle: isDesktop
+          ? { display: 'none' }
+          : { backgroundColor: theme.backgroundElement, borderTopColor: theme.border },
         tabBarLabelStyle,
       }}>
       <Tabs.Screen

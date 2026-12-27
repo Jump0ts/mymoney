@@ -1,5 +1,4 @@
 import { Feather } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,6 +14,7 @@ import { ThemedView } from '@/components/themed-view';
 import { UndoToast } from '@/components/UndoToast';
 import { CategoryChips } from '@/features/categories/CategoryChips';
 import { useCategories } from '@/features/categories/useCategories';
+import { openForm } from '@/features/desktop/sidePanel.store';
 import { ActiveFilters, type ActiveFilter } from '@/features/transactions/ActiveFilters';
 import { TRANSACTION_TYPE_FILTERS } from '@/features/transactions/transactions.constants';
 import type { Transaction, TransactionType } from '@/features/transactions/transactions.types';
@@ -25,10 +25,12 @@ import { useDeleteTransaction, useTransactions } from '@/features/transactions/u
 import { useUndoableDelete } from '@/features/transactions/useUndoableDelete';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiError } from '@/lib/api';
 import { getCurrentYearMonth, getDayRange, getMonthRange } from '@/utils/date';
 import { monthRowStyles, styles } from '@/screens/tabs/transactions.styles';
+import { DESKTOP_HEADER, DESKTOP_SCROLL_GUTTER } from '@/constants/desktop';
 import { CONTENT_FADE_IN, ROW_REFLOW } from '@/constants/motion';
 import { useResetWhenChanged } from '@/hooks/useResetWhenChanged';
 import { notify } from '@/utils/alert';
@@ -42,6 +44,7 @@ type ListItem =
 
 const TransactionsScreen = () => {
   const theme = useTheme();
+  const isDesktop = useIsDesktop();
   const { width: windowWidth } = useWindowDimensions();
   const monthRow = monthRowStyles(windowWidth);
   const [type, setType] = useState<TransactionType | undefined>(undefined);
@@ -96,7 +99,7 @@ const TransactionsScreen = () => {
     // Solo el id va en la URL. En web, Expo Router serializa los params en la
     // query string; meter el movimiento entero (importe, descripcion...) ahi
     // lo dejaria en el historial del navegador y en logs de acceso.
-    router.push({ pathname: '/edit-transaction/[id]', params: { id: transaction.id } });
+    openForm({ pathname: '/edit-transaction/[id]', params: { id: transaction.id } });
   }, []);
 
   const { pending, hiddenIds, remove, undo } = useUndoableDelete((transaction, onError) =>
@@ -168,115 +171,138 @@ const TransactionsScreen = () => {
     [handleEditTransaction, remove],
   );
 
+  const searchInput = (
+    <Input
+      accessibilityLabel="Buscar por descripción"
+      placeholder="Buscar por descripción"
+      autoFocus={!isDesktop}
+      returnKeyType="search"
+      value={search}
+      onChangeText={setSearch}
+    />
+  );
+
+  const typeControl = (
+    <SegmentedControl
+      accessibilityLabel="Tipo de movimiento"
+      options={TRANSACTION_TYPE_FILTERS}
+      value={type}
+      onChange={changeType}
+    />
+  );
+
+  const monthControls = (
+    <View style={isDesktop ? styles.monthRowNarrow : monthRow.row}>
+      <MonthYearPicker
+        year={selectedMonth.year}
+        month={selectedMonth.month}
+        onChange={(year, month) => setSelectedMonth({ year, month })}
+      />
+      <AnimatedPressable
+        accessibilityRole="button"
+        accessibilityLabel="Filtrar por día"
+        accessibilityState={{ selected: Boolean(selectedDay) }}
+        testID="day-picker-toggle"
+        onPress={() => setShowDayPicker((v) => !v)}
+        style={[
+          isDesktop ? styles.dayToggleNarrow : monthRow.toggle,
+          {
+            backgroundColor: selectedDay ? theme.primary : theme.backgroundElement,
+            borderColor: theme.border,
+          },
+        ]}>
+        <Feather name="calendar" size={16} color={selectedDay ? theme.primaryText : theme.text} />
+      </AnimatedPressable>
+    </View>
+  );
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <View style={styles.headerRow}>
-          <ThemedText type="title" accessibilityRole="header" style={styles.title}>
-            Movimientos
-          </ThemedText>
-          <View style={styles.headerActions}>
-            <AnimatedPressable
-              accessibilityRole="button"
-              accessibilityLabel="Buscar"
-              accessibilityState={{ expanded: showSearch }}
-              testID="search-toggle"
-              hitSlop={0}
-              onPress={() => setShowSearch((v) => !v)}
-              style={headerButtonStyle(searchOn)}>
-              <Feather name="search" size={18} color={searchOn ? theme.accent : theme.text} />
-            </AnimatedPressable>
-            <AnimatedPressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                panelFilters > 0 ? `Filtros, ${panelFilters} ${panelFilters === 1 ? 'activo' : 'activos'}` : 'Filtros'
-              }
-              accessibilityState={{ expanded: showFilters }}
-              testID="filters-toggle"
-              hitSlop={0}
-              onPress={() => setShowFilters((v) => !v)}
-              style={headerButtonStyle(filtersOn)}>
-              <Feather name="sliders" size={18} color={filtersOn ? theme.accent : theme.text} />
-            </AnimatedPressable>
-          </View>
-        </View>
-
-        <View style={styles.filters}>
-          {showSearch && (
-            // Sin fundido: en la web el campo empieza oculto y no recibiria el foco.
-            <Input
-              accessibilityLabel="Buscar por descripción"
-              placeholder="Buscar por descripción"
-              autoFocus
-              returnKeyType="search"
-              value={search}
-              onChangeText={setSearch}
-            />
-          )}
-          <View style={monthRow.row}>
-            <MonthYearPicker
-              year={selectedMonth.year}
-              month={selectedMonth.month}
-              onChange={(year, month) => setSelectedMonth({ year, month })}
-            />
-            <AnimatedPressable
-              accessibilityRole="button"
-              accessibilityLabel="Filtrar por día"
-              accessibilityState={{ selected: Boolean(selectedDay) }}
-              testID="day-picker-toggle"
-              onPress={() => setShowDayPicker((v) => !v)}
-              style={[
-                monthRow.toggle,
-                {
-                  backgroundColor: selectedDay ? theme.primary : theme.backgroundElement,
-                  borderColor: theme.border,
-                },
-              ]}>
-              <Feather name="calendar" size={16} color={selectedDay ? theme.primaryText : theme.text} />
-            </AnimatedPressable>
+        <View style={isDesktop && DESKTOP_SCROLL_GUTTER}>
+          <View style={[styles.headerRow, isDesktop && [DESKTOP_HEADER, styles.wide]]}>
+            <ThemedText type="title" accessibilityRole="header" style={styles.title}>
+              Movimientos
+            </ThemedText>
+            {isDesktop ? (
+              monthControls
+            ) : (
+              <View style={styles.headerActions}>
+                <AnimatedPressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Buscar"
+                  accessibilityState={{ expanded: showSearch }}
+                  testID="search-toggle"
+                  hitSlop={0}
+                  onPress={() => setShowSearch((v) => !v)}
+                  style={headerButtonStyle(searchOn)}>
+                  <Feather name="search" size={18} color={searchOn ? theme.accent : theme.text} />
+                </AnimatedPressable>
+                <AnimatedPressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    panelFilters > 0 ? `Filtros, ${panelFilters} ${panelFilters === 1 ? 'activo' : 'activos'}` : 'Filtros'
+                  }
+                  accessibilityState={{ expanded: showFilters }}
+                  testID="filters-toggle"
+                  hitSlop={0}
+                  onPress={() => setShowFilters((v) => !v)}
+                  style={headerButtonStyle(filtersOn)}>
+                  <Feather name="sliders" size={18} color={filtersOn ? theme.accent : theme.text} />
+                </AnimatedPressable>
+              </View>
+            )}
           </View>
 
-          {showDayPicker && (
-            <View style={styles.dayPickerPanel}>
-              <CalendarGrid
-                year={selectedMonth.year}
-                month={selectedMonth.month}
-                selectedDate={selectedDay}
-                maxDate={new Date()}
-                onSelectDate={(dateKey) => setSelectedDay(dateKey === selectedDay ? undefined : dateKey)}
-              />
-            </View>
-          )}
+          <View style={[styles.filters, isDesktop && styles.wide]}>
+            {isDesktop ? (
+              <View style={styles.searchRow}>
+                <View style={styles.searchField}>{searchInput}</View>
+                <View style={styles.typeField}>{typeControl}</View>
+              </View>
+            ) : (
+              // Sin fundido: en la web el campo empieza oculto y no recibiria el foco.
+              showSearch && searchInput
+            )}
+            {!isDesktop && monthControls}
 
-          {showFilters && (
-            <Animated.View entering={CONTENT_FADE_IN} style={styles.filterPanel}>
-              <SegmentedControl
-                accessibilityLabel="Tipo de movimiento"
-                options={TRANSACTION_TYPE_FILTERS}
-                value={type}
-                onChange={changeType}
-              />
+            {showDayPicker && (
+              <View style={styles.dayPickerPanel}>
+                <CalendarGrid
+                  year={selectedMonth.year}
+                  month={selectedMonth.month}
+                  selectedDate={selectedDay}
+                  maxDate={new Date()}
+                  onSelectDate={(dateKey) => setSelectedDay(dateKey === selectedDay ? undefined : dateKey)}
+                />
+              </View>
+            )}
 
-              {visibleCategories.length > 0 && (
-                <ScrollView style={styles.categoryScroll} keyboardShouldPersistTaps="handled">
-                  <CategoryChips
-                    categories={visibleCategories}
-                    value={categoryId ?? ''}
-                    onChange={(id) => {
-                      setCategoryId(id === categoryId ? undefined : id);
-                      setShowFilters(false);
-                    }}
-                  />
-                </ScrollView>
-              )}
-            </Animated.View>
-          )}
+            {(isDesktop || showFilters) && (
+              <Animated.View entering={CONTENT_FADE_IN} style={styles.filterPanel}>
+                {!isDesktop && typeControl}
 
-          <ActiveFilters filters={activeFilters} totals={visibleTotals(data, hiddenIds)} />
+                {visibleCategories.length > 0 && (
+                  <ScrollView style={isDesktop ? styles.categoryScrollDesktop : styles.categoryScroll} keyboardShouldPersistTaps="handled">
+                    <CategoryChips
+                      categories={visibleCategories}
+                      value={categoryId ?? ''}
+                      onChange={(id) => {
+                        setCategoryId(id === categoryId ? undefined : id);
+                        setShowFilters(false);
+                      }}
+                    />
+                  </ScrollView>
+                )}
+              </Animated.View>
+            )}
+
+            <ActiveFilters filters={activeFilters} totals={visibleTotals(data, hiddenIds)} />
+          </View>
         </View>
 
         {isLoading ? (
-          <View style={styles.list}>
+          <View style={[styles.list, isDesktop && styles.wide]}>
             {Array.from({ length: SKELETON_ROWS }, (_, i) => (
               <TransactionRowSkeleton key={i} isFirst={i === 0} isLast={i === SKELETON_ROWS - 1} />
             ))}
@@ -286,13 +312,13 @@ const TransactionsScreen = () => {
             <Animated.FlatList
               data={items}
               keyExtractor={(item) => item.key}
-              contentContainerStyle={styles.list}
+              contentContainerStyle={[styles.list, isDesktop && styles.wide]}
               itemLayoutAnimation={ROW_REFLOW}
               ListEmptyComponent={
                 <ThemedText type="small" themeColor="textSecondary" style={styles.empty}>
                   {activeFilters.length > 0
                     ? 'No hay movimientos que coincidan con el filtro.'
-                    : `Sin movimientos en ${formatMonthYearLabel(selectedMonth.year, selectedMonth.month).toLowerCase()}. Toca + para apuntar uno.`}
+                    : `Sin movimientos en ${formatMonthYearLabel(selectedMonth.year, selectedMonth.month).toLowerCase()}. ${isDesktop ? 'Pulsa Añadir' : 'Toca +'} para apuntar uno.`}
                 </ThemedText>
               }
               renderItem={renderItem}

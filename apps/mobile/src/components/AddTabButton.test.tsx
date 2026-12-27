@@ -11,6 +11,6 @@ describe('AddTabButton', () => {
 
     fireEvent.press(screen.getByLabelText('Añadir movimiento'));
 
-    expect(router.push).toHaveBeenCalledWith('/add-transaction');
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/add-transaction' });
   });
 });

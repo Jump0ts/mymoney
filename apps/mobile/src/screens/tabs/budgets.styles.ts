@@ -12,6 +12,7 @@ export const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
+  headerActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
   title: { fontSize: 28, lineHeight: 34, letterSpacing: -0.56, flexShrink: 1 },
   editButton: {
     minHeight: 44,

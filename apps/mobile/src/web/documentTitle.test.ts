@@ -1,4 +1,4 @@
-import { DEFAULT_APP_NAME, pageTitle } from './documentTitle';
+import { DEFAULT_APP_NAME, pageTitle, sectionTitle } from './documentTitle';
 
 describe('pageTitle', () => {
   it.each([
@@ -54,5 +54,13 @@ describe('pageTitle', () => {
 
   it('el nombre por defecto es el de la app', () => {
     expect(DEFAULT_APP_NAME).toBe('MyMoney');
+  });
+});
+
+describe('sectionTitle', () => {
+  it('da el nombre de la pantalla sin el de la app, tambien para un patron de ruta', () => {
+    expect(sectionTitle('/edit-transaction/[id]')).toBe('Editar movimiento');
+    expect(sectionTitle('/pay-entry', { envelope: '1' })).toBe('Añadir gasto');
+    expect(sectionTitle('/no-existe')).toBeUndefined();
   });
 });
