@@ -12,6 +12,8 @@ import { PAY_ENTRY_SCREEN_OPTIONS } from '@/constants/screen-options';
 import { FontFamily } from '@/constants/theme';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { useAppearanceStore } from '@/features/appearance/appearance.store';
+import { LockGate } from '@/features/lock/LockGate';
+import { useLockStore } from '@/features/lock/lock.store';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useRunOnce } from '@/hooks/useRunOnce';
 import { queryClient } from '@/lib/queryClient';
@@ -24,15 +26,18 @@ const RootLayout = () => {
   const hydrate = useAuthStore((s) => s.hydrate);
 
   const hydrateAppearance = useAppearanceStore((s) => s.hydrate);
+  const isLockHydrated = useLockStore((s) => s.isHydrated);
+  const hydrateLock = useLockStore((s) => s.hydrate);
   // Solo las cuatro que se usan: importar el paquete entero meteria en el bundle las 18 variantes.
   const [fontsLoaded, fontError] = useFonts({ Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold });
 
   useRunOnce(hydrate);
   useRunOnce(hydrateAppearance);
+  useRunOnce(hydrateLock);
 
   // El titulo de la pestana va tambien mientras se hidrata la sesion: sale en el HTML estatico. Si la fuente no
   // carga (fontError) se sigue con la del sistema antes que dejar la app en blanco.
-  if (!isHydrated || (!fontsLoaded && !fontError)) {
+  if (!isHydrated || !isLockHydrated || (!fontsLoaded && !fontError)) {
     return (
       <>
         <PageTitle />
@@ -47,31 +52,33 @@ const RootLayout = () => {
       <QueryClientProvider client={queryClient}>
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
           <PageTitle />
-          <Stack screenOptions={{ headerShown: false, headerTitleStyle: { fontFamily: FontFamily.semibold } }}>
-            <Stack.Protected guard={!!token}>
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen
-                name="add-transaction"
-                options={{ presentation: 'modal', headerShown: true, title: 'Nuevo movimiento' }}
-              />
-              <Stack.Screen name="pay-entry" options={PAY_ENTRY_SCREEN_OPTIONS} />
-              <Stack.Screen name="categories" />
-              <Stack.Screen name="recurring" />
-              <Stack.Screen name="analysis" />
-              <Stack.Screen
-                name="recurring-form"
-                options={{ presentation: 'modal', headerShown: true, title: 'Gasto recurrente' }}
-              />
-              <Stack.Screen
-                name="edit-transaction/[id]"
-                options={{ presentation: 'modal', headerShown: true, title: 'Editar movimiento' }}
-              />
-            </Stack.Protected>
-            <Stack.Protected guard={!token}>
-              <Stack.Screen name="login" />
-              <Stack.Screen name="register" />
-            </Stack.Protected>
-          </Stack>
+          <LockGate>
+            <Stack screenOptions={{ headerShown: false, headerTitleStyle: { fontFamily: FontFamily.semibold } }}>
+              <Stack.Protected guard={!!token}>
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen
+                  name="add-transaction"
+                  options={{ presentation: 'modal', headerShown: true, title: 'Nuevo movimiento' }}
+                />
+                <Stack.Screen name="pay-entry" options={PAY_ENTRY_SCREEN_OPTIONS} />
+                <Stack.Screen name="categories" />
+                <Stack.Screen name="recurring" />
+                <Stack.Screen name="analysis" />
+                <Stack.Screen
+                  name="recurring-form"
+                  options={{ presentation: 'modal', headerShown: true, title: 'Gasto recurrente' }}
+                />
+                <Stack.Screen
+                  name="edit-transaction/[id]"
+                  options={{ presentation: 'modal', headerShown: true, title: 'Editar movimiento' }}
+                />
+              </Stack.Protected>
+              <Stack.Protected guard={!token}>
+                <Stack.Screen name="login" />
+                <Stack.Screen name="register" />
+              </Stack.Protected>
+            </Stack>
+          </LockGate>
         </ThemeProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>
