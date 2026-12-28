@@ -272,12 +272,14 @@ const TransactionsScreen = () => {
               showSearch && searchInput
             )}
             {canSearchAll && (
-              <SegmentedControl
-                accessibilityLabel="Dónde buscar"
-                options={SEARCH_SCOPES}
-                value={scope}
-                onChange={setScope}
-              />
+              <View style={isDesktop && styles.scopeDesktop}>
+                <SegmentedControl
+                  accessibilityLabel="Dónde buscar"
+                  options={SEARCH_SCOPES}
+                  value={scope}
+                  onChange={setScope}
+                />
+              </View>
             )}
             {!isDesktop && !isAll && monthControls}
 

@@ -9,6 +9,6 @@ export const TRANSACTION_TYPE_FILTERS: { label: string; value: TransactionType |
 ];
 
 export const SEARCH_SCOPES: { label: string; value: SearchScope }[] = [
-  { label: 'Este mes', value: 'MONTH' },
+  { label: 'Solo el mes', value: 'MONTH' },
   { label: 'Todo el historial', value: 'ALL' },
 ];

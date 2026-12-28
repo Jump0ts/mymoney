@@ -1,6 +1,6 @@
 import { Platform, StyleSheet } from 'react-native';
 import { DESKTOP_CONTENT_WIDTH } from '@/constants/desktop';
-import { CONTENT_COLUMN, FILL, ICON_BUTTON } from '@/constants/layout';
+import { CONTENT_COLUMN, FILL, ICON_BUTTON, TOUCH_TARGET } from '@/constants/layout';
 import { FontFamily, Radius, Spacing, TABULAR_NUMS } from '@/constants/theme';
 
 export const styles = StyleSheet.create({
@@ -12,6 +12,8 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    // El alto de sus botones: en escritorio, buscar en todo el historial quita el mes y la pantalla no debe saltar.
+    minHeight: TOUCH_TARGET + Spacing.three,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
     ...CONTENT_COLUMN,
@@ -49,6 +51,7 @@ export const styles = StyleSheet.create({
   searchRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
   searchField: { flexGrow: 1, flexBasis: 280 },
   typeField: { flexGrow: 1, flexBasis: 300, maxWidth: 400 },
+  scopeDesktop: { maxWidth: 400 },
   filterPanel: { gap: Spacing.two },
   dayPickerPanel: { gap: Spacing.two, alignItems: 'center' },
   // Cuatro filas y media: la que asoma cortada dice que hay mas categorias debajo.
