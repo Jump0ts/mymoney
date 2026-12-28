@@ -109,9 +109,6 @@ export const openMonth = async (userId: string, target: YearMonth): Promise<bool
 // (no se rellena con la plantilla), lo crea vacio para poder escribir en el.
 export const ensureMonth = async (userId: string, target: YearMonth): Promise<void> => {
   if (await openMonth(userId, target)) return;
-  await prisma.budgetMonth.upsert({
-    where: { userId_year_month: { userId, ...target } },
-    update: {},
-    create: { userId, ...target },
-  });
+  // skipDuplicates y no upsert: con dos peticiones a la vez, el upsert puede fallar en la segunda.
+  await prisma.budgetMonth.createMany({ data: [{ userId, ...target }], skipDuplicates: true });
 };
