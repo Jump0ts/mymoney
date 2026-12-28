@@ -6,8 +6,8 @@ import { AddTransaction } from '@/features/transactions/AddTransaction';
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 const AddTransactionScreen = () => {
-  const { groupId, date } = useLocalSearchParams<{ groupId?: string; date?: string }>();
-  return <AddTransaction groupId={groupId} date={date} onDone={goBack} />;
+  const { groupId, date, paymentId } = useLocalSearchParams<{ groupId?: string; date?: string; paymentId?: string }>();
+  return <AddTransaction groupId={groupId} date={date} paymentId={paymentId} onDone={goBack} />;
 };
 
 export default AddTransactionScreen;

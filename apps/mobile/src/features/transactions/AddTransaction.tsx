@@ -4,6 +4,8 @@ import { useCategories } from '@/features/categories/useCategories';
 import { isSavedFavorite, toFavoriteInput } from '@/features/favorites/favorites.utils';
 import { FavoritesRow } from '@/features/favorites/FavoritesRow';
 import { useFavorites, useRemoveFavorite, useSaveFavorite } from '@/features/favorites/useFavorites';
+import { usePaymentsStore } from '@/features/payments/payments.store';
+import { toPaymentDefaults } from '@/features/payments/payments.utils';
 import { TransactionForm } from './TransactionForm';
 import type { AddTransactionFormValues } from './transactions.schema';
 import { recentCategoryIds, toCreateInput, toNewExpenseDefaults } from './transactions.utils';
@@ -16,15 +18,19 @@ interface AddTransactionProps {
   // Desde Presupuesto se llega con el grupo ya elegido y, si el mes no es el actual, con un dia de ese mes.
   groupId?: string;
   date?: string;
+  // Un pago con tarjeta detectado: rellena el formulario y, al guardar, deja de estar pendiente.
+  paymentId?: string;
   onDone: () => void;
 }
 
-export const AddTransaction = ({ groupId, date, onDone }: AddTransactionProps) => {
+export const AddTransaction = ({ groupId, date, paymentId, onDone }: AddTransactionProps) => {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const createTransaction = useCreateTransaction();
   const { data: categories = [] } = useCategories();
   const { data: recent } = useTransactions({ page: 1 });
   const { data: favorites = [] } = useFavorites();
+  const payment = usePaymentsStore((s) => s.payments.find((p) => p.id === paymentId));
+  const dismissPayment = usePaymentsStore((s) => s.dismiss);
   const saveFavorite = useSaveFavorite();
   const removeFavorite = useRemoveFavorite();
 
@@ -33,6 +39,7 @@ export const AddTransaction = ({ groupId, date, onDone }: AddTransactionProps) =
     createTransaction.mutate(toCreateInput(values), {
       onSuccess: () => {
         confirmHaptic();
+        if (paymentId) dismissPayment(paymentId);
         onDone();
       },
       onError: (err) => setSubmitError(errorMessage(err)),
@@ -41,7 +48,7 @@ export const AddTransaction = ({ groupId, date, onDone }: AddTransactionProps) =
 
   return (
     <TransactionForm
-      defaultValues={toNewExpenseDefaults(groupId, date)}
+      defaultValues={payment ? toPaymentDefaults(payment) : toNewExpenseDefaults(groupId, date)}
       isSubmitting={createTransaction.isPending}
       submitError={submitError}
       onSubmit={handleSubmit}
@@ -55,8 +62,8 @@ export const AddTransaction = ({ groupId, date, onDone }: AddTransactionProps) =
           }),
       }}
       header={
-        // Un favorito se apunta hoy y sin presupuesto: viniendo de un grupo, no es lo que se ha pedido.
-        !groupId && (
+        // Un favorito se apunta hoy y sin presupuesto: viniendo de un grupo o de un pago, no es lo que se ha pedido.
+        !groupId && !paymentId && (
           <FavoritesRow
             favorites={favorites}
             categories={categories}
