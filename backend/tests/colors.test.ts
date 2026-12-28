@@ -74,10 +74,12 @@ describe("colores propios guardados", () => {
     it("varias peticiones a la vez con el mismo color acaban en una sola fila, sin error", async () => {
       const { token, userId } = await newUser();
 
-      const results = await Promise.all(Array.from({ length: 5 }, () => as(token).post("/api/colors", { hex: "#ABCDEF" })));
-
-      expect(results.every((res) => res.status === 200 || res.status === 201)).toBe(true);
-      expect(await prisma.savedColor.count({ where: { userId } })).toBe(1);
+      // Varias rondas de muchas: con pocas, el choque en la base de datos solo aparece de vez en cuando.
+      for (const hex of ["#ABCDEF", "#ABCDE0", "#ABCDE1"]) {
+        const results = await Promise.all(Array.from({ length: 12 }, () => as(token).post("/api/colors", { hex })));
+        expect(results.map((res) => res.status).filter((status) => status !== 200 && status !== 201)).toEqual([]);
+      }
+      expect(await prisma.savedColor.count({ where: { userId } })).toBe(3);
     });
 
     it.each([

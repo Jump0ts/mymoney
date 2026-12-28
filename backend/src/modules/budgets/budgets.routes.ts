@@ -352,11 +352,10 @@ budgetsRouter.patch(
     const body = updateMonthSchema.parse(req.body);
     const userId = req.auth!.userId;
 
-    await openMonth(userId, target);
-    await prisma.budgetMonth.upsert({
+    await ensureMonth(userId, target);
+    await prisma.budgetMonth.update({
       where: { userId_year_month: { userId, ...target } },
-      update: { income: body.income },
-      create: { userId, ...target, income: body.income },
+      data: { income: body.income },
     });
     res.json(await buildMonthResponse(userId, target));
   }),

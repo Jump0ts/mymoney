@@ -55,12 +55,14 @@ describe("favoritos", () => {
   it("varias peticiones iguales a la vez acaban en una sola fila, sin error", async () => {
     const { token, categoryId } = await newUser();
 
-    const results = await Promise.all(
-      Array.from({ length: 5 }, () => as(token).post("/api/favorites", { categoryId, amount: 3 })),
-    );
-
-    expect(results.every((res) => res.status === 200 || res.status === 201)).toBe(true);
-    expect(await list(token)).toHaveLength(1);
+    // Varias rondas de muchas: con pocas, el choque en la base de datos solo aparece de vez en cuando.
+    for (const amount of [1, 2, 3]) {
+      const results = await Promise.all(
+        Array.from({ length: 12 }, () => as(token).post("/api/favorites", { categoryId, amount })),
+      );
+      expect(results.map((res) => res.status).filter((status) => status !== 200 && status !== 201)).toEqual([]);
+    }
+    expect(await list(token)).toHaveLength(3);
   });
 
   it.each([
