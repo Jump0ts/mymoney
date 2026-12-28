@@ -12,6 +12,8 @@ export const recurringSchema = yup.object({
   nextDate: yup.string().required(),
   autoPost: yup.boolean().required(),
   budgetItemId: yup.string().nullable().defined(),
+  accountId: yup.string().nullable().defined(),
+  potId: yup.string().nullable().defined(),
   remindDaysBefore: yup.number().nullable().defined(),
   reminderNote: yup.string().trim().max(120, 'Máximo 120 caracteres').defined(),
 });

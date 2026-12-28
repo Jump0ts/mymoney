@@ -11,6 +11,8 @@ import { AccountsSummary } from './AccountsSummary';
 import { EditAccount } from './EditAccount';
 import { TransferForm } from './TransferForm';
 import { TransferList } from './TransferList';
+import { RECURRING_KEY } from '@/features/recurring/useRecurring';
+import { formatDateKey } from '@/utils/date';
 import { ACCOUNTS_KEY } from './useAccounts';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
@@ -26,10 +28,11 @@ const pot: Account = { ...base, id: 'fijos', name: 'Fijos', parentId: 'bbva', is
 const transfer = { id: 't1', fromId: 'bbva', toId: null, amount: 25, createdAt: '2026-12-20T10:00:00.000Z' };
 const data: AccountsData = { accounts: [bbva, ing, pot], transfers: [transfer] };
 
-const show = (ui: React.ReactElement, accounts: AccountsData = data) => {
+const show = (ui: React.ReactElement, accounts: AccountsData = data, recurring: object[] = []) => {
   const { queryClient, wrapper } = createQueryWrapper();
   queryClient.setQueryData(ACCOUNTS_KEY, accounts);
-  return render(ui, { wrapper });
+  queryClient.setQueryData(RECURRING_KEY, { recurring });
+  return { ...render(ui, { wrapper }), queryClient };
 };
 // Lo que se manda al servidor, sin contar las lecturas.
 const sent = () => jest.mocked(apiRequest).mock.calls.filter(([, options]) => options?.method);
@@ -144,11 +147,23 @@ describe('lo que se ve', () => {
     ]);
   });
 
+  it.each([
+    ['100', /Llega para los cobros de este mes \(100,00/],
+    ['500', /Faltan 80,00.* para los cobros de este mes/],
+  ])('el apartado dice si llega para un cobro de %s', (amount, text) => {
+    const charge = { type: 'EXPENSE', frequency: 'MONTHLY', nextDate: formatDateKey(new Date()), potId: 'fijos', amount };
+    show(<AccountCard {...withPots(data.accounts)[0]} />, data, [charge]);
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.getByLabelText(/^Apartado Fijos/).props.accessibilityLabel).toMatch(text);
+  });
+
   it('un traspaso se deshace, aunque uno de los lados ya no exista', async () => {
-    show(<TransferList {...data} />);
+    const { queryClient } = show(<TransferList {...data} />);
     expect(screen.getByText('De BBVA a Cuenta borrada')).toBeTruthy();
     fireEvent.press(screen.getByLabelText(/^Deshacer el traspaso/));
     await waitFor(() => expect(sent()[0]).toEqual(['/api/accounts/transfers/t1', { method: 'DELETE' }]));
+    // Podia ser el dinero de un recurrente.
+    await waitFor(() => expect(queryClient.getQueryState(RECURRING_KEY)?.isInvalidated).toBe(true));
   });
 
   it('Resumen ensena el total de cada cuenta, y nada si no hay ninguna', () => {

@@ -4,15 +4,26 @@ import { AccessibilityInfo, View } from 'react-native';
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { Card } from '@/components/Card';
 import { ThemedText } from '@/components/themed-text';
+import type { Account } from '@/features/accounts/accounts.types';
+import { useAccounts } from '@/features/accounts/useAccounts';
 import { useTheme } from '@/hooks/use-theme';
 import { errorMessage } from '@/lib/api';
 import { confirmHaptic } from '@/lib/haptics';
 import { confirmAsync, notify } from '@/utils/alert';
 import { formatMoney } from '@/utils/format';
 import type { Recurring } from './recurring.types';
-import { isWaiting, recurringNotices, whenLabel } from './recurring.utils';
-import { useConfirmCharge, useRecurring, useSkipCharge } from './useRecurring';
+import { isWaiting, needsMove, recurringNotices, whenLabel } from './recurring.utils';
+import { useConfirmCharge, useMoveFromPot, useRecurring, useSkipCharge } from './useRecurring';
 import { styles } from './RecurringNotices.styles';
+
+// Que hay que pasar del apartado a la cuenta antes del cargo, y cuanto falta en el.
+const pendingMove = (item: Recurring, accounts: Account[]) => {
+  const pot = accounts.find(({ id }) => id === item.potId);
+  const account = accounts.find(({ id, isMain }) => (item.accountId ? id === item.accountId : isMain));
+  if (!needsMove(item) || !pot || !account) return null;
+  const missing = Number(item.amount) - pot.balance;
+  return { text: `Pasa ${formatMoney(item.amount)} de ${pot.name} a ${account.name}`, potName: pot.name, missing };
+};
 
 // Avisos de los cargos e ingresos que esperan confirmacion y de los de hoy o mañana. Sin nada que avisar no ocupa sitio.
 export const RecurringNotices = ({ limit }: { limit?: number }) => {
@@ -20,7 +31,9 @@ export const RecurringNotices = ({ limit }: { limit?: number }) => {
   const { data: items = [] } = useRecurring();
   const confirmCharge = useConfirmCharge();
   const skipCharge = useSkipCharge();
-  const busy = confirmCharge.isPending || skipCharge.isPending;
+  const move = useMoveFromPot();
+  const accounts = useAccounts().data?.accounts ?? [];
+  const busy = confirmCharge.isPending || skipCharge.isPending || move.isPending;
 
   const notices = recurringNotices(items).slice(0, limit);
   if (notices.length === 0) return null;
@@ -35,6 +48,15 @@ export const RecurringNotices = ({ limit }: { limit?: number }) => {
         }
         // El aviso desaparece al apuntarlo: el lector de pantalla no tendria otra senal.
         AccessibilityInfo.announceForAccessibility(`${item.name} apuntado`);
+      },
+      onError: (err) => notify('No se pudo apuntar', errorMessage(err)),
+    });
+
+  const handleMove = (item: Recurring) =>
+    move.mutate(item, {
+      onSuccess: () => {
+        confirmHaptic();
+        AccessibilityInfo.announceForAccessibility(`Traspaso de ${item.name} apuntado`);
       },
       onError: (err) => notify('No se pudo apuntar', errorMessage(err)),
     });
@@ -58,6 +80,7 @@ export const RecurringNotices = ({ limit }: { limit?: number }) => {
         const waiting = isWaiting(item);
         const income = item.type === 'INCOME';
         const when = whenLabel(item.nextDate);
+        const pending = pendingMove(item, accounts);
         const detail = waiting ? when : item.autoPost ? 'se apuntará solo' : 'te pediremos confirmarlo';
         return (
           <Card key={item.id} style={styles.notice} testID={`recurring-notice-${item.id}`}>
@@ -73,6 +96,12 @@ export const RecurringNotices = ({ limit }: { limit?: number }) => {
               <ThemedText type="caption" themeColor="textSecondary">
                 {formatMoney(item.amount)} · {detail}
               </ThemedText>
+              {pending && (
+                <ThemedText type="caption">
+                  {pending.text}
+                  {pending.missing > 0 && `. En ${pending.potName} faltan ${formatMoney(pending.missing)}`}
+                </ThemedText>
+              )}
             </View>
             <View style={styles.actions}>
               <AnimatedPressable
@@ -85,6 +114,24 @@ export const RecurringNotices = ({ limit }: { limit?: number }) => {
                 style={[styles.action, { borderColor: theme.border }]}>
                 <ThemedText type="small">Saltar</ThemedText>
               </AnimatedPressable>
+              {pending && pending.missing <= 0 && (
+                <AnimatedPressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Traspaso hecho para ${item.name}`}
+                  accessibilityHint="Lo apunta en tus cuentas"
+                  accessibilityState={{ disabled: busy }}
+                  disabled={busy}
+                  hitSlop={0}
+                  onPress={() => handleMove(item)}
+                  style={[
+                    styles.action,
+                    waiting ? { borderColor: theme.border } : { backgroundColor: theme.primary, borderColor: theme.primary },
+                  ]}>
+                  <ThemedText type="small" themeColor={waiting ? 'text' : 'primaryText'}>
+                    Traspaso hecho
+                  </ThemedText>
+                </AnimatedPressable>
+              )}
               {waiting && (
                 <AnimatedPressable
                   accessibilityRole="button"

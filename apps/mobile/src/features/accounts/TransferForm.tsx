@@ -14,7 +14,7 @@ import { errorMessage } from '@/lib/api';
 import { confirmHaptic } from '@/lib/haptics';
 import { formatMoney } from '@/utils/format';
 import { transferSchema, type TransferFormValues } from './accounts.schema';
-import { fullName } from './accounts.utils';
+import { toOptions } from './accounts.utils';
 import { styles } from './AccountForm.styles';
 import { useAccounts, useTransfer } from './useAccounts';
 
@@ -43,12 +43,7 @@ export const TransferForm = ({ fromId = '', toId = '', onDone }: TransferFormPro
   const from = useWatch({ control, name: 'fromId' });
   const source = accounts.find(({ id }) => id === from);
 
-  const options = accounts.map((account) => ({
-    id: account.id,
-    name: fullName(accounts, account),
-    // Un apartado se ve del color de su cuenta.
-    color: accounts.find(({ id }) => id === account.parentId)?.color ?? account.color,
-  }));
+  const options = toOptions(accounts);
 
   const swap = () => {
     const current = getValues();

@@ -13,10 +13,13 @@ import { Input } from '@/components/Input';
 import { MonthYearPicker } from '@/components/MonthYearPicker';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { ThemedText } from '@/components/themed-text';
+import { toOptions } from '@/features/accounts/accounts.utils';
+import { useAccounts } from '@/features/accounts/useAccounts';
 import { CategoryChips } from '@/features/categories/CategoryChips';
 import { categoriesOfType } from '@/features/categories/categories.utils';
 import { useCategories } from '@/features/categories/useCategories';
 import { useReminderSettings } from '@/features/reminders/useReminders';
+import { useTheme } from '@/hooks/use-theme';
 import { parseMonthKey } from '@/utils/date';
 import { formatDate } from '@/utils/format';
 import { FREQUENCY_OPTIONS, POST_OPTIONS, REMIND_OPTIONS, TYPE_OPTIONS } from './recurring.constants';
@@ -39,6 +42,7 @@ interface RecurringFormProps {
 }
 
 export const RecurringForm = ({ item, isSubmitting, submitError, onSubmit, onDelete }: RecurringFormProps) => {
+  const theme = useTheme();
   const { data: categories } = useCategories();
   const [showCalendar, setShowCalendar] = useState(false);
   const {
@@ -54,6 +58,9 @@ export const RecurringForm = ({ item, isSubmitting, submitError, onSubmit, onDel
   const type = useWatch({ control, name: 'type' });
   const remindDaysBefore = useWatch({ control, name: 'remindDaysBefore' });
   const { data: reminders } = useReminderSettings();
+  const accounts = useAccounts().data?.accounts ?? [];
+  const roots = accounts.filter(({ parentId }) => !parentId);
+  const pots = accounts.filter(({ parentId }) => parentId);
   const income = type === 'INCOME';
   const dateLabel = income ? 'Próximo ingreso' : 'Próximo cargo';
   const [viewed, setViewed] = useState(() => parseMonthKey(toRecurringFormValues(item).nextDate));
@@ -74,6 +81,7 @@ export const RecurringForm = ({ item, isSubmitting, submitError, onSubmit, onDel
               // Cada tipo tiene sus categorias, y un ingreso ni paga una linea del presupuesto ni pide preparar dinero.
               setValue('categoryId', '');
               setValue('budgetItemId', null);
+              setValue('potId', null);
               setValue('remindDaysBefore', null);
             }}
           />
@@ -184,6 +192,44 @@ export const RecurringForm = ({ item, isSubmitting, submitError, onSubmit, onDel
             <RecurringLinePicker value={field.value} frequency={frequency} onChange={field.onChange} />
           )}
         />
+      )}
+
+      {/* Con una sola cuenta no hay nada que elegir. */}
+      {roots.length > 1 && (
+        <Field label={income ? 'Cuenta en la que entra' : 'Cuenta en la que se cobra'}>
+          <Controller
+            control={control}
+            name="accountId"
+            render={({ field }) => (
+              <CategoryChips
+                accessibilityLabel="Cuenta"
+                categories={roots}
+                value={field.value ?? roots.find(({ isMain }) => isMain)?.id ?? ''}
+                onChange={field.onChange}
+              />
+            )}
+          />
+        </Field>
+      )}
+
+      {!income && pots.length > 0 && (
+        <Field label="Apartado del que sale el dinero">
+          <Controller
+            control={control}
+            name="potId"
+            render={({ field }) => (
+              <CategoryChips
+                accessibilityLabel="Apartado del que sale el dinero"
+                categories={[...toOptions(accounts, pots), { id: '', name: 'Ninguno', color: theme.textSecondary }]}
+                value={field.value ?? ''}
+                onChange={(id) => field.onChange(id || null)}
+              />
+            )}
+          />
+          <ThemedText type="small" themeColor="textSecondary">
+            Antes del cobro, Resumen te recordará pasarlo a la cuenta.
+          </ThemedText>
+        </Field>
       )}
 
       <Controller

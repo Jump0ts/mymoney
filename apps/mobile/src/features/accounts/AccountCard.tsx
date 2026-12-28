@@ -6,6 +6,8 @@ import { IconButton } from '@/components/IconButton';
 import { ProgressFill } from '@/components/ProgressFill';
 import { ThemedText } from '@/components/themed-text';
 import { openForm } from '@/features/desktop/sidePanel.store';
+import { potNeed } from '@/features/recurring/recurring.utils';
+import { useRecurring } from '@/features/recurring/useRecurring';
 import { useLegibleColor } from '@/hooks/use-legible-color';
 import { useTheme } from '@/hooks/use-theme';
 import { formatMoney } from '@/utils/format';
@@ -16,12 +18,20 @@ import { styles } from './AccountCard.styles';
 const PotRow = ({ pot }: { pot: Account }) => {
   const theme = useTheme();
   const goal = goalStatus(pot);
+  const { data: recurring = [] } = useRecurring();
+  const need = potNeed(recurring, pot.id);
+  const missing = need - pot.balance;
+  const charges =
+    need > 0 &&
+    (missing > 0
+      ? `Faltan ${formatMoney(missing)} para los cobros de este mes`
+      : `Llega para los cobros de este mes (${formatMoney(need)})`);
 
   return (
     <View style={styles.row}>
       <AnimatedPressable
         accessibilityRole="button"
-        accessibilityLabel={[`Apartado ${pot.name}`, formatMoney(pot.balance), goal?.text].filter(Boolean).join(', ')}
+        accessibilityLabel={[`Apartado ${pot.name}`, formatMoney(pot.balance), goal?.text, charges].filter(Boolean).join(', ')}
         accessibilityHint="Editar"
         hitSlop={0}
         onPress={() => openForm({ pathname: '/account-form', params: { id: pot.id } })}
@@ -37,6 +47,11 @@ const PotRow = ({ pot }: { pot: Account }) => {
                 {goal.text}
               </ThemedText>
             </>
+          )}
+          {charges && (
+            <ThemedText type="caption" themeColor={missing > 0 ? 'expense' : 'textSecondary'}>
+              {charges}
+            </ThemedText>
           )}
         </View>
         <ThemedText style={styles.amount}>{formatMoney(pot.balance)}</ThemedText>

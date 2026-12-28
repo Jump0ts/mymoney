@@ -33,6 +33,12 @@ jest.mock('@/features/reminders/useReminders', () => ({
   useReminderSettings: () => ({ data: { publicKey: 'k', hour: 10, hideAmounts: false, devices: mockDevices } }),
 }));
 
+let mockAccounts: object[] = [];
+jest.mock('@/features/accounts/useAccounts', () => ({ useAccounts: () => ({ data: { accounts: mockAccounts } }) }));
+const bbva = { id: 'bbva', name: 'BBVA', color: '#2D6CDF', parentId: null, isMain: true };
+const ing = { id: 'ing', name: 'ING', color: '#E67E22', parentId: null, isMain: false };
+const pot = { id: 'pot', name: 'Fijos', color: '#000000', parentId: 'bbva', isMain: false };
+
 const setup = (props: Partial<React.ComponentProps<typeof RecurringForm>> = {}) => {
   const onSubmit = jest.fn();
   render(<RecurringForm isSubmitting={false} submitError={null} onSubmit={onSubmit} {...props} />);
@@ -42,6 +48,7 @@ const setup = (props: Partial<React.ComponentProps<typeof RecurringForm>> = {}) 
 describe('RecurringForm', () => {
   beforeEach(() => {
     mockMonth = { groups: [] };
+    mockAccounts = [];
     jest.useFakeTimers().setSystemTime(new Date(2026, 11, 22, 12));
   });
   afterEach(() => jest.useRealTimers());
@@ -68,6 +75,8 @@ describe('RecurringForm', () => {
       categoryId: 'c1',
       autoPost: false,
       budgetItemId: null,
+      accountId: null,
+      potId: null,
       remindDaysBefore: null,
       reminderNote: '',
     });
@@ -104,6 +113,34 @@ describe('RecurringForm', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ categoryId: 'c2', amount: 1800, budgetItemId: null });
     expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('type');
+  });
+
+  it('con una cuenta y sin apartados no pregunta por ellos', () => {
+    mockAccounts = [bbva];
+    setup();
+    expect(screen.queryByLabelText('Cuenta')).toBeNull();
+    expect(screen.queryByText('Apartado del que sale el dinero')).toBeNull();
+  });
+
+  it('elige la cuenta y el apartado; un ingreso solo tiene cuenta', async () => {
+    mockAccounts = [bbva, ing, pot];
+    const { onSubmit } = setup();
+    fireEvent.changeText(screen.getByLabelText('Nombre'), 'Internet');
+    fireEvent.changeText(screen.getByLabelText('Importe en euros'), '39,5');
+    fireEvent.press(screen.getByLabelText('Suscripciones'));
+    expect(screen.getByLabelText('BBVA').props.accessibilityState.selected).toBe(true);
+    fireEvent.press(screen.getByLabelText('ING'));
+    fireEvent.press(screen.getByLabelText('Fijos (BBVA)'));
+    fireEvent.press(screen.getByLabelText('Añadir recurrente'));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ accountId: 'ing', potId: 'pot' });
+
+    fireEvent.press(screen.getByLabelText('Ingreso'));
+    expect(screen.queryByLabelText('Fijos (BBVA)')).toBeNull();
+    fireEvent.press(screen.getByLabelText('Nómina'));
+    fireEvent.press(screen.getByLabelText('Añadir recurrente'));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+    expect(onSubmit.mock.calls[1][0]).toMatchObject({ accountId: 'ing', potId: null });
   });
 
   it('sin lineas en el presupuesto no pregunta por ellas', () => {
@@ -148,6 +185,9 @@ describe('RecurringForm', () => {
       remindDaysBefore: null,
       reminderNote: '',
       covered: false,
+      accountId: null,
+      potId: null,
+      moved: false,
     };
     const onDelete = jest.fn();
     setup({ item, onDelete });
@@ -172,6 +212,9 @@ describe('RecurringForm', () => {
       remindDaysBefore: null,
       reminderNote: '',
       covered: false,
+      accountId: null,
+      potId: null,
+      moved: false,
     };
     afterEach(() => {
       mockDevices = 1;

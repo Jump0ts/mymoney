@@ -16,6 +16,9 @@ it('muestra fecha, frecuencia y si hay que confirmarlo, y se abre al tocarlo', (
     remindDaysBefore: null,
     reminderNote: '',
     covered: false,
+    accountId: null,
+    potId: null,
+    moved: false,
   };
   const onPress = jest.fn();
   render(<RecurringRow item={item} categoryName="Salud" onPress={onPress} />);
@@ -40,6 +43,9 @@ it('un ingreso lleva el signo mas', () => {
     remindDaysBefore: null,
     reminderNote: '',
     covered: false,
+    accountId: null,
+    potId: null,
+    moved: false,
   };
   render(<RecurringRow item={item} categoryName="Nómina" onPress={jest.fn()} />);
 

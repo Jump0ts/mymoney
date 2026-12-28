@@ -13,11 +13,15 @@ const findMain = async (db: Db, userId: string) => {
   return mainAccount ?? db.account.findFirst({ where: { userId, parentId: null }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
 };
 
+// La de un recurrente: la elegida o, sin ninguna, la principal.
+export const chargeAccount = (db: Db, userId: string, chosenId: string | null) =>
+  chosenId ? db.account.findFirst({ where: { id: chosenId, userId } }) : findMain(db, userId);
+
 // Cuenta de un movimiento que no dice ninguna. Uno de antes de escribir el saldo ya va incluido en el: no entra en la
 // cuenta, porque restaria dos veces.
-export const defaultAccountId = async (db: Db, userId: string, occurredAt: Date): Promise<string | null> => {
-  const main = await findMain(db, userId);
-  return main && todayIn(occurredAt) >= main.balanceDate ? main.id : null;
+export const defaultAccountId = async (db: Db, userId: string, occurredAt: Date, chosenId: string | null = null): Promise<string | null> => {
+  const account = await chargeAccount(db, userId, chosenId);
+  return account && todayIn(occurredAt) >= account.balanceDate ? account.id : null;
 };
 
 export const findAccount = async (db: Db, userId: string, id: string): Promise<Account> => {
@@ -30,6 +34,11 @@ export const findAccount = async (db: Db, userId: string, id: string): Promise<A
 export const assertAccount = async (userId: string, id: string) => {
   const { parentId } = await findAccount(prisma, userId, id);
   if (parentId) throw badRequest("Un movimiento va a una cuenta, no a un apartado");
+};
+
+export const assertPot = async (userId: string, id: string) => {
+  const { parentId } = await findAccount(prisma, userId, id);
+  if (!parentId) throw badRequest("El dinero de un cobro se aparta en un apartado, no en una cuenta");
 };
 
 // Saldo de todas las cuentas y apartados del usuario.
@@ -64,13 +73,14 @@ export const withBalances = <T>(
 export const transferMoney = async (
   db: Db,
   balances: Map<string, Prisma.Decimal>,
-  { userId, fromId, toId, amount }: { userId: string; fromId: string; toId: string; amount: number },
+  data: { userId: string; fromId: string; toId: string; amount: number | Prisma.Decimal; recurringId?: string; chargeDate?: Date },
 ) => {
+  const { userId, fromId, toId, amount } = data;
   const from = await findAccount(db, userId, fromId);
   await findAccount(db, userId, toId);
   // Una cuenta puede quedar en descubierto o tener el saldo sin cuadrar; de un apartado no sale lo que no tiene.
   if (from.parentId && balances.get(fromId)!.lt(amount)) throw badRequest(`En «${from.name}» no hay tanto dinero`);
-  return db.transfer.create({ data: { userId, fromId, toId, amount } });
+  return db.transfer.create({ data });
 };
 
 export const listAccounts = async (userId: string) => {

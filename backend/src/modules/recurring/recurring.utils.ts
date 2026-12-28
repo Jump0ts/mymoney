@@ -17,7 +17,7 @@ export const nextChargeDate = (date: Date, frequency: RecurringFrequency, anchor
 export const withType = { category: { select: { type: true } } } satisfies Prisma.RecurringInclude;
 export type RecurringWithType = Prisma.RecurringGetPayload<{ include: typeof withType }>;
 
-export const toRecurringResponse = ({ id, categoryId, name, amount, frequency, nextDate, autoPost, budgetItemId, remindDaysBefore, reminderNote, category }: RecurringWithType) => ({
+export const toRecurringResponse = ({ id, categoryId, name, amount, frequency, nextDate, autoPost, budgetItemId, accountId, potId, remindDaysBefore, reminderNote, category }: RecurringWithType) => ({
   id,
   type: category.type,
   categoryId,
@@ -27,6 +27,8 @@ export const toRecurringResponse = ({ id, categoryId, name, amount, frequency, n
   nextDate: dayKey(nextDate),
   autoPost,
   budgetItemId,
+  accountId,
+  potId,
   remindDaysBefore,
   reminderNote,
 });
