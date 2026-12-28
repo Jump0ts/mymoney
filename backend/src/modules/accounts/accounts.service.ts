@@ -2,15 +2,17 @@ import { Prisma, type Account } from "@prisma/client";
 import { prisma } from "../../prisma.js";
 import { dayKey, todayIn } from "../../utils/day.js";
 import { badRequest, notFound } from "../../utils/errors.js";
+import { nextChargeDate } from "../recurring/recurring.utils.js";
+import { closingOf } from "./accounts.utils.js";
 
 type Db = Prisma.TransactionClient;
 
 const RECENT_TRANSFERS = 10;
 
-// La principal es la elegida o, si no hay ninguna, la mas antigua. Un apartado nunca lo es.
+// La principal es la elegida o, si no hay ninguna, la mas antigua. Un apartado o una tarjeta nunca lo son.
 const findMain = async (db: Db, userId: string) => {
   const { mainAccount } = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { mainAccount: true } });
-  return mainAccount ?? db.account.findFirst({ where: { userId, parentId: null }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  return mainAccount ?? db.account.findFirst({ where: { userId, parentId: null, payDay: null }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
 };
 
 // La de un recurrente: la elegida o, sin ninguna, la principal.
@@ -34,6 +36,12 @@ export const findAccount = async (db: Db, userId: string, id: string): Promise<A
 export const assertAccount = async (userId: string, id: string) => {
   const { parentId } = await findAccount(prisma, userId, id);
   if (parentId) throw badRequest("Un movimiento va a una cuenta, no a un apartado");
+};
+
+// De donde se cobra una tarjeta, o donde se crea un apartado.
+export const assertBankAccount = async (db: Db, userId: string, id: string) => {
+  const { parentId, payDay } = await findAccount(db, userId, id);
+  if (parentId || payDay) throw badRequest("Elige una cuenta, no un apartado ni una tarjeta");
 };
 
 export const assertPot = async (userId: string, id: string) => {
@@ -83,6 +91,54 @@ export const transferMoney = async (
   return db.transfer.create({ data });
 };
 
+// Lo que se cobrara en su proximo recibo: lo que se deba al cierre, menos lo que ya se haya pagado. Por la fecha de cada
+// movimiento en Espana: uno apuntado tarde, con fecha de antes del cierre, entra en el siguiente recibo que se cobre.
+const cardBill = async (db: Db, card: Account): Promise<Prisma.Decimal> => {
+  const closing = dayKey(closingOf(card.nextPayment!, card.closingDay!));
+  const [{ owed }] = await db.$queryRaw<[{ owed: Prisma.Decimal }]>`
+    SELECT -(
+      ${card.openingBalance}::numeric
+      + COALESCE((SELECT SUM(CASE WHEN "type" = 'INCOME' THEN "amount" ELSE -"amount" END) FROM "Transaction"
+          WHERE "accountId" = ${card.id}
+            AND ("occurredAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Madrid')::date <= ${closing}::date), 0)
+      + COALESCE((SELECT SUM("amount") FROM "Transfer" WHERE "toId" = ${card.id}), 0)
+      - COALESCE((SELECT SUM("amount") FROM "Transfer" WHERE "fromId" = ${card.id}), 0)
+    ) AS owed`;
+  return Prisma.Decimal.max(owed, 0);
+};
+
+// Cobra el recibo que toca y pasa al siguiente. Con el usuario bloqueado: dos pasadas a la vez no lo cobran dos veces.
+// Devuelve false si no quedaba ninguno vencido o no hay cuenta de la que cobrarlo.
+const payBill = ({ id, userId }: Account, today: Date) =>
+  withBalances(userId, async (db, balances) => {
+    const card = await db.account.findUnique({ where: { id } });
+    if (!card?.payDay || !card.nextPayment || card.nextPayment > today) return false;
+    const from = await chargeAccount(db, userId, card.payFromId);
+    if (!from) return false;
+    const amount = await cardBill(db, card);
+    if (amount.gt(0)) await transferMoney(db, balances, { userId, fromId: from.id, toId: id, amount });
+    await db.account.update({ where: { id }, data: { nextPayment: nextChargeDate(card.nextPayment, "MONTHLY", card.payDay) } });
+    return true;
+  });
+
+export const payAllBills = async (today: Date = todayIn()) => {
+  const due = await prisma.account.findMany({ where: { nextPayment: { lte: today } } });
+  for (const card of due) {
+    try {
+      // Varios, si el servidor estuvo parado.
+      while (await payBill(card, today));
+    } catch (error) {
+      console.error(`[tarjetas] no se pudo cobrar el recibo de ${card.id}`, error);
+    }
+  }
+};
+
+export const startCardJob = () => {
+  const run = () => payAllBills().catch((error) => console.error("[tarjetas] no se pudo comprobar", error));
+  void run();
+  setInterval(run, 60 * 60 * 1000);
+};
+
 export const listAccounts = async (userId: string) => {
   const [accounts, balances, main, transfers] = await Promise.all([
     prisma.account.findMany({ where: { userId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
@@ -95,8 +151,10 @@ export const listAccounts = async (userId: string) => {
       select: { id: true, fromId: true, toId: true, amount: true, createdAt: true },
     }),
   ]);
+  const cards = accounts.filter(({ payDay }) => payDay);
+  const bills = new Map(await Promise.all(cards.map(async (card) => [card.id, Number(await cardBill(prisma, card))] as const)));
   return {
-    accounts: accounts.map(({ id, name, color, parentId, balanceDate, goalAmount, goalDate }) => ({
+    accounts: accounts.map(({ id, name, color, parentId, balanceDate, goalAmount, goalDate, payDay, closingDay, payFromId, nextPayment }) => ({
       id,
       name,
       color,
@@ -106,6 +164,14 @@ export const listAccounts = async (userId: string) => {
       balanceDate: dayKey(balanceDate),
       goalAmount: goalAmount && Number(goalAmount),
       goalDate: goalDate && dayKey(goalDate),
+      // `nextAmount`: lo que se lleva comprado para el proximo recibo.
+      card: payDay && {
+        payDay,
+        closingDay,
+        payFromId: payFromId ?? main?.id ?? null,
+        nextPayment: dayKey(nextPayment!),
+        nextAmount: bills.get(id)!,
+      },
     })),
     transfers: transfers.map((transfer) => ({ ...transfer, amount: Number(transfer.amount) })),
   };

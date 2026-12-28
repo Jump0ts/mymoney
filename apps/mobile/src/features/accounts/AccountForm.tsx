@@ -10,6 +10,7 @@ import { FormSheet } from '@/components/FormSheet';
 import { MonthYearPicker } from '@/components/MonthYearPicker';
 import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl';
 import { ThemedText } from '@/components/themed-text';
+import { CategoryChips } from '@/features/categories/CategoryChips';
 import { ColorField } from '@/features/colors/ColorField';
 import { ColorPalette } from '@/features/colors/colors.constants';
 import { useTheme } from '@/hooks/use-theme';
@@ -32,23 +33,28 @@ interface AccountFormProps {
   account?: Account;
   // La cuenta en la que esta o va a estar el apartado; sin ella, es una cuenta.
   parent?: Account;
+  // Las cuentas de las que se puede cobrar una tarjeta. Con ellas, es una tarjeta.
+  payers?: Account[];
   isSubmitting: boolean;
   submitError: string | null;
   onSubmit: (input: AccountInput) => void;
   onDelete?: () => void;
 }
 
-export const AccountForm = ({ account, parent, isSubmitting, submitError, onSubmit, onDelete }: AccountFormProps) => {
+export const AccountForm = ({ account, parent, payers, isSubmitting, submitError, onSubmit, onDelete }: AccountFormProps) => {
   const theme = useTheme();
   const { control, handleSubmit } = useForm<AccountFormValues>({
     resolver: yupResolver(accountSchema),
-    defaultValues: toAccountFormValues(account, ColorPalette[0]),
+    defaultValues: toAccountFormValues(account, ColorPalette[0], (payers?.find(({ isMain }) => isMain) ?? payers?.[0])?.id),
   });
   const hasGoal = useWatch({ control, name: 'goalAmount' }).trim() !== '';
 
-  const kind = parent ? 'apartado' : 'cuenta';
-  const balanceLabel = account ? 'Cuadrar saldo' : parent ? 'Cuánto tiene ahora' : 'Saldo actual';
-  const balanceHint = account
+  const kind = parent ? 'apartado' : payers ? 'tarjeta' : 'cuenta';
+  const newBalanceLabel = parent ? 'Cuánto tiene ahora' : 'Saldo actual';
+  const balanceLabel = payers ? 'Cuánto debes ahora' : account ? 'Cuadrar saldo' : newBalanceLabel;
+  const balanceHint = payers
+    ? 'Lo que has gastado con ella y aún no te han cobrado. No se apunta ningún gasto.'
+    : account
     ? `Si no coincide con el banco, escribe lo que hay de verdad${parent ? '' : ', sin contar los apartados'}. No se apunta ningún gasto.`
     : parent
       ? `Se resta de lo disponible en ${parent.name}.`
@@ -61,7 +67,7 @@ export const AccountForm = ({ account, parent, isSubmitting, submitError, onSubm
           control={control}
           name="name"
           accessibilityLabel="Nombre"
-          placeholder={parent ? 'Gastos fijos, vacaciones…' : 'BBVA, efectivo…'}
+          placeholder={parent ? 'Gastos fijos, vacaciones…' : payers ? 'Visa, Mastercard…' : 'BBVA, efectivo…'}
         />
       </Field>
 
@@ -79,19 +85,61 @@ export const AccountForm = ({ account, parent, isSubmitting, submitError, onSubm
         </ThemedText>
       </Field>
 
+      {payers && (
+        <>
+          <Field label="Día en que te cobran el recibo">
+            <FormInput
+              control={control}
+              name="payDay"
+              accessibilityLabel="Día en que te cobran el recibo"
+              keyboardType="number-pad"
+              maxLength={2}
+            />
+          </Field>
+          <Field label="Último día que entra en el recibo">
+            <FormInput
+              control={control}
+              name="closingDay"
+              accessibilityLabel="Último día que entra en el recibo"
+              keyboardType="number-pad"
+              maxLength={2}
+            />
+            <ThemedText type="small" themeColor="textSecondary">
+              Del 1 al 31; el 31 es siempre el último del mes. Lo que compres después va al recibo siguiente.
+            </ThemedText>
+          </Field>
+          {payers.length > 1 && (
+            <Field label="Cuenta de la que se cobra">
+              <Controller
+                control={control}
+                name="payFromId"
+                render={({ field }) => (
+                  <CategoryChips
+                    accessibilityLabel="Cuenta de la que se cobra"
+                    categories={payers}
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
+                )}
+              />
+            </Field>
+          )}
+        </>
+      )}
+
       {!parent && (
         <Field label="Color">
           <Controller
             control={control}
             name="color"
             render={({ field }) => (
-              <ColorField accessibilityLabel="Color de la cuenta" value={field.value} onChange={field.onChange} />
+              <ColorField accessibilityLabel={`Color de la ${kind}`} value={field.value} onChange={field.onChange} />
             )}
           />
         </Field>
       )}
 
-      {account && !parent && !account.isMain && (
+      {account && !parent && !payers && !account.isMain && (
         <Controller
           control={control}
           name="isMain"
@@ -153,7 +201,7 @@ export const AccountForm = ({ account, parent, isSubmitting, submitError, onSubm
       <Button
         label={account ? 'Guardar cambios' : `Añadir ${kind}`}
         loading={isSubmitting}
-        onPress={handleSubmit((values) => onSubmit(toAccountInput(values, account, parent?.id)))}
+        onPress={handleSubmit((values) => onSubmit(toAccountInput(values, account, { parentId: parent?.id, isCard: Boolean(payers) })))}
       />
       {onDelete && <Button label={`Borrar ${kind}`} variant="secondary" disabled={isSubmitting} onPress={onDelete} />}
     </FormSheet>

@@ -1,8 +1,9 @@
 import { parseAmountInput, roundMoney } from '@/features/budgets/budgets.utils';
+import { whenLabel } from '@/features/recurring/recurring.utils';
 import { formatDateKey, parseMonthKey, toYearMonth } from '@/utils/date';
 import { formatMoney, formatMonthName, toAmountText } from '@/utils/format';
 import type { AccountFormValues } from './accounts.schema';
-import type { Account, AccountInput } from './accounts.types';
+import type { Account, AccountInput, CreditCard } from './accounts.types';
 
 const MAX_BALANCE = 1_000_000;
 
@@ -20,6 +21,9 @@ export const isBalance = (text: string): boolean => {
 
 const sum = (accounts: Account[]) => roundMoney(accounts.reduce((total, { balance }) => total + balance, 0));
 
+// Ni apartado ni tarjeta: donde esta el dinero.
+export const isBankAccount = ({ parentId, card }: Account): boolean => !parentId && !card;
+
 export interface AccountWithPots {
   account: Account;
   pots: Account[];
@@ -30,7 +34,7 @@ export interface AccountWithPots {
 
 export const withPots = (accounts: Account[]): AccountWithPots[] =>
   accounts
-    .filter(({ parentId }) => !parentId)
+    .filter(isBankAccount)
     .map((account) => {
       const pots = accounts.filter(({ parentId }) => parentId === account.id);
       const inPots = sum(pots);
@@ -38,10 +42,22 @@ export const withPots = (accounts: Account[]): AccountWithPots[] =>
     });
 
 export const accountTotals = (accounts: Account[]) => ({
-  available: sum(accounts.filter(({ parentId }) => !parentId)),
+  available: sum(accounts.filter(isBankAccount)),
   inPots: sum(accounts.filter(({ parentId }) => parentId)),
-  total: sum(accounts),
+  total: sum(accounts.filter(({ card }) => !card)),
+  // Aparte: es dinero que aun no ha salido de ninguna cuenta.
+  owed: 0 - sum(accounts.filter(({ card }) => card)),
 });
+
+// El proximo recibo de una tarjeta y lo que falta en la cuenta de la que se cobra.
+export const billStatus = ({ nextPayment, nextAmount, payFromId }: CreditCard, accounts: Account[]) => {
+  const from = accounts.find(({ id }) => id === payFromId);
+  const missing = from ? roundMoney(nextAmount - from.balance) : 0;
+  return {
+    text: `Recibo ${whenLabel(nextPayment)}: ${formatMoney(nextAmount)}${from ? ` de ${from.name}` : ''}`,
+    missing: from && nextAmount > 0 && missing > 0 ? `En ${from.name} faltan ${formatMoney(missing)}` : null,
+  };
+};
 
 // La cuenta de un movimiento en el que no se ha elegido ninguna. La misma regla que el servidor (defaultAccountId): uno
 // anterior al saldo que se escribio ya esta contado en el.
@@ -82,25 +98,37 @@ export const goalStatus = ({ balance, goalAmount, goalDate }: Account, today: Da
   return { ratio, text: `${formatMoney(Math.ceil((missing * 100) / months) / 100)} al mes para llegar en ${when}` };
 };
 
-export const toAccountFormValues = (account: Account | undefined, color: string): AccountFormValues => ({
+// El saldo de una tarjeta se escribe como lo que se debe, sin signo. `payFromId`: de donde se cobra una nueva.
+export const toAccountFormValues = (account: Account | undefined, color: string, payFromId = ''): AccountFormValues => ({
   name: account?.name ?? '',
   color: account?.color ?? color,
-  balance: account ? toAmountText(account.balance) : '',
+  balance: account ? toAmountText(account.card ? 0 - account.balance : account.balance) : '',
   isMain: account?.isMain ?? false,
   goalAmount: account?.goalAmount ? toAmountText(account.goalAmount) : '',
   goalDate: account?.goalDate ?? null,
+  payDay: String(account?.card?.payDay ?? 5),
+  closingDay: String(account?.card?.closingDay ?? 31),
+  payFromId: account?.card?.payFromId ?? payFromId,
 });
 
 // `parentId`: la cuenta de un apartado nuevo. El saldo solo se manda si se ha cambiado: mandarlo es cuadrarlo.
-export const toAccountInput = (values: AccountFormValues, account?: Account, parentId?: string): AccountInput => {
+export const toAccountInput = (
+  values: AccountFormValues,
+  account?: Account,
+  { parentId, isCard }: { parentId?: string; isCard?: boolean } = {},
+): AccountInput => {
   const isPot = Boolean(account?.parentId ?? parentId);
   const goalAmount = parseAmountInput(values.goalAmount);
-  const balance = parseBalance(values.balance) ?? 0;
+  const written = parseBalance(values.balance) ?? 0;
+  const balance = isCard ? 0 - written : written;
   return {
     name: values.name.trim(),
     ...(!isPot && { color: values.color }),
     ...(!account && parentId && { parentId }),
     ...(balance !== account?.balance && { balance }),
+    ...(isCard && {
+      card: { payDay: Number(values.payDay), closingDay: Number(values.closingDay), payFromId: values.payFromId },
+    }),
     ...(isPot && { goalAmount, goalDate: goalAmount ? values.goalDate : null }),
     ...(values.isMain && !account?.isMain && { isMain: true as const }),
   };

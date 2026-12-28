@@ -81,7 +81,7 @@ export const TransferForm = ({ fromId = '', toId = '', onDone }: TransferFormPro
         />
         {source && (
           <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
-            Tiene {formatMoney(source.balance)}.
+            {source.card ? `Debes ${formatMoney(0 - source.balance)}` : `Tiene ${formatMoney(source.balance)}`}.
           </ThemedText>
         )}
         <FieldError message={errors.fromId?.message} />

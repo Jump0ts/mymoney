@@ -100,6 +100,7 @@ describe("buildMessage", () => {
     expect(body({ missing: 9.5 }, { reminderNote: "Ojo" })).toBe("Pasa 39,50 € de Fijos a BBVA. En Fijos faltan 9,50 €. Ojo");
     expect(body({ missing: 9.5 }, {}, true)).toBe("Pasa el dinero de Fijos a BBVA. En Fijos no hay bastante");
     expect(body({ pot: undefined, missing: 9.5 })).toBe("En BBVA faltan 9,50 €");
+    expect(body({ pot: undefined, account: "Visa", card: true })).toBe("Se carga en Visa");
     expect(body({ pot: undefined })).toBe("Deja el dinero en la cuenta de cobro.");
   });
 
@@ -177,6 +178,8 @@ describe("envio", () => {
     await charge(userId, { potId: pot.id });
     await charge(userId, { name: "Luz", amount: 20, potId: pot.id });
     await charge(userId, { name: "Agua", amount: 12 });
+    const visa = await prisma.account.create({ data: { userId, name: "Visa", balanceDate: today, payDay: 5, closingDay: 31 } });
+    await charge(userId, { name: "Zoom", amount: 9, accountId: visa.id });
     const gas = await charge(userId, { name: "Gas", potId: pot.id });
     await prisma.transfer.create({ data: { userId, amount: 0, recurringId: gas.id, chargeDate: gas.nextDate } });
     await sendDueReminders(NOW);
@@ -184,6 +187,7 @@ describe("envio", () => {
       "Agua, el domingo 10: 12,00 € · En BBVA faltan 2,00 €",
       "Internet, el domingo 10: 39,50 € · Pasa 39,50 € de Fijos a BBVA",
       "Luz, el domingo 10: 20,00 € · Pasa 20,00 € de Fijos a BBVA. En Fijos faltan 9,50 €",
+      "Zoom, el domingo 10: 9,00 € · Se carga en Visa",
     ]);
   });
 

@@ -32,9 +32,12 @@ const assertBudgetLine = async (id: string, userId: string, type: TransactionTyp
   if (item.amount.lte(0)) throw badRequest("Un gasto recurrente solo paga una línea de gasto");
 };
 
-const assertOwnPot = async (id: string, userId: string, type: TransactionType) => {
+// Lo que se paga con tarjeta no sale de la cuenta ese dia, sino con el recibo: no hay dinero que pasar.
+const assertOwnPot = async (id: string, userId: string, type: TransactionType, accountId?: string | null) => {
   if (type !== "EXPENSE") throw badRequest("Un ingreso no sale de un apartado");
   await assertPot(userId, id);
+  const card = accountId && (await prisma.account.count({ where: { id: accountId, payDay: { not: null } } }));
+  if (card) throw badRequest("Un cobro con tarjeta no sale de un apartado");
 };
 
 const assertNotPast = (date: Date) => {
@@ -66,7 +69,7 @@ recurringRouter.post(
     const { type } = await assertCategory(body.categoryId, userId);
     if (body.budgetItemId) await assertBudgetLine(body.budgetItemId, userId, type);
     if (body.accountId) await assertAccount(userId, body.accountId);
-    if (body.potId) await assertOwnPot(body.potId, userId, type);
+    if (body.potId) await assertOwnPot(body.potId, userId, type, body.accountId);
     assertNotPast(body.nextDate);
 
     const created = await prisma.recurring.create({
@@ -91,7 +94,7 @@ recurringRouter.patch(
 
     if (body.accountId) await assertAccount(userId, body.accountId);
     const potId = body.potId !== undefined ? body.potId : existing.potId;
-    if (potId) await assertOwnPot(potId, userId, type);
+    if (potId) await assertOwnPot(potId, userId, type, body.accountId !== undefined ? body.accountId : existing.accountId);
 
     // Mandar la misma fecha no la cambia: uno del 31 que ahora cae en 28 de febrero sigue siendo del 31, y uno por
     // confirmar con fecha pasada se puede editar sin moverlo.

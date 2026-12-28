@@ -1,6 +1,9 @@
+import { formatDateKey } from '@/utils/date';
+import { accountSchema } from './accounts.schema';
 import type { Account } from './accounts.types';
 import {
   accountTotals,
+  billStatus,
   defaultAccountId,
   fullName,
   goalStatus,
@@ -21,6 +24,7 @@ const account = (over: Partial<Account> = {}): Account => ({
   balanceDate: '2026-12-10',
   goalAmount: null,
   goalDate: null,
+  card: null,
   ...over,
 });
 const pot = (over: Partial<Account> = {}) => account({ id: 'fijos', name: 'Fijos', parentId: 'bbva', isMain: false, balance: 420.2, ...over });
@@ -34,7 +38,7 @@ describe('saldos', () => {
       { account: all[0], pots: [all[1]], inPots: 420.2, total: 1250.3 },
       { account: ing, pots: [], inPots: 0, total: -20 },
     ]);
-    expect(accountTotals(all)).toEqual({ available: 810.1, inPots: 420.2, total: 1230.3 });
+    expect(accountTotals(all)).toEqual({ available: 810.1, inPots: 420.2, total: 1230.3, owed: 0 });
     expect(all.map((item) => fullName(all, item))).toEqual(['BBVA', 'Fijos (BBVA)', 'BBVA']);
   });
 
@@ -53,6 +57,50 @@ describe('saldos', () => {
   it('no acepta milesimas ni cifras imposibles', () => {
     expect(isBalance('1,234')).toBe(false);
     expect(isBalance('1000001')).toBe(false);
+  });
+});
+
+describe('tarjetas', () => {
+  const card = { payDay: 5, closingDay: 31, payFromId: 'bbva', nextPayment: formatDateKey(new Date()), nextAmount: 900 };
+  const visa = account({ id: 'visa', name: 'Visa', isMain: false, balance: -950.5, card });
+
+  it('lo que se debe va aparte de lo que se tiene', () => {
+    expect(accountTotals([account(), pot(), visa])).toEqual({ available: 830.1, inPots: 420.2, total: 1250.3, owed: 950.5 });
+    expect(withPots([account(), visa])).toHaveLength(1);
+  });
+
+  it('dice el recibo y lo que falta en la cuenta, sin contar los apartados', () => {
+    expect(billStatus(card, [account(), pot(), visa])).toEqual({
+      text: nbsp('Recibo hoy: 900,00 € de BBVA'),
+      missing: nbsp('En BBVA faltan 69,90 €'),
+    });
+    expect(billStatus({ ...card, nextAmount: 830.1 }, [account()]).missing).toBeNull();
+    expect(billStatus({ ...card, nextAmount: 0 }, [account({ balance: -10 })]).missing).toBeNull();
+    expect(billStatus({ ...card, payFromId: null }, [])).toEqual({ text: nbsp('Recibo hoy: 900,00 €'), missing: null });
+  });
+
+  it('se escribe lo que se debe y se manda en negativo; sin cambiarlo, no se manda', () => {
+    const values = toAccountFormValues(visa, '#111111');
+    expect(values.balance).toBe('950,50');
+    const terms = { payDay: 5, closingDay: 31, payFromId: 'bbva' };
+    expect(toAccountInput(values, visa, { isCard: true })).toEqual({ name: 'Visa', color: '#3E7A1E', card: terms });
+    expect(toAccountInput({ ...values, balance: '20', payDay: '10' }, visa, { isCard: true })).toMatchObject({
+      balance: -20,
+      card: { ...terms, payDay: 10 },
+    });
+  });
+
+  it.each([
+    ['1', true],
+    ['05', true],
+    ['31', true],
+    ['0', false],
+    ['32', false],
+    ['', false],
+    ['5,5', false],
+  ])('dia "%s": %s', (payDay, valid) => {
+    const values = { ...toAccountFormValues(visa, '#111111'), payDay };
+    expect(accountSchema.isValidSync(values)).toBe(valid);
   });
 });
 
@@ -99,7 +147,7 @@ describe('toAccountInput', () => {
 
   it('un apartado manda su cuenta al crearlo y, sin objetivo, tampoco fecha', () => {
     const created = values(undefined, { name: 'Viaje', balance: '10', goalAmount: '600', goalDate: '2027-07-01' });
-    expect(toAccountInput(created, undefined, 'bbva')).toEqual({
+    expect(toAccountInput(created, undefined, { parentId: 'bbva' })).toEqual({
       name: 'Viaje',
       parentId: 'bbva',
       balance: 10,
@@ -107,6 +155,6 @@ describe('toAccountInput', () => {
       goalDate: '2027-07-01',
     });
     const item = pot({ goalAmount: 600, goalDate: '2027-07-01' });
-    expect(toAccountInput(values(item, { goalAmount: '' }), item, 'bbva')).toEqual({ name: 'Fijos', goalAmount: null, goalDate: null });
+    expect(toAccountInput(values(item, { goalAmount: '' }), item, { parentId: 'bbva' })).toEqual({ name: 'Fijos', goalAmount: null, goalDate: null });
   });
 });

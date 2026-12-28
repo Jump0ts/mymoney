@@ -7,6 +7,7 @@ import { confirmHaptic } from '@/lib/haptics';
 import { confirmAsync } from '@/utils/alert';
 import { AccountForm } from './AccountForm';
 import type { Account, AccountInput } from './accounts.types';
+import { isBankAccount } from './accounts.utils';
 import { useAccounts, useDeleteAccount, useSaveAccount } from './useAccounts';
 
 interface EditAccountProps {
@@ -14,10 +15,12 @@ interface EditAccountProps {
   id?: string;
   // Al crear un apartado, su cuenta.
   parentId?: string;
+  // Al crear, que sea una tarjeta de credito.
+  card?: string;
   onDone: () => void;
 }
 
-export const EditAccount = ({ id, parentId, onDone }: EditAccountProps) => {
+export const EditAccount = ({ id, parentId, card, onDone }: EditAccountProps) => {
   const { data, isLoading } = useAccounts();
   const save = useSaveAccount();
   const remove = useDeleteAccount();
@@ -33,7 +36,10 @@ export const EditAccount = ({ id, parentId, onDone }: EditAccountProps) => {
   const foundParent = find(wantedParent);
   if (wantedParent && !parent && foundParent) setParent(foundParent);
 
-  if ((id && !account) || (wantedParent && !parent)) {
+  const isCard = account ? Boolean(account.card) : card !== undefined;
+  const payers = data?.accounts.filter(isBankAccount) ?? [];
+
+  if ((id && !account) || (wantedParent && !parent) || (isCard && !id && payers.length === 0)) {
     return <FormSheet>{!isLoading && <ThemedText>No encontramos esa cuenta.</ThemedText>}</FormSheet>;
   }
 
@@ -55,10 +61,12 @@ export const EditAccount = ({ id, parentId, onDone }: EditAccountProps) => {
 
   const handleDelete = async (target: Account) => {
     const confirmed = await confirmAsync({
-      title: parent ? 'Borrar apartado' : 'Borrar cuenta',
+      title: parent ? 'Borrar apartado' : isCard ? 'Borrar tarjeta' : 'Borrar cuenta',
       message: parent
         ? `El dinero de "${target.name}" vuelve a lo disponible en ${parent.name}.`
-        : `Se borran "${target.name}" y sus apartados. Tus movimientos se quedan, sin cuenta.`,
+        : isCard
+          ? `Se borra "${target.name}" y no se cobrarán más recibos. Tus movimientos se quedan, sin cuenta.`
+          : `Se borran "${target.name}" y sus apartados. Tus movimientos se quedan, sin cuenta.`,
       confirmLabel: 'Borrar',
       destructive: true,
     });
@@ -69,6 +77,7 @@ export const EditAccount = ({ id, parentId, onDone }: EditAccountProps) => {
     <AccountForm
       account={account}
       parent={parent}
+      payers={isCard ? payers : undefined}
       isSubmitting={save.isPending || remove.isPending}
       submitError={submitError}
       onSubmit={handleSubmit}

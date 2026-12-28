@@ -15,6 +15,8 @@ export interface Funds {
   pot?: string;
   // Lo que falta donde esta el dinero: en el apartado o, sin el, en la cuenta.
   missing: number;
+  // Se carga en una tarjeta de credito: no hay que tener el dinero ese dia.
+  card?: boolean;
 }
 
 export interface PushMessage {
@@ -53,7 +55,8 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 
 const fundsLabel = ({ amount, funds }: DueCharge, hideAmounts: boolean): string => {
   if (!funds) return "";
-  const { account, pot, missing } = funds;
+  const { account, pot, missing, card } = funds;
+  if (card) return `Se carga en ${account}`;
   const quantity = hideAmounts ? "el dinero" : moneyFormatter.format(amount);
   const short = hideAmounts ? "no hay bastante" : `faltan ${moneyFormatter.format(missing)}`;
   return [pot && `Pasa ${quantity} de ${pot} a ${account}`, missing > 0 && `En ${pot ?? account} ${short}`].filter(Boolean).join(". ");
