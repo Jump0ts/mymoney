@@ -1,4 +1,4 @@
-import type { TransactionType } from './transactions.types';
+import type { SearchScope, TransactionType } from './transactions.types';
 
 export const TYPE_PLURALS: Record<TransactionType, string> = { EXPENSE: 'Gastos', INCOME: 'Ingresos' };
 
@@ -6,4 +6,9 @@ export const TRANSACTION_TYPE_FILTERS: { label: string; value: TransactionType |
   { label: 'Todo', value: undefined },
   { label: TYPE_PLURALS.EXPENSE, value: 'EXPENSE' },
   { label: TYPE_PLURALS.INCOME, value: 'INCOME' },
+];
+
+export const SEARCH_SCOPES: { label: string; value: SearchScope }[] = [
+  { label: 'Este mes', value: 'MONTH' },
+  { label: 'Todo el historial', value: 'ALL' },
 ];

@@ -16,8 +16,8 @@ import { useCategories } from '@/features/categories/useCategories';
 import { ActiveFilters, type ActiveFilter } from '@/features/transactions/ActiveFilters';
 import { openEditTransaction } from '@/features/transactions/openEditTransaction';
 import { Pagination } from '@/features/transactions/Pagination';
-import { TRANSACTION_TYPE_FILTERS, TYPE_PLURALS } from '@/features/transactions/transactions.constants';
-import type { Transaction, TransactionType } from '@/features/transactions/transactions.types';
+import { SEARCH_SCOPES, TRANSACTION_TYPE_FILTERS, TYPE_PLURALS } from '@/features/transactions/transactions.constants';
+import type { SearchScope, Transaction, TransactionType } from '@/features/transactions/transactions.types';
 import { TransactionRow } from '@/features/transactions/TransactionRow';
 import { TransactionRowSkeleton } from '@/features/transactions/TransactionRowSkeleton';
 import { groupByDay, visibleTotals } from '@/features/transactions/transactions.utils';
@@ -34,7 +34,7 @@ import { DESKTOP_HEADER, DESKTOP_SCROLL_GUTTER } from '@/constants/desktop';
 import { CONTENT_FADE_IN, ROW_REFLOW } from '@/constants/motion';
 import { useResetWhenChanged } from '@/hooks/useResetWhenChanged';
 import { notify } from '@/utils/alert';
-import { formatDayLabel, formatMonthYearLabel, formatSignedMoney } from '@/utils/format';
+import { formatDate, formatDayLabel, formatMonthYearLabel, formatSignedMoney } from '@/utils/format';
 
 const SKELETON_ROWS = 5;
 // Espera a que se deje de escribir antes de buscar.
@@ -53,6 +53,7 @@ const TransactionsScreen = () => {
   const [categoryId, setCategoryId] = useState<string | undefined>(undefined);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
+  const [scope, setScope] = useState<SearchScope>('MONTH');
   const [selectedMonth, setSelectedMonth] = useState(getCurrentYearMonth());
   const [selectedDay, setSelectedDay] = useState<string | undefined>(undefined);
   const [showDayPicker, setShowDayPicker] = useState(false);
@@ -63,15 +64,22 @@ const TransactionsScreen = () => {
   const { data: categories } = useCategories();
   const deleteTransaction = useDeleteTransaction();
   const searchText = debouncedSearch.trim();
+  // Todo el historial solo se ofrece buscando algo (un texto o una categoria): sin eso, la lista va por meses.
+  const canSearchAll = Boolean(searchText || categoryId);
+  const isAll = canSearchAll && scope === 'ALL';
   const filters = useMemo(
     () => ({
       type,
       categoryId,
       search: searchText || undefined,
       page,
-      ...(selectedDay ? getDayRange(selectedDay) : getMonthRange(selectedMonth.year, selectedMonth.month)),
+      ...(isAll
+        ? {}
+        : selectedDay
+          ? getDayRange(selectedDay)
+          : getMonthRange(selectedMonth.year, selectedMonth.month)),
     }),
-    [type, categoryId, searchText, page, selectedMonth, selectedDay],
+    [type, categoryId, searchText, page, isAll, selectedMonth, selectedDay],
   );
   const { data, isLoading, refetch } = useTransactions(filters);
   // Las pestañas siguen montadas: al volver a Movimientos se refresca la lista (ver useRefetchOnFocus).
@@ -90,11 +98,13 @@ const TransactionsScreen = () => {
 
   const visibleCategories = categories?.filter((c) => !type || c.type === type) ?? [];
 
+  // Al dejar de buscar se vuelve al mes: la siguiente busqueda empieza en el.
+  useResetWhenChanged(String(canSearchAll), () => setScope('MONTH'));
   // Un dia solo tiene sentido dentro del mes que hay seleccionado.
   useResetWhenChanged(formatMonthKey(selectedMonth), () => setSelectedDay(undefined));
   // Cualquier filtro nuevo vuelve a la primera pagina (en el mismo render: no se pide la pagina vieja con el filtro nuevo).
   useResetWhenChanged(
-    [type, categoryId, debouncedSearch, formatMonthKey(selectedMonth), selectedDay].join('|'),
+    [type, categoryId, debouncedSearch, isAll, formatMonthKey(selectedMonth), selectedDay].join('|'),
     () => setPage(1),
   );
 
@@ -114,7 +124,8 @@ const TransactionsScreen = () => {
       {
         kind: 'day' as const,
         key: `day-${section.dateKey}`,
-        label: formatDayLabel(section.dateKey),
+        // Entre meses y anos distintos, "Martes 16" no dice que dia es.
+        label: isAll ? formatDate(`${section.dateKey}T12:00:00`) : formatDayLabel(section.dateKey),
         total: section.total,
         isFirst: sectionIndex === 0,
       },
@@ -126,7 +137,7 @@ const TransactionsScreen = () => {
         isLast: i === section.transactions.length - 1,
       })),
     ]);
-  }, [data?.transactions, hiddenIds]);
+  }, [data?.transactions, hiddenIds, isAll]);
 
   const activeFilters: ActiveFilter[] = [
     ...(type ? [{ label: TYPE_PLURALS[type], onClear: () => changeType(undefined) }] : []),
@@ -138,7 +149,7 @@ const TransactionsScreen = () => {
           },
         ]
       : []),
-    ...(selectedDay ? [{ label: formatDayLabel(selectedDay), onClear: () => setSelectedDay(undefined) }] : []),
+    ...(selectedDay && !isAll ? [{ label: formatDayLabel(selectedDay), onClear: () => setSelectedDay(undefined) }] : []),
     ...(searchText ? [{ label: `«${searchText}»`, onClear: () => setSearch('') }] : []),
   ];
   const panelFilters = [type, categoryId].filter(Boolean).length;
@@ -168,8 +179,8 @@ const TransactionsScreen = () => {
 
   const searchInput = (
     <Input
-      accessibilityLabel="Buscar por descripción"
-      placeholder="Buscar por descripción"
+      accessibilityLabel="Buscar por descripción o categoría"
+      placeholder="Descripción o categoría"
       autoFocus={!isDesktop}
       returnKeyType="search"
       value={search}
@@ -221,7 +232,7 @@ const TransactionsScreen = () => {
               Movimientos
             </ThemedText>
             {isDesktop ? (
-              monthControls
+              !isAll && monthControls
             ) : (
               <View style={styles.headerActions}>
                 <IconButton
@@ -260,9 +271,17 @@ const TransactionsScreen = () => {
               // Sin fundido: en la web el campo empieza oculto y no recibiria el foco.
               showSearch && searchInput
             )}
-            {!isDesktop && monthControls}
+            {canSearchAll && (
+              <SegmentedControl
+                accessibilityLabel="Dónde buscar"
+                options={SEARCH_SCOPES}
+                value={scope}
+                onChange={setScope}
+              />
+            )}
+            {!isDesktop && !isAll && monthControls}
 
-            {showDayPicker && (
+            {showDayPicker && !isAll && (
               <View style={styles.dayPickerPanel}>
                 <CalendarGrid
                   year={selectedMonth.year}

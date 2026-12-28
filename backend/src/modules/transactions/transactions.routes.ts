@@ -42,7 +42,10 @@ transactionsRouter.get(
       ...(query.type && { type: query.type }),
       ...(query.categoryId && { categoryId: query.categoryId }),
       ...(query.search && {
-        description: { contains: query.search, mode: "insensitive" as const },
+        OR: [
+          { description: { contains: query.search, mode: "insensitive" as const } },
+          { category: { name: { contains: query.search, mode: "insensitive" as const } } },
+        ],
       }),
       ...((query.from || query.to) && {
         occurredAt: {
