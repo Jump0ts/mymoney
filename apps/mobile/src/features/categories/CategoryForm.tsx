@@ -4,14 +4,15 @@ import { View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
-import { FieldError } from '@/components/FieldError';
-import { Input } from '@/components/Input';
+import { Field } from '@/components/Field';
+import { FormInput } from '@/components/FormInput';
 import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl';
 import { ThemedText } from '@/components/themed-text';
 import type { TransactionType } from '@/features/transactions/transactions.types';
 import { ColorField } from '@/features/colors/ColorField';
-import { ApiError } from '@/lib/api';
+import { errorMessage } from '@/lib/api';
 import { notify } from '@/utils/alert';
+import { sameColor } from '@/utils/color';
 import { ColorPalette } from '@/features/colors/colors.constants';
 import type { Category } from './categories.types';
 import { createCategorySchema, type CreateCategoryFormValues } from './categories.schema';
@@ -30,18 +31,12 @@ interface CategoryFormProps {
   onDone: () => void;
 }
 
-const sameColor = (a: string, b: string) => a.toUpperCase() === b.toUpperCase();
-
 export const CategoryForm = ({ category, onDone }: CategoryFormProps) => {
   const createCategory = useCreateCategory();
   const updateCategory = useUpdateCategory();
   const editing = Boolean(category);
 
-  const {
-    control,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<CreateCategoryFormValues>({
+  const { control, handleSubmit } = useForm<CreateCategoryFormValues>({
     resolver: yupResolver(createCategorySchema),
     defaultValues: category
       ? { name: category.name, type: category.type, color: category.color, icon: category.icon }
@@ -52,7 +47,7 @@ export const CategoryForm = ({ category, onDone }: CategoryFormProps) => {
     if (!category) {
       createCategory.mutate(values, {
         onSuccess: onDone,
-        onError: (err) => notify('No se pudo crear', err instanceof ApiError ? err.message : 'Error inesperado'),
+        onError: (err) => notify('No se pudo crear', errorMessage(err)),
       });
       return;
     }
@@ -72,7 +67,7 @@ export const CategoryForm = ({ category, onDone }: CategoryFormProps) => {
       { id: category.id, ...changes },
       {
         onSuccess: onDone,
-        onError: (err) => notify('No se pudo guardar', err instanceof ApiError ? err.message : 'Error inesperado'),
+        onError: (err) => notify('No se pudo guardar', errorMessage(err)),
       },
     );
   };
@@ -90,21 +85,13 @@ export const CategoryForm = ({ category, onDone }: CategoryFormProps) => {
         </View>
       )}
 
-      <Controller
+      <FormInput
         control={control}
         name="name"
-        render={({ field }) => (
-          <Input
-            testID="category-name-input"
-            accessibilityLabel="Nombre de la categoría"
-            placeholder="Nombre de la categoría"
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-          />
-        )}
+        testID="category-name-input"
+        accessibilityLabel="Nombre de la categoría"
+        placeholder="Nombre de la categoría"
       />
-      <FieldError message={errors.name?.message} />
 
       {/* El tipo se elige al crear; una categoria con movimientos no puede cambiar de gasto a ingreso. */}
       {!editing && (
@@ -122,27 +109,21 @@ export const CategoryForm = ({ category, onDone }: CategoryFormProps) => {
         />
       )}
 
-      <View style={styles.field}>
-        <ThemedText type="small" themeColor="textSecondary">
-          Icono
-        </ThemedText>
+      <Field label="Icono">
         <Controller
           control={control}
           name="icon"
           render={({ field }) => <IconPicker value={field.value} onChange={field.onChange} />}
         />
-      </View>
+      </Field>
 
-      <View style={styles.field}>
-        <ThemedText type="small" themeColor="textSecondary">
-          Color
-        </ThemedText>
+      <Field label="Color">
         <Controller
           control={control}
           name="color"
           render={({ field }) => <ColorField value={field.value} onChange={field.onChange} />}
         />
-      </View>
+      </Field>
 
       <Button
         testID="category-submit"

@@ -9,7 +9,7 @@ import type { CategoryBreakdown } from './transactions.types';
 import { topExpenseCategories } from './transactions.utils';
 import { styles } from './CategoryBars.styles';
 
-export const CATEGORY_BARS_LIMIT = 5;
+const CATEGORY_BARS_LIMIT = 5;
 
 // "En que se va": las categorias con mas gasto del mes, cada una con su parte del total en una barra.
 export const CategoryBars = ({ byCategory }: { byCategory: CategoryBreakdown[] }) => {

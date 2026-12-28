@@ -11,12 +11,16 @@ import type {
 } from './budgets.types';
 import { moveId, setEntryOrder, setEntryPaid, setGroupOrder } from './budgets.utils';
 
-export const budgetMonthKey = ({ year, month }: YearMonth) => ['budgets', 'month', year, month] as const;
+export const BUDGETS_KEY = ['budgets'] as const;
+
+export const budgetMonthKey = ({ year, month }: YearMonth) => [...BUDGETS_KEY, 'month', year, month] as const;
+
+const monthUrl = ({ year, month }: YearMonth) => `/api/budgets/months/${year}/${month}`;
 
 export const useBudgetMonth = (target: YearMonth) =>
   useQuery({
     queryKey: budgetMonthKey(target),
-    queryFn: () => apiRequest<BudgetMonthResponse>(`/api/budgets/months/${target.year}/${target.month}`),
+    queryFn: () => apiRequest<BudgetMonthResponse>(monthUrl(target)),
   });
 
 // El check se refleja al instante (los totales se recalculan en cliente) y se
@@ -46,7 +50,7 @@ export const useUpdateMonthIncome = (target: YearMonth) => {
 
   return useMutation({
     mutationFn: (income: number) =>
-      apiRequest<BudgetMonthResponse>(`/api/budgets/months/${target.year}/${target.month}`, {
+      apiRequest<BudgetMonthResponse>(monthUrl(target), {
         method: 'PATCH',
         body: { income },
       }),
@@ -60,7 +64,7 @@ export const useOpenMonth = (target: YearMonth) => {
 
   return useMutation({
     mutationFn: () =>
-      apiRequest<BudgetMonthResponse>(`/api/budgets/months/${target.year}/${target.month}/open`, { method: 'POST' }),
+      apiRequest<BudgetMonthResponse>(`${monthUrl(target)}/open`, { method: 'POST' }),
     onSuccess: (data) => queryClient.setQueryData(budgetMonthKey(target), data),
   });
 };
@@ -69,7 +73,7 @@ export const useOpenMonth = (target: YearMonth) => {
 
 const useRefreshBudgets = () => {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: ['budgets'] });
+  return () => queryClient.invalidateQueries({ queryKey: BUDGETS_KEY });
 };
 
 export const useCreateGroup = () => {
@@ -102,7 +106,7 @@ export const useCreateEntry = (target: YearMonth) => {
   const refresh = useRefreshBudgets();
   return useMutation({
     mutationFn: ({ groupId, line, scope }: { groupId: string; line: BudgetLinePayload; scope: BudgetScope }) =>
-      apiRequest(`/api/budgets/months/${target.year}/${target.month}/entries`, {
+      apiRequest(`${monthUrl(target)}/entries`, {
         method: 'POST',
         body: { groupId, ...line, recurring: scope === 'template' },
       }),
@@ -169,7 +173,7 @@ export const useMoveInBudget = (target: YearMonth) => {
   const { mutate } = useMutation({
     mutationFn: ({ url, ids }: ReorderVariables) => apiRequest(url, { method: 'PUT', body: { ids } }),
     onError: (_error, { previous }) => queryClient.setQueryData(key, previous),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['budgets'] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: BUDGETS_KEY }),
   });
 
   const moveGroup = useCallback(
@@ -199,11 +203,11 @@ export const useMoveInBudget = (target: YearMonth) => {
       );
       queryClient.setQueryData(key, setEntryOrder(previous, groupId, ids));
       mutate(
-        { url: `/api/budgets/months/${target.year}/${target.month}/groups/${groupId}/entries/order`, ids, previous },
+        { url: `${monthUrl(target)}/groups/${groupId}/entries/order`, ids, previous },
         { onError },
       );
     },
-    [key, mutate, queryClient, target.month, target.year],
+    [key, mutate, queryClient, target],
   );
 
   return { moveGroup, moveEntry };

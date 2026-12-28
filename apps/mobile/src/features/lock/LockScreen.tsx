@@ -63,7 +63,7 @@ export const LockScreen = () => {
         <View style={[styles.icon, { backgroundColor: theme.hero }]}>
           <Feather name="lock" size={28} color={theme.accent} />
         </View>
-        <ThemedText type="title" accessibilityRole="header" style={styles.title}>
+        <ThemedText type="heading" accessibilityRole="header" style={styles.title}>
           MyMoney está bloqueado
         </ThemedText>
         <ThemedText themeColor="textSecondary" style={styles.text}>

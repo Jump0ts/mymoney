@@ -2,6 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 
 import { confirmAsync } from '@/utils/alert';
 
+export const confirmDiscard = (message: string): Promise<boolean> =>
+  confirmAsync({ title: 'Descartar cambios', message, confirmLabel: 'Descartar', destructive: true });
+
 interface EditGuard {
   setDirty: (id: string, dirty: boolean) => void;
 }
@@ -26,17 +29,12 @@ export const useEditGuard = () => {
   );
 
   // true si se puede seguir: no hay cambios sin guardar o el usuario acepta descartarlos.
-  const confirmDiscard = useCallback(async (): Promise<boolean> => {
+  const confirmLeave = useCallback(async (): Promise<boolean> => {
     if (dirtyForms.current.size === 0) return true;
-    return confirmAsync({
-      title: 'Descartar cambios',
-      message: 'Tienes cambios sin guardar en un formulario. ¿Quieres descartarlos?',
-      confirmLabel: 'Descartar',
-      destructive: true,
-    });
+    return confirmDiscard('Tienes cambios sin guardar en un formulario. ¿Quieres descartarlos?');
   }, []);
 
-  return { guard, confirmDiscard };
+  return { guard, confirmDiscard: confirmLeave };
 };
 
 // Para cada formulario: avisa a la pantalla mientras tenga cambios sin guardar. Sin guarda (en tests

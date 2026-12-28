@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { positiveAmountSchema } from "../../utils/schemas.js";
 
 // Dia sin hora ("2026-12-31"), como lo guarda la base.
 const daySchema = z.iso.date("Fecha inválida").transform((day) => new Date(`${day}T00:00:00.000Z`));
@@ -6,11 +7,7 @@ const daySchema = z.iso.date("Fecha inválida").transform((day) => new Date(`${d
 const recurringFields = z.object({
   categoryId: z.string().min(1),
   name: z.string().trim().min(1).max(60),
-  amount: z
-    .number()
-    .max(1_000_000)
-    .transform((amount) => Math.round(amount * 100) / 100)
-    .refine((amount) => amount > 0, { message: "El importe debe ser mayor que 0" }),
+  amount: positiveAmountSchema,
   frequency: z.enum(["WEEKLY", "MONTHLY", "YEARLY"]),
   nextDate: daySchema,
   // true: el movimiento se crea solo al llegar el dia; false: espera a que el usuario lo confirme.

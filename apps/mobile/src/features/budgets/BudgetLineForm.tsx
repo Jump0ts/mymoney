@@ -1,20 +1,17 @@
 import { yupResolver } from '@hookform/resolvers/yup';
-import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { View } from 'react-native';
 
-import { Button } from '@/components/Button';
-import { FieldError } from '@/components/FieldError';
-import { Input } from '@/components/Input';
+import { Field } from '@/components/Field';
+import { FormInput } from '@/components/FormInput';
 import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl';
 import { ThemedText } from '@/components/themed-text';
-import { ApiError } from '@/lib/api';
-import { confirmAsync } from '@/utils/alert';
 import { budgetLineSchema, type BudgetLineFormValues } from './budgets.schema';
 import { ENVELOPE_HINT, LINE_TYPE_OPTIONS } from './budgets.constants';
 import type { BudgetLineType, BudgetScope } from './budgets.types';
-import { useReportDirty } from './useEditGuard';
-import { styles } from './BudgetLineForm.styles';
+import { BudgetFormButtons } from './BudgetFormButtons';
+import { useBudgetFormActions } from './useBudgetFormActions';
+import { styles } from './BudgetForm.styles';
 
 interface BudgetLineFormProps {
   defaultValues: BudgetLineFormValues;
@@ -29,8 +26,6 @@ interface BudgetLineFormProps {
   onDelete?: (scope: BudgetScope) => Promise<unknown>;
 }
 
-const messageOf = (error: unknown) => (error instanceof ApiError ? error.message : 'Error inesperado');
-
 export const BudgetLineForm = ({
   defaultValues,
   lineTypeOptions = LINE_TYPE_OPTIONS,
@@ -40,84 +35,34 @@ export const BudgetLineForm = ({
   onCancel,
   onDelete,
 }: BudgetLineFormProps) => {
-  const [serverError, setServerError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
   const {
     control,
     handleSubmit,
-    formState: { errors, isSubmitting, isDirty },
+    formState: { isSubmitting, isDirty },
   } = useForm<BudgetLineFormValues>({
     resolver: yupResolver(budgetLineSchema),
     defaultValues,
   });
   const scope = useWatch({ control, name: 'scope' });
   const lineType = useWatch({ control, name: 'lineType' });
-  useReportDirty(isDirty);
-  // Con una peticion en curso no se puede cancelar, borrar ni volver a enviar.
-  const busy = isSubmitting || deleting;
-
-  const cancel = async () => {
-    if (isDirty) {
-      const discard = await confirmAsync({
-        title: 'Descartar cambios',
-        message: 'Tienes cambios sin guardar en esta línea. ¿Quieres descartarlos?',
-        confirmLabel: 'Descartar',
-        destructive: true,
-      });
-      if (!discard) return;
-    }
-    onCancel();
-  };
-
-  const submit = async (values: BudgetLineFormValues) => {
-    setServerError(null);
-    try {
-      await onSubmit(values);
-    } catch (error) {
-      setServerError(messageOf(error));
-    }
-  };
-
-  const confirmDelete = async () => {
-    if (!onDelete) return;
-    const alsoTemplate = scopeOptions !== null && scope === 'template';
-    const confirmed = await confirmAsync({
-      title: 'Borrar línea',
-      message: alsoTemplate
-        ? `¿Quitar "${defaultValues.name}" de este mes y de los siguientes?`
-        : `¿Quitar "${defaultValues.name}" de este mes?`,
-      confirmLabel: 'Borrar',
-      destructive: true,
-    });
-    if (!confirmed) return;
-    setServerError(null);
-    setDeleting(true);
-    try {
-      await onDelete(scope);
-    } catch (error) {
-      setServerError(messageOf(error));
-      setDeleting(false);
-    }
-  };
+  const actions = useBudgetFormActions({
+    isDirty,
+    isSubmitting,
+    discardMessage: 'Tienes cambios sin guardar en esta línea. ¿Quieres descartarlos?',
+    onCancel,
+  });
+  const months = scopeOptions !== null && scope === 'template' ? 'este mes y de los siguientes' : 'este mes';
 
   return (
     <View style={styles.form}>
-      <Controller
+      <FormInput
         control={control}
         name="name"
-        render={({ field }) => (
-          <Input
-            testID="budget-line-name"
-            autoFocus
-            accessibilityLabel="Nombre de la línea"
-            placeholder="Nombre (Netflix, Hipoteca...)"
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-          />
-        )}
+        testID="budget-line-name"
+        autoFocus
+        accessibilityLabel="Nombre de la línea"
+        placeholder="Nombre (Netflix, Hipoteca...)"
       />
-      <FieldError message={errors.name?.message} />
 
       <Controller
         control={control}
@@ -137,28 +82,17 @@ export const BudgetLineForm = ({
         </ThemedText>
       )}
 
-      <Controller
+      <FormInput
         control={control}
         name="amount"
-        render={({ field }) => (
-          <Input
-            testID="budget-line-amount"
-            accessibilityLabel="Importe en euros"
-            placeholder="Importe (€)"
-            keyboardType="decimal-pad"
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-          />
-        )}
+        testID="budget-line-amount"
+        accessibilityLabel="Importe en euros"
+        placeholder="Importe (€)"
+        keyboardType="decimal-pad"
       />
-      <FieldError message={errors.amount?.message} />
 
       {scopeOptions && (
-        <View style={styles.field}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Se aplica a
-          </ThemedText>
+        <Field label="Se aplica a">
           <Controller
             control={control}
             name="scope"
@@ -171,29 +105,20 @@ export const BudgetLineForm = ({
               />
             )}
           />
-        </View>
+        </Field>
       )}
 
-      <FieldError message={serverError} />
-
-      <Button
-        testID="budget-line-submit"
-        label={submitLabel}
-        loading={isSubmitting}
-        disabled={busy}
-        onPress={handleSubmit(submit)}
+      <BudgetFormButtons
+        testIDPrefix="budget-line"
+        actions={actions}
+        submitLabel={submitLabel}
+        onSubmit={handleSubmit((values) => actions.attempt(() => onSubmit(values)))}
+        deleteLabel="Eliminar línea"
+        onDelete={
+          onDelete &&
+          (() => actions.remove('Borrar línea', `¿Quitar "${defaultValues.name}" de ${months}?`, () => onDelete(scope)))
+        }
       />
-      <Button testID="budget-line-cancel" label="Cancelar" variant="secondary" disabled={busy} onPress={cancel} />
-      {onDelete && (
-        <Button
-          testID="budget-line-delete"
-          label="Eliminar línea"
-          variant="danger"
-          loading={deleting}
-          disabled={busy}
-          onPress={confirmDelete}
-        />
-      )}
     </View>
   );
 };

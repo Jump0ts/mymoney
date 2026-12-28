@@ -95,9 +95,9 @@ export const BudgetSummary = ({ totals, onSaveIncome }: BudgetSummaryProps) => {
         <View style={styles.legend}>
           <View style={styles.legendItem}>
             <View style={[styles.dot, { backgroundColor: theme.heroTextSecondary }]} />
-            <ThemedText style={[styles.legendText, secondary]}>Pendiente {formatMoney(totals.pending)}</ThemedText>
+            <ThemedText type="caption" style={[styles.figures, secondary]}>Pendiente {formatMoney(totals.pending)}</ThemedText>
           </View>
-          <ThemedText style={[styles.legendText, styles.free, { color: theme.heroText }]}>
+          <ThemedText type="caption" style={[styles.figures, styles.free, { color: theme.heroText }]}>
             {isShort ? 'Faltan' : 'Libre'} {formatMoney(Math.abs(totals.free))}
           </ThemedText>
         </View>

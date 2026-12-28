@@ -1,9 +1,8 @@
-import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInLeft, FadeInRight, FadeOutLeft, FadeOutRight } from 'react-native-reanimated';
 
-import { AnimatedPressable } from './AnimatedPressable';
+import { IconButton } from './IconButton';
 import { ThemedText } from './themed-text';
 import { EASE_OUT } from '@/constants/motion';
 import { useTheme } from '@/hooks/use-theme';
@@ -52,16 +51,17 @@ export const MonthYearPicker = ({ year, month, onChange, maxMonthsAhead = 0 }: M
   const next = addMonths({ year, month }, 1);
   const disableNext = compareYearMonth(next, addMonths(getCurrentYearMonth(), maxMonthsAhead)) > 0;
 
+  const arrowStyle = [styles.arrow, { backgroundColor: theme.backgroundElement, borderColor: theme.border }];
+
   return (
     <View style={styles.container}>
-      <AnimatedPressable
-        accessibilityRole="button"
-        accessibilityLabel="Mes anterior"
+      <IconButton
+        icon="chevron-left"
+        label="Mes anterior"
         testID="month-picker-prev"
         onPress={() => goTo(-1)}
-        style={[styles.arrow, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-        <Feather name="chevron-left" size={18} color={theme.text} />
-      </AnimatedPressable>
+        style={arrowStyle}
+      />
       <View testID="month-year-label-wrap" style={[styles.labelWrap, { height: labelHeight }]}>
         <Animated.View
           key={`${year}-${month}`}
@@ -74,19 +74,14 @@ export const MonthYearPicker = ({ year, month, onChange, maxMonthsAhead = 0 }: M
           </ThemedText>
         </Animated.View>
       </View>
-      <AnimatedPressable
-        accessibilityRole="button"
-        accessibilityLabel="Mes siguiente"
-        accessibilityState={{ disabled: disableNext }}
+      <IconButton
+        icon="chevron-right"
+        label="Mes siguiente"
         testID="month-picker-next"
         disabled={disableNext}
         onPress={() => goTo(1)}
-        style={[
-          styles.arrow,
-          { backgroundColor: theme.backgroundElement, borderColor: theme.border, opacity: disableNext ? 0.4 : 1 },
-        ]}>
-        <Feather name="chevron-right" size={18} color={theme.text} />
-      </AnimatedPressable>
+        style={arrowStyle}
+      />
     </View>
   );
 };

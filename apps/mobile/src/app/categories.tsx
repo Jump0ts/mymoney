@@ -1,22 +1,21 @@
-import { Feather } from '@expo/vector-icons';
 import { useCallback, useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { BackTitle } from '@/components/BackTitle';
-import { ThemedView } from '@/components/themed-view';
+import { IconButton } from '@/components/IconButton';
+import { Screen } from '@/components/Screen';
 import { CategoryGroup } from '@/features/categories/CategoryGroup';
 import { CategoryGroupSkeleton } from '@/features/categories/CategoryGroupSkeleton';
 import { CategoryForm } from '@/features/categories/CategoryForm';
 import type { Category } from '@/features/categories/categories.types';
+import { categoriesOfType } from '@/features/categories/categories.utils';
 import { useCategories, useDeleteCategory } from '@/features/categories/useCategories';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useTheme } from '@/hooks/use-theme';
-import { ApiError } from '@/lib/api';
+import { errorMessage } from '@/lib/api';
 import { styles } from '@/screens/categories.styles';
-import { DESKTOP_COLUMNS, DESKTOP_CONTENT } from '@/constants/desktop';
+import { DESKTOP_COLUMNS } from '@/constants/desktop';
 import { CONTENT_FADE_IN } from '@/constants/motion';
 import { confirmAsync, notify } from '@/utils/alert';
 
@@ -29,8 +28,8 @@ const CategoriesScreen = () => {
   // Categoria que se esta editando: su fila pasa a ser el formulario. Crear y editar no se abren a la vez.
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  const expense = useMemo(() => categories?.filter((c) => c.type === 'EXPENSE') ?? [], [categories]);
-  const income = useMemo(() => categories?.filter((c) => c.type === 'INCOME') ?? [], [categories]);
+  const expense = useMemo(() => categoriesOfType(categories, 'EXPENSE'), [categories]);
+  const income = useMemo(() => categoriesOfType(categories, 'INCOME'), [categories]);
 
   const handleDelete = useCallback(
     async (category: Category) => {
@@ -43,8 +42,7 @@ const CategoriesScreen = () => {
       if (!confirmed) return;
 
       deleteCategory.mutate(category.id, {
-        onError: (err) =>
-          notify('No se pudo borrar', err instanceof ApiError ? err.message : 'Error inesperado'),
+        onError: (err) => notify('No se pudo borrar', errorMessage(err)),
       });
     },
     [deleteCategory],
@@ -58,53 +56,50 @@ const CategoriesScreen = () => {
   const handleDoneEditing = useCallback(() => setEditingId(null), []);
 
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <ScrollView contentContainerStyle={[styles.content, isDesktop && DESKTOP_CONTENT]}>
-          <View style={styles.headerRow}>
-            <BackTitle title="Categorías" backLabel="Volver a Ajustes" fallback="/settings" />
-            <AnimatedPressable
-              accessibilityRole="button"
-              accessibilityLabel={isCreating ? 'Cerrar formulario' : 'Añadir categoría'}
-              onPress={() => {
-                setEditingId(null);
-                setIsCreating((v) => !v);
-              }}
-              style={[styles.addButton, { backgroundColor: theme.primary }]}>
-              <Feather name={isCreating ? 'x' : 'plus'} size={20} color={theme.primaryText} />
-            </AnimatedPressable>
-          </View>
+    <Screen contentContainerStyle={styles.content}>
+      <View style={styles.headerRow}>
+        <BackTitle title="Categorías" backLabel="Volver a Ajustes" fallback="/settings" />
+        <IconButton
+          icon={isCreating ? 'x' : 'plus'}
+          size={20}
+          color="primaryText"
+          label={isCreating ? 'Cerrar formulario' : 'Añadir categoría'}
+          onPress={() => {
+            setEditingId(null);
+            setIsCreating((v) => !v);
+          }}
+          style={[styles.addButton, { backgroundColor: theme.primary }]}
+        />
+      </View>
 
-          {isCreating && <CategoryForm onDone={() => setIsCreating(false)} />}
+      {isCreating && <CategoryForm onDone={() => setIsCreating(false)} />}
 
-          {isLoading ? (
-            <>
-              <CategoryGroupSkeleton />
-              <CategoryGroupSkeleton />
-            </>
-          ) : (
-            <Animated.View entering={CONTENT_FADE_IN} style={isDesktop ? DESKTOP_COLUMNS : styles.groups}>
-              <CategoryGroup
-                title="Gastos"
-                categories={expense}
-                onDelete={handleDelete}
-                onEdit={handleEdit}
-                editingId={editingId}
-                onDoneEditing={handleDoneEditing}
-              />
-              <CategoryGroup
-                title="Ingresos"
-                categories={income}
-                onDelete={handleDelete}
-                onEdit={handleEdit}
-                editingId={editingId}
-                onDoneEditing={handleDoneEditing}
-              />
-            </Animated.View>
-          )}
-        </ScrollView>
-      </SafeAreaView>
-    </ThemedView>
+      {isLoading ? (
+        <>
+          <CategoryGroupSkeleton />
+          <CategoryGroupSkeleton />
+        </>
+      ) : (
+        <Animated.View entering={CONTENT_FADE_IN} style={isDesktop ? DESKTOP_COLUMNS : styles.groups}>
+          <CategoryGroup
+            title="Gastos"
+            categories={expense}
+            onDelete={handleDelete}
+            onEdit={handleEdit}
+            editingId={editingId}
+            onDoneEditing={handleDoneEditing}
+          />
+          <CategoryGroup
+            title="Ingresos"
+            categories={income}
+            onDelete={handleDelete}
+            onEdit={handleEdit}
+            editingId={editingId}
+            onDoneEditing={handleDoneEditing}
+          />
+        </Animated.View>
+      )}
+    </Screen>
   );
 };
 

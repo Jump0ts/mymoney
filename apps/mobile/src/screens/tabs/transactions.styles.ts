@@ -1,37 +1,28 @@
 import { Platform, StyleSheet } from 'react-native';
-import { FontFamily, MaxContentWidth, Radius, Spacing, TABULAR_NUMS } from '@/constants/theme';
+import { DESKTOP_CONTENT_WIDTH } from '@/constants/desktop';
+import { CONTENT_COLUMN, FILL, ICON_BUTTON } from '@/constants/layout';
+import { FontFamily, Radius, Spacing, TABULAR_NUMS } from '@/constants/theme';
 
 export const styles = StyleSheet.create({
-  container: { flex: 1 },
-  safeArea: { flex: 1 },
+  container: FILL,
+  safeArea: FILL,
   // Escritorio: mismo ancho y margenes que DESKTOP_CONTENT, sin tocar los verticales de cada bloque.
-  wide: { maxWidth: 1200, paddingHorizontal: Spacing.five },
+  wide: { maxWidth: DESKTOP_CONTENT_WIDTH, paddingHorizontal: Spacing.five },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
-    maxWidth: MaxContentWidth,
-    width: '100%',
-    alignSelf: 'center',
+    ...CONTENT_COLUMN,
   },
-  title: { fontSize: 28, lineHeight: 34, letterSpacing: -0.56 },
   headerActions: { flexDirection: 'row', gap: Spacing.two },
-  headerButton: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  headerButton: { borderRadius: Radius.pill },
   filters: {
     gap: Spacing.two,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
-    maxWidth: MaxContentWidth,
-    width: '100%',
-    alignSelf: 'center',
+    ...CONTENT_COLUMN,
   },
   // En web, el boton de calendario no puede formar parte del grupo centrado junto al
   // selector de mes: al centrar [selector + boton] como un unico bloque, el mes deja de
@@ -43,23 +34,17 @@ export const styles = StyleSheet.create({
     default: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.three },
   }),
   dayToggle: {
-    width: 44,
-    height: 44,
+    ...ICON_BUTTON,
     borderRadius: Radius.medium,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
     ...Platform.select({ web: { position: 'absolute', right: 0 } }),
   },
   // Version para pantallas estrechas (ver monthRowStyles): el selector de mes y el boton van en una fila normal.
   monthRowNarrow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.two },
   dayToggleNarrow: {
-    width: 44,
-    height: 44,
+    ...ICON_BUTTON,
     borderRadius: Radius.medium,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   searchRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
   searchField: { flexGrow: 1, flexBasis: 280 },
@@ -70,14 +55,12 @@ export const styles = StyleSheet.create({
   categoryScroll: { maxHeight: 232 },
   // Dos filas y media: con el panel abierto en una ventana justa, la lista sigue teniendo sitio.
   categoryScrollDesktop: { maxHeight: 118 },
-  listFlex: { flex: 1 },
+  listFlex: FILL,
   // Sin gap: las filas de un dia se tocan para formar una sola superficie; la separacion la ponen las cabeceras.
   list: {
     padding: Spacing.four,
     paddingBottom: Spacing.six + Spacing.five,
-    maxWidth: MaxContentWidth,
-    width: '100%',
-    alignSelf: 'center',
+    ...CONTENT_COLUMN,
   },
   empty: { textAlign: 'center', marginTop: Spacing.five },
   dayHeader: {
@@ -89,20 +72,6 @@ export const styles = StyleSheet.create({
   },
   dayHeaderFirst: { paddingTop: 0 },
   dayTotal: { fontSize: 13, lineHeight: 18, fontFamily: FontFamily.medium, ...TABULAR_NUMS },
-  pagination: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.three,
-    paddingVertical: Spacing.three,
-  },
-  paginationButton: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.medium,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });
 
 // Por debajo de este ancho de ventana no cabe el selector de mes centrado con el boton de calendario flotando a su

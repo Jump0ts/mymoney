@@ -8,7 +8,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { notify } from '@/utils/alert';
 import { formatMoney } from '@/utils/format';
 import type { BudgetEntry } from './budgets.types';
-import { getEntryActual, isEntryLinked } from './budgets.utils';
+import { getEntryActual, isEntryLinked, isRefundEntry } from './budgets.utils';
 import { BudgetEnvelopeRow } from './BudgetEnvelopeRow';
 import { BudgetMoveButtons } from './BudgetMoveButtons';
 import { styles } from './BudgetEntryRow.styles';
@@ -71,7 +71,6 @@ export const BudgetEntryRow = memo(
               canMoveUp={canMoveUp}
               canMoveDown={canMoveDown}
               onMove={(delta) => onMove(entry, delta)}
-              color={theme.textSecondary}
               position={position}
               total={total}
             />
@@ -83,7 +82,6 @@ export const BudgetEntryRow = memo(
     // Un sobre no se marca: tocarlo apunta un gasto (lo decide quien recibe onTogglePaid).
     if (entry.envelope) return <BudgetEnvelopeRow entry={entry} onPress={onTogglePaid} />;
 
-    const isRefund = Number(entry.amount) < 0;
     const linked = isEntryLinked(entry);
     const actual = getEntryActual(entry);
     // Enlazada: el importe que se ve es el real del gasto y, si difiere, debajo queda el previsto.
@@ -129,7 +127,7 @@ export const BudgetEntryRow = memo(
         </View>
         <ThemedText
           type="smallBold"
-          themeColor={isRefund ? 'income' : entry.paid ? 'textSecondary' : 'text'}
+          themeColor={isRefundEntry(entry) ? 'income' : entry.paid ? 'textSecondary' : 'text'}
           style={styles.amount}>
           {formatMoney(shownAmount)}
         </ThemedText>

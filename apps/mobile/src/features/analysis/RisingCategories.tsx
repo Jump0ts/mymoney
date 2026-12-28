@@ -7,7 +7,7 @@ import { formatMoney } from '@/utils/format';
 import type { RisingCategory } from './analysis.types';
 import { styles } from './RisingCategories.styles';
 
-export const RISING_LIMIT = 5;
+const RISING_LIMIT = 5;
 
 // Las categorias que mas suben, con cuanto mas se ha gastado que de costumbre.
 export const RisingCategories = ({ rising }: { rising: RisingCategory[] }) => {
@@ -31,7 +31,7 @@ export const RisingCategories = ({ rising }: { rising: RisingCategory[] }) => {
               <ThemedText type="small" numberOfLines={1}>
                 {categoryName}
               </ThemedText>
-              <ThemedText themeColor="textSecondary" style={styles.detail}>
+              <ThemedText type="caption" themeColor="textSecondary" style={styles.detail}>
                 {detail}
               </ThemedText>
             </View>
@@ -39,7 +39,7 @@ export const RisingCategories = ({ rising }: { rising: RisingCategory[] }) => {
               <ThemedText type="small" style={styles.rise}>
                 {rise}
               </ThemedText>
-              <ThemedText themeColor="textSecondary" style={styles.detail}>
+              <ThemedText type="caption" themeColor="textSecondary" style={styles.detail}>
                 {change}
               </ThemedText>
             </View>

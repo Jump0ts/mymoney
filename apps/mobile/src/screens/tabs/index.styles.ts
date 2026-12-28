@@ -1,17 +1,7 @@
 import { StyleSheet } from 'react-native';
-import { FontFamily, MaxContentWidth, Spacing } from '@/constants/theme';
+import { FontFamily, Spacing } from '@/constants/theme';
 
 export const styles = StyleSheet.create({
-  container: { flex: 1 },
-  safeArea: { flex: 1 },
-  content: {
-    padding: Spacing.four,
-    gap: Spacing.three,
-    maxWidth: MaxContentWidth,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  title: { fontSize: 28, lineHeight: 34, letterSpacing: -0.56 },
   topRow: { alignItems: 'stretch' },
   column: { gap: Spacing.three },
   header: { gap: Spacing.two, alignItems: 'center' },
@@ -24,6 +14,4 @@ export const styles = StyleSheet.create({
   change: { fontSize: 12, lineHeight: 16, fontFamily: FontFamily.regular },
   card: { gap: Spacing.three },
   section: { gap: Spacing.two },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 24 },
-  linkButton: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end', marginVertical: -10 },
 });

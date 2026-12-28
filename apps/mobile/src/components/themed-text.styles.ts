@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { Fonts, FontFamily, TABULAR_NUMS } from '@/constants/theme';
+import { FontFamily, TABULAR_NUMS } from '@/constants/theme';
 
 // El peso va en la familia (ver FontFamily), nunca en fontWeight.
 export const styles = StyleSheet.create({
@@ -35,18 +35,23 @@ export const styles = StyleSheet.create({
     letterSpacing: -0.64,
     ...TABULAR_NUMS,
   },
+  // El titulo de cada pantalla.
+  heading: {
+    fontSize: 28,
+    lineHeight: 34,
+    fontFamily: FontFamily.semibold,
+    letterSpacing: -0.56,
+    ...TABULAR_NUMS,
+  },
+  // Lo secundario de una fila: categoria, fecha, detalle.
+  caption: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: FontFamily.regular,
+  },
   link: {
     lineHeight: 30,
     fontSize: 14,
     fontFamily: FontFamily.medium,
-  },
-  linkPrimary: {
-    lineHeight: 30,
-    fontSize: 14,
-    fontFamily: FontFamily.medium,
-  },
-  code: {
-    fontFamily: Fonts.mono,
-    fontSize: 12,
   },
 });

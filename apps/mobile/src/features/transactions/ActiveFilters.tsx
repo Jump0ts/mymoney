@@ -41,6 +41,7 @@ export const ActiveFilters = ({ filters, totals }: ActiveFiltersProps) => {
       ))}
       {showTotals && (
         <ThemedText
+          type="caption"
           themeColor="textSecondary"
           style={styles.totals}
           accessibilityLabel={`${totals.count} ${totals.count === 1 ? 'movimiento' : 'movimientos'}, en total ${formatSignedMoney(totals.balance)}`}>
