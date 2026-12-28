@@ -137,11 +137,12 @@ jobs:
 
       - name: No lleva secretos ni ficheros sobrantes
         run: |
-          docker run --rm --entrypoint sh mymoney-api:ci -c '
+          docker run --rm --entrypoint sh mymoney-api:ci -ec '
             test -x /opt/deploy/deploy.sh
             test -f /opt/deploy/backup/backup.sh
-            ! ls -A /opt/deploy | grep -E "^\.env\.production$"
-            ! find /app -name ".env" -o -name "*.pem" -o -name "*.key" | grep .
+            # Con `if`: sh -e ignora un `! grep` suelto.
+            if ls -A /opt/deploy | grep -E "^\.env\.production$"; then exit 1; fi
+            if find /app -name ".env" -o -name "*.pem" -o -name "*.key" | grep .; then exit 1; fi
           '
 
       - name: La web viaja en la imagen y su servidor arranca con las restricciones de produccion
