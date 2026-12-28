@@ -76,6 +76,19 @@ describe("altas iguales a la vez", () => {
 
     expect(statuses).toEqual([201, 201, 201, 201, 201]);
   });
+
+  it("los ingresos de meses anteriores al primero, que aun no existen: se guardan siempre", async () => {
+    const headers = await auth();
+    await request(app).post("/api/budgets/groups").set(headers).send({ name: "Hogar", color: COLOR });
+    await request(app).get("/api/budgets/months/2026/9").set(headers);
+
+    for (const month of [1, 2, 3]) {
+      const statuses = await fiveAtOnce(() =>
+        request(app).patch(`/api/budgets/months/2025/${month}`).set(headers).send({ income: 1500 }),
+      );
+      expect(statuses).toEqual([200, 200, 200, 200, 200]);
+    }
+  });
 });
 
 describe("errores que no vienen de una ruta", () => {

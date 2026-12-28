@@ -45,8 +45,9 @@ favoritesRouter.post(
       throw badRequest(`Ya tienes ${MAX_FAVORITES} favoritos: quita alguno para guardar otro`);
     }
 
-    // upsert y no create: dos peticiones iguales a la vez acaban en uno solo, sin error.
-    const favorite = await prisma.favorite.upsert({ where, create: { userId, ...body }, update: {}, select });
+    // skipDuplicates y no upsert: dos peticiones iguales a la vez acaban en uno solo, y el upsert puede fallar en la segunda.
+    await prisma.favorite.createMany({ data: [{ userId, ...body }], skipDuplicates: true });
+    const favorite = await prisma.favorite.findUniqueOrThrow({ where, select });
     res.status(201).json({ favorite });
   }),
 );
