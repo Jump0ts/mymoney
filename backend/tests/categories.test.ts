@@ -1,17 +1,11 @@
 import { describe, expect, it } from "vitest";
-import request from "supertest";
-import { app, registerUser } from "./helpers.js";
-
-const authedUser = async () => {
-  const { res } = await registerUser();
-  return { token: res.body.token as string };
-};
+import { as, newUser } from "./helpers.js";
 
 describe("GET /api/categories", () => {
   it("lista las categorías por defecto del usuario", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
 
-    const res = await request(app).get("/api/categories").set("Authorization", `Bearer ${token}`);
+    const res = await as(token).get("/api/categories");
 
     expect(res.status).toBe(200);
     expect(res.body.categories.length).toBeGreaterThan(0);
@@ -20,15 +14,12 @@ describe("GET /api/categories", () => {
   });
 
   it("no muestra las categorías de otro usuario", async () => {
-    const { token: tokenA } = await authedUser();
-    const { token: tokenB } = await authedUser();
+    const { token: tokenA } = await newUser();
+    const { token: tokenB } = await newUser();
 
-    await request(app)
-      .post("/api/categories")
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({ name: "Solo de Ana", type: "EXPENSE" });
+    await as(tokenA).post("/api/categories", { name: "Solo de Ana", type: "EXPENSE" });
 
-    const res = await request(app).get("/api/categories").set("Authorization", `Bearer ${tokenB}`);
+    const res = await as(tokenB).get("/api/categories");
 
     expect(res.body.categories.some((c: { name: string }) => c.name === "Solo de Ana")).toBe(false);
   });
@@ -36,45 +27,30 @@ describe("GET /api/categories", () => {
 
 describe("POST /api/categories", () => {
   it("crea una categoría nueva", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
 
-    const res = await request(app)
-      .post("/api/categories")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ name: "Mascotas", type: "EXPENSE", color: "#123ABC", icon: "paw" });
+    const res = await as(token).post("/api/categories", { name: "Mascotas", type: "EXPENSE", color: "#123ABC", icon: "paw" });
 
     expect(res.status).toBe(201);
     expect(res.body.category.name).toBe("Mascotas");
   });
 
   it("rechaza una categoría duplicada (mismo nombre y tipo)", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
 
-    await request(app)
-      .post("/api/categories")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ name: "Mascotas", type: "EXPENSE" });
+    await as(token).post("/api/categories", { name: "Mascotas", type: "EXPENSE" });
 
-    const res = await request(app)
-      .post("/api/categories")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ name: "Mascotas", type: "EXPENSE" });
+    const res = await as(token).post("/api/categories", { name: "Mascotas", type: "EXPENSE" });
 
     expect(res.status).toBe(400);
   });
 
   it("permite que dos usuarios distintos tengan una categoria con el mismo nombre", async () => {
-    const { token: tokenA } = await authedUser();
-    const { token: tokenB } = await authedUser();
+    const { token: tokenA } = await newUser();
+    const { token: tokenB } = await newUser();
 
-    const resA = await request(app)
-      .post("/api/categories")
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({ name: "Mascotas", type: "EXPENSE" });
-    const resB = await request(app)
-      .post("/api/categories")
-      .set("Authorization", `Bearer ${tokenB}`)
-      .send({ name: "Mascotas", type: "EXPENSE" });
+    const resA = await as(tokenA).post("/api/categories", { name: "Mascotas", type: "EXPENSE" });
+    const resB = await as(tokenB).post("/api/categories", { name: "Mascotas", type: "EXPENSE" });
 
     expect(resA.status).toBe(201);
     expect(resB.status).toBe(201);
@@ -83,38 +59,25 @@ describe("POST /api/categories", () => {
 
 describe("DELETE /api/categories/:id", () => {
   it("no permite borrar una categoría con movimientos asociados", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
 
-    const catRes = await request(app)
-      .post("/api/categories")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ name: "Mascotas", type: "EXPENSE" });
+    const catRes = await as(token).post("/api/categories", { name: "Mascotas", type: "EXPENSE" });
     const categoryId = catRes.body.category.id;
 
-    await request(app)
-      .post("/api/transactions")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ categoryId, type: "EXPENSE", amount: 20, occurredAt: new Date().toISOString() });
+    await as(token).post("/api/transactions", { categoryId, type: "EXPENSE", amount: 20, occurredAt: new Date().toISOString() });
 
-    const res = await request(app)
-      .delete(`/api/categories/${categoryId}`)
-      .set("Authorization", `Bearer ${token}`);
+    const res = await as(token).del(`/api/categories/${categoryId}`);
 
     expect(res.status).toBe(400);
   });
 
   it("no permite borrar la categoría de otro usuario", async () => {
-    const { token: tokenA } = await authedUser();
-    const { token: tokenB } = await authedUser();
+    const { token: tokenA } = await newUser();
+    const { token: tokenB } = await newUser();
 
-    const catRes = await request(app)
-      .post("/api/categories")
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({ name: "Solo de Ana", type: "EXPENSE" });
+    const catRes = await as(tokenA).post("/api/categories", { name: "Solo de Ana", type: "EXPENSE" });
 
-    const res = await request(app)
-      .delete(`/api/categories/${catRes.body.category.id}`)
-      .set("Authorization", `Bearer ${tokenB}`);
+    const res = await as(tokenB).del(`/api/categories/${catRes.body.category.id}`);
 
     expect(res.status).toBe(404);
   });

@@ -1,17 +1,10 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
-import { app, registerUser } from "./helpers.js";
+import { app, as, registerUser } from "./helpers.js";
 import { prisma } from "../src/prisma.js";
 import { postAllDue } from "../src/modules/recurring/recurring.service.js";
 import { nextChargeDate } from "../src/modules/recurring/recurring.utils.js";
 import { dayKey, todayIn } from "../src/utils/day.js";
-
-const as = (token: string) => ({
-  get: (url: string) => request(app).get(url).set("Authorization", `Bearer ${token}`),
-  post: (url: string, body: object) => request(app).post(url).set("Authorization", `Bearer ${token}`).send(body),
-  patch: (url: string, body: object) => request(app).patch(url).set("Authorization", `Bearer ${token}`).send(body),
-  del: (url: string) => request(app).delete(url).set("Authorization", `Bearer ${token}`),
-});
 
 const day = (key: string) => new Date(`${key}T00:00:00.000Z`);
 const inDays = (days: number) => dayKey(new Date(todayIn().getTime() + days * 86_400_000));

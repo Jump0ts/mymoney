@@ -1,22 +1,17 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { ApiError, apiRequest } from '@/lib/api';
 import { saveCsv } from '@/lib/saveCsv';
 import { notify } from '@/utils/alert';
 import { ExportCard } from './ExportCard';
+import { createQueryWrapper } from '@/testing/queryWrapper';
 
 jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), apiRequest: jest.fn() }));
 jest.mock('@/lib/saveCsv', () => ({ saveCsv: jest.fn() }));
 jest.mock('@/utils/alert', () => ({ notify: jest.fn() }));
 
 const setup = () => {
-  const client = new QueryClient({ defaultOptions: { mutations: { gcTime: Infinity } } });
-  render(
-    <QueryClientProvider client={client}>
-      <ExportCard year={2026} month={9} />
-    </QueryClientProvider>,
-  );
+  render(<ExportCard year={2026} month={9} />, { wrapper: createQueryWrapper().wrapper });
 };
 
 beforeEach(() => jest.clearAllMocks());

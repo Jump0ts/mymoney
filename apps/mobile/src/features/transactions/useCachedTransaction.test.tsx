@@ -1,8 +1,7 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
 import { useCachedTransaction } from './useTransactions';
 import type { Transaction, TransactionsPage } from './transactions.types';
+import { createQueryWrapper } from '@/testing/queryWrapper';
 
 const transaction: Transaction = {
   id: 'tx-1',
@@ -20,15 +19,10 @@ const page: TransactionsPage = {
 };
 
 const renderWithClient = (id: string | undefined, seed = true) => {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
-  });
+  const { queryClient, wrapper } = createQueryWrapper();
   if (seed) {
     queryClient.setQueryData(['transactions', { page: 1 }], page);
   }
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  );
   return renderHook(() => useCachedTransaction(id), { wrapper });
 };
 

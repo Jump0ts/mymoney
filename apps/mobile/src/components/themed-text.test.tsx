@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { DISPLAY_MAX_FONT_SCALE, ThemedText } from './themed-text';
 
 describe('ThemedText', () => {
@@ -23,7 +24,7 @@ describe('ThemedText', () => {
         <ThemedText type="small">Pequeno</ThemedText>
       </>,
     );
-    const flat = (text: string) => Object.assign({}, ...[screen.getByText(text).props.style].flat(Infinity).filter(Boolean));
+    const flat = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style);
 
     expect(flat('Titulo').letterSpacing).toBeCloseTo(-0.02 * 48);
     expect(flat('Subtitulo').letterSpacing).toBeCloseTo(-0.02 * 32);
@@ -33,7 +34,7 @@ describe('ThemedText', () => {
 
   it('el subtitulo lleva un interlineado justo (poco mas que su cuerpo)', () => {
     render(<ThemedText type="subtitle">Subtitulo</ThemedText>);
-    const style = Object.assign({}, ...[screen.getByText('Subtitulo').props.style].flat(Infinity).filter(Boolean));
+    const style = StyleSheet.flatten(screen.getByText('Subtitulo').props.style);
 
     expect(style.lineHeight / style.fontSize).toBeLessThan(1.25);
   });

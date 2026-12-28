@@ -1,14 +1,8 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
-import { app, registerUser } from "./helpers.js";
+import { app, as, registerUser } from "./helpers.js";
 import { prisma } from "../src/prisma.js";
 import { MAX_FAVORITES } from "../src/modules/favorites/favorites.schema.js";
-
-const as = (token: string) => ({
-  get: (url: string) => request(app).get(url).set("Authorization", `Bearer ${token}`),
-  post: (url: string, body: object) => request(app).post(url).set("Authorization", `Bearer ${token}`).send(body),
-  del: (url: string) => request(app).delete(url).set("Authorization", `Bearer ${token}`),
-});
 
 const newUser = async () => {
   const { res } = await registerUser();

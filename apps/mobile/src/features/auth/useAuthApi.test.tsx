@@ -1,19 +1,15 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
 import { ApiError, apiRequest } from '@/lib/api';
 import { useAuthStore } from './auth.store';
 import { useLogin, useRegister } from './useAuthApi';
+import { createQueryWrapper } from '@/testing/queryWrapper';
 
 jest.mock('@/lib/secureStorage', () => ({ getItem: jest.fn(), setItem: jest.fn(), deleteItem: jest.fn() }));
 jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), apiRequest: jest.fn() }));
 
 const user = { id: 'u1', name: 'Ana', email: 'ana@test.dev' };
 const credentials = { email: user.email, password: 'password123' };
-const wrapper = ({ children }: { children: ReactNode }) => {
-  const queryClient = new QueryClient({ defaultOptions: { mutations: { gcTime: Infinity } } });
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
-};
+const { wrapper } = createQueryWrapper();
 
 beforeEach(() => {
   useAuthStore.setState({ token: null, user: null });

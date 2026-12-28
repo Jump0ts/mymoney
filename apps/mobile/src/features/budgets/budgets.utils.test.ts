@@ -473,11 +473,6 @@ describe('lineas enlazadas a un gasto de Movimientos', () => {
     expect(getEntryActual(linked('60.00', '62.30'))).toBe(62.3);
   });
 
-  it('una linea sin enlazar sigue contando su importe previsto solo si esta marcada', () => {
-    expect(getEntryActual(fixed('a', '10.00', true))).toBe(10);
-    expect(getEntryActual(fixed('a', '10.00', false))).toBe(0);
-  });
-
   it('isEntryLinked distingue las enlazadas', () => {
     expect(isEntryLinked(linked('60.00', '62.30'))).toBe(true);
     expect(isEntryLinked(fixed('a', '10.00', true))).toBe(false);
@@ -699,11 +694,6 @@ describe('sobres (lineas variables)', () => {
 
     it('un sobre nunca cuenta su importe previsto por estar marcado como pagado', () => {
       expect(getEntryActual(envelope('300.00', [], { paid: true }))).toBe(0);
-    });
-
-    it('una linea normal con su gasto sigue contando el importe real de ese gasto', () => {
-      const linked = { ...fixed('luz', '60.00', true), transactions: [expense('t1', '62.30')] };
-      expect(getEntryActual(linked)).toBe(62.3);
     });
   });
 

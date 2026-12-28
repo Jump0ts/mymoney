@@ -191,10 +191,4 @@ describe('BudgetEntryRow (sobre)', () => {
     fireEvent.press(screen.getByTestId('budget-entry-super'));
     expect(onEdit).toHaveBeenCalledWith(entry);
   });
-
-  it('una linea normal sigue siendo un checkbox', () => {
-    render(<BudgetEntryRow entry={fixed()} onTogglePaid={jest.fn()} />);
-
-    expect(screen.getByTestId('budget-entry-e1').props.accessibilityRole).toBe('checkbox');
-  });
 });

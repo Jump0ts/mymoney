@@ -1,19 +1,8 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
-import { app, registerUser } from "./helpers.js";
+import { app, as, newUser } from "./helpers.js";
 import { prisma } from "../src/prisma.js";
 import { MAX_SAVED_COLORS } from "../src/modules/colors/colors.schema.js";
-
-const as = (token: string) => ({
-  get: (url: string) => request(app).get(url).set("Authorization", `Bearer ${token}`),
-  post: (url: string, body: object) => request(app).post(url).set("Authorization", `Bearer ${token}`).send(body),
-  del: (url: string) => request(app).delete(url).set("Authorization", `Bearer ${token}`),
-});
-
-const newUser = async () => {
-  const { res } = await registerUser();
-  return { token: res.body.token as string, userId: res.body.user.id as string };
-};
 
 type SavedColor = { id: string; hex: string; createdAt: string };
 

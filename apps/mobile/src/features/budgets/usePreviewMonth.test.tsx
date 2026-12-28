@@ -1,10 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
 import { apiRequest } from '@/lib/api';
 import type { BudgetEntry, BudgetMonthResponse } from './budgets.types';
 import { usePreviewMonth } from './usePreviewMonth';
 import { budgetMonthKey } from './useBudgets';
+import { createQueryWrapper } from '@/testing/queryWrapper';
 
 jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), apiRequest: jest.fn() }));
 
@@ -29,13 +28,8 @@ const month = (preview: boolean, entries: BudgetEntry[]): BudgetMonthResponse =>
 });
 
 const setup = (data: BudgetMonthResponse | undefined) => {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } },
-  });
+  const { queryClient, wrapper } = createQueryWrapper();
   if (data) queryClient.setQueryData(budgetMonthKey(target), data);
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  );
   return renderHook(() => usePreviewMonth(target, data), { wrapper });
 };
 

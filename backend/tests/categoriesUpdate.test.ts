@@ -1,19 +1,8 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
-import { app, registerUser } from "./helpers.js";
-
-const as = (token: string) => ({
-  get: (url: string) => request(app).get(url).set("Authorization", `Bearer ${token}`),
-  post: (url: string, body: object) => request(app).post(url).set("Authorization", `Bearer ${token}`).send(body),
-  patch: (url: string, body: object) => request(app).patch(url).set("Authorization", `Bearer ${token}`).send(body),
-});
+import { app, as, newUser } from "./helpers.js";
 
 type Category = { id: string; name: string; icon: string; color: string; type: "INCOME" | "EXPENSE" };
-
-const newUser = async () => {
-  const { res } = await registerUser();
-  return { token: res.body.token as string };
-};
 
 const createCategory = async (token: string, body: Partial<Category> & { name: string }) => {
   const res = await as(token).post("/api/categories", { type: "EXPENSE", ...body });

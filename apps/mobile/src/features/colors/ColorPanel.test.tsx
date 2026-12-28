@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 import { drag } from '@/testing/drag';
 import { ColorPanel } from './ColorPanel';
 
 const layout = (width: number, height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width, height } } });
 
-const flat = (style: unknown) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
+const flat = (style: StyleProp<ViewStyle>) => StyleSheet.flatten(style);
 const hexInput = () => screen.getByTestId('color-panel-hex');
 const previewColor = () => flat(screen.getByTestId('color-panel-preview', { hidden: true }).props.style).backgroundColor;
 

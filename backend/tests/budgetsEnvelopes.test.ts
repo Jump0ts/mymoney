@@ -1,22 +1,7 @@
 import { describe, expect, it } from "vitest";
-import request from "supertest";
-import { app, registerUser } from "./helpers.js";
+import { as, current, monthUrl, registerUser } from "./helpers.js";
 import { addMonths } from "../src/modules/budgets/budgets.utils.js";
 
-const as = (token: string) => ({
-  get: (url: string) => request(app).get(url).set("Authorization", `Bearer ${token}`),
-  post: (url: string, body: object) => request(app).post(url).set("Authorization", `Bearer ${token}`).send(body),
-  patch: (url: string, body: object) => request(app).patch(url).set("Authorization", `Bearer ${token}`).send(body),
-  del: (url: string) => request(app).delete(url).set("Authorization", `Bearer ${token}`),
-});
-
-// Meses relativos al actual: el mes en curso se genera solo al abrirlo.
-const now = new Date();
-const current = { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1 };
-const monthUrl = (delta = 0) => {
-  const { year, month } = addMonths(current, delta);
-  return `/api/budgets/months/${year}/${month}`;
-};
 const dateIn = (delta: number, day: number) => {
   const { year, month } = addMonths(current, delta);
   return new Date(Date.UTC(year, month - 1, day, 12)).toISOString();
