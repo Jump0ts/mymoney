@@ -2,7 +2,7 @@ import { View } from 'react-native';
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { ThemedText } from '@/components/themed-text';
-import { formatMoney } from '@/utils/format';
+import { formatMoney, formatSignedMoney } from '@/utils/format';
 import { FREQUENCY_LABELS } from './recurring.constants';
 import type { Recurring } from './recurring.types';
 import { dayAndMonth, whenLabel } from './recurring.utils';
@@ -20,10 +20,13 @@ export const RecurringRow = ({ item, categoryName, onPress }: RecurringRowProps)
     .filter(Boolean)
     .join(' · ');
 
+  const income = item.type === 'INCOME';
+  const amount = income ? formatSignedMoney(Number(item.amount)) : formatMoney(item.amount);
+
   return (
     <AnimatedPressable
       accessibilityRole="button"
-      accessibilityLabel={`${item.name}, ${formatMoney(item.amount)}, próximo cargo ${whenLabel(item.nextDate)}, ${detail}`}
+      accessibilityLabel={`${item.name}, ${income ? 'ingreso de ' : ''}${formatMoney(item.amount)}, ${income ? 'próximo' : 'próximo cargo'} ${whenLabel(item.nextDate)}, ${detail}`}
       accessibilityHint="Editar"
       hitSlop={0}
       onPress={() => onPress(item)}
@@ -40,7 +43,9 @@ export const RecurringRow = ({ item, categoryName, onPress }: RecurringRowProps)
           {detail}
         </ThemedText>
       </View>
-      <ThemedText style={styles.amount}>{formatMoney(item.amount)}</ThemedText>
+      <ThemedText themeColor={income ? 'income' : 'text'} style={styles.amount}>
+        {amount}
+      </ThemedText>
     </AnimatedPressable>
   );
 };

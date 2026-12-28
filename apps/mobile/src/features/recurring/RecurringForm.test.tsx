@@ -77,6 +77,28 @@ describe('RecurringForm', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it('un ingreso ofrece sus categorias y no pregunta por el presupuesto; cambiar de tipo olvida lo elegido', async () => {
+    mockMonth = { groups: mockGroups };
+    const { onSubmit } = setup();
+    fireEvent.changeText(screen.getByLabelText('Nombre'), 'Nómina');
+    fireEvent.changeText(screen.getByLabelText('Importe en euros'), '1800');
+    fireEvent.press(screen.getByLabelText('Suscripciones'));
+    fireEvent.press(screen.getByTestId('budget-link-toggle'));
+    fireEvent.press(screen.getByTestId('budget-link-option-i1'));
+
+    fireEvent.press(screen.getByLabelText('Ingreso'));
+    expect(screen.queryByTestId('budget-link-toggle')).toBeNull();
+    expect(screen.queryByLabelText('Suscripciones')).toBeNull();
+    fireEvent.press(screen.getByLabelText('Añadir recurrente'));
+    await waitFor(() => expect(screen.getByText('Elige una categoría')).toBeTruthy());
+
+    fireEvent.press(screen.getByLabelText('Nómina'));
+    fireEvent.press(screen.getByLabelText('Añadir recurrente'));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ categoryId: 'c2', amount: 1800, budgetItemId: null });
+    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('type');
+  });
+
   it('sin lineas en el presupuesto no pregunta por ellas', () => {
     setup();
     expect(screen.queryByTestId('budget-link-toggle')).toBeNull();
@@ -108,6 +130,7 @@ describe('RecurringForm', () => {
   it('al editar trae sus datos y deja borrarlo', () => {
     const item: Recurring = {
       id: 'r1',
+      type: 'EXPENSE',
       categoryId: 'c1',
       name: 'Netflix',
       amount: '12.99',

@@ -3,7 +3,7 @@ import { prisma } from "../../prisma.js";
 import { todayIn } from "../../utils/day.js";
 import { openMonth } from "../budgets/budgets.service.js";
 import { monthOf, setEntryPaid } from "../transactions/transactions.utils.js";
-import { nextChargeDate } from "./recurring.utils.js";
+import { nextChargeDate, withType, type RecurringWithType } from "./recurring.utils.js";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -55,7 +55,7 @@ export const advanceRecurring = async (recurring: Recurring, { post, onlyAuto }:
     if (count === 0) return null;
 
     // Releido con la fila ya bloqueada: si el importe se acaba de cambiar, se apunta el nuevo.
-    const updated = await db.recurring.findUniqueOrThrow({ where: { id: recurring.id } });
+    const updated = await db.recurring.findUniqueOrThrow({ where: { id: recurring.id }, include: withType });
     const line = post ? await findLine(db, { ...updated, nextDate: recurring.nextDate }) : null;
     const posted = post && !line?.covered;
     if (posted) {
@@ -63,7 +63,7 @@ export const advanceRecurring = async (recurring: Recurring, { post, onlyAuto }:
         data: {
           userId: updated.userId,
           categoryId: updated.categoryId,
-          type: "EXPENSE",
+          type: updated.category.type,
           amount: updated.amount,
           description: updated.name,
           // A mediodia, como los que apunta la app: es el mismo dia en la hora local y en UTC.
@@ -78,7 +78,7 @@ export const advanceRecurring = async (recurring: Recurring, { post, onlyAuto }:
 };
 
 // Apunta todos los cargos ya vencidos de un recurrente automatico (varios, si el servidor estuvo parado).
-export const postDue = async (recurring: Recurring, today: Date = todayIn()): Promise<Recurring> => {
+export const postDue = async (recurring: RecurringWithType, today: Date = todayIn()): Promise<RecurringWithType> => {
   let current = recurring;
   while (current.autoPost && current.nextDate <= today) {
     const next = await advanceRecurring(current, { post: true, onlyAuto: true });
@@ -89,7 +89,7 @@ export const postDue = async (recurring: Recurring, today: Date = todayIn()): Pr
 };
 
 export const postAllDue = async (today: Date = todayIn()) => {
-  const due = await prisma.recurring.findMany({ where: { autoPost: true, nextDate: { lte: today } } });
+  const due = await prisma.recurring.findMany({ where: { autoPost: true, nextDate: { lte: today } }, include: withType });
   for (const recurring of due) {
     try {
       await postDue(recurring, today);

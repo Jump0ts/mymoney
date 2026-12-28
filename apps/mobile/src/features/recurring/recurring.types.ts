@@ -1,8 +1,12 @@
+import type { TransactionType } from '@/features/transactions/transactions.types';
+
 export type RecurringFrequency = 'WEEKLY' | 'MONTHLY' | 'YEARLY';
 
-// Gasto que se repite (una suscripcion, un recibo). Privado de cada usuario.
+// Gasto o ingreso que se repite (una suscripcion, un recibo, la nomina). Privado de cada usuario.
 export interface Recurring {
   id: string;
+  // El de su categoria.
+  type: TransactionType;
   categoryId: string;
   name: string;
   amount: string;
@@ -15,7 +19,7 @@ export interface Recurring {
   budgetItemId: string | null;
 }
 
-export type RecurringInput = Omit<Recurring, 'id' | 'amount'> & { amount: number };
+export type RecurringInput = Omit<Recurring, 'id' | 'type' | 'amount'> & { amount: number };
 
 // Al editar, `nextDate` solo viaja si se ha cambiado (ver withoutSameDate).
 export type RecurringChanges = Omit<RecurringInput, 'nextDate'> & { nextDate?: string };

@@ -23,7 +23,7 @@ export const EditRecurring = ({ id, onDone }: { id?: string; onDone: () => void 
 
   if (id && !item) {
     return (
-      <FormSheet>{!isLoading && <ThemedText>No encontramos ese gasto recurrente.</ThemedText>}</FormSheet>
+      <FormSheet>{!isLoading && <ThemedText>No encontramos ese recurrente.</ThemedText>}</FormSheet>
     );
   }
 

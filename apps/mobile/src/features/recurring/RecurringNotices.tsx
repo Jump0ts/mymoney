@@ -14,7 +14,7 @@ import { isWaiting, recurringNotices, whenLabel } from './recurring.utils';
 import { useConfirmCharge, useRecurring, useSkipCharge } from './useRecurring';
 import { styles } from './RecurringNotices.styles';
 
-// Avisos de los cargos que esperan confirmacion y de los de hoy o mañana. Sin nada que avisar no ocupa sitio.
+// Avisos de los cargos e ingresos que esperan confirmacion y de los de hoy o mañana. Sin nada que avisar no ocupa sitio.
 export const RecurringNotices = ({ limit }: { limit?: number }) => {
   const theme = useTheme();
   const { data: items = [] } = useRecurring();
@@ -42,12 +42,12 @@ export const RecurringNotices = ({ limit }: { limit?: number }) => {
   const handleSkip = async (item: Recurring) => {
     const confirmed = await confirmAsync({
       title: `Saltar ${item.name}`,
-      message: `El cargo de ${formatMoney(item.amount)} (${whenLabel(item.nextDate)}) no se apuntará. El siguiente, sí.`,
+      message: `${item.type === 'INCOME' ? 'El ingreso' : 'El cargo'} de ${formatMoney(item.amount)} (${whenLabel(item.nextDate)}) no se apuntará. El siguiente, sí.`,
       confirmLabel: 'Saltar',
     });
     if (!confirmed) return;
     skipCharge.mutate(item, {
-      onSuccess: () => AccessibilityInfo.announceForAccessibility(`Cargo de ${item.name} saltado`),
+      onSuccess: () => AccessibilityInfo.announceForAccessibility(`${item.name} saltado`),
       onError: (err) => notify('No se pudo saltar', errorMessage(err)),
     });
   };
@@ -56,6 +56,7 @@ export const RecurringNotices = ({ limit }: { limit?: number }) => {
     <View style={styles.list}>
       {notices.map((item) => {
         const waiting = isWaiting(item);
+        const income = item.type === 'INCOME';
         const when = whenLabel(item.nextDate);
         const detail = waiting ? when : item.autoPost ? 'se apuntará solo' : 'te pediremos confirmarlo';
         return (
@@ -65,7 +66,9 @@ export const RecurringNotices = ({ limit }: { limit?: number }) => {
             </View>
             <View style={styles.info}>
               <ThemedText type="small">
-                {waiting ? `¿Se ha cobrado ${item.name}?` : `${item.name} se cobra ${when}`}
+                {waiting
+                  ? `${income ? '¿Has recibido' : '¿Se ha cobrado'} ${item.name}?`
+                  : `${item.name} ${income ? 'llega' : 'se cobra'} ${when}`}
               </ThemedText>
               <ThemedText type="caption" themeColor="textSecondary">
                 {formatMoney(item.amount)} · {detail}

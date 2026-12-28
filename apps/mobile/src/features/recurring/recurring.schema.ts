@@ -1,8 +1,10 @@
 import * as yup from 'yup';
 import { amountTextSchema } from '@/features/budgets/budgets.schema';
+import type { TransactionType } from '@/features/transactions/transactions.types';
 import type { RecurringFrequency } from './recurring.types';
 
 export const recurringSchema = yup.object({
+  type: yup.mixed<TransactionType>().oneOf(['EXPENSE', 'INCOME']).required(),
   name: yup.string().trim().required('El nombre es obligatorio').max(60, 'Máximo 60 caracteres'),
   amount: amountTextSchema,
   categoryId: yup.string().required('Elige una categoría'),

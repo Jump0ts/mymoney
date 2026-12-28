@@ -5,7 +5,7 @@ import type { Recurring, RecurringChanges } from './recurring.types';
 
 const RECURRING_KEY = ['recurring'] as const;
 
-// Los gastos recurrentes del usuario, por fecha del proximo cargo.
+// Los gastos e ingresos recurrentes del usuario, por fecha del proximo.
 export const useRecurring = () =>
   useQuery({
     queryKey: RECURRING_KEY,

@@ -7,9 +7,11 @@ import type { Recurring, RecurringChanges, RecurringFrequency, RecurringInput } 
 
 const CHARGES_PER_YEAR: Record<RecurringFrequency, number> = { WEEKLY: 52, MONTHLY: 12, YEARLY: 1 };
 
-// Lo que cuestan todos juntos: lo anual repartido entre doce meses y lo semanal, por 52 semanas.
+// Lo que cuestan todos los gastos juntos (los ingresos no restan): lo anual repartido entre doce meses y lo semanal, por 52 semanas.
 export const recurringTotals = (items: Recurring[]) => {
-  const yearly = items.reduce((sum, item) => sum + Number(item.amount) * CHARGES_PER_YEAR[item.frequency], 0);
+  const yearly = items
+    .filter((item) => item.type === 'EXPENSE')
+    .reduce((sum, item) => sum + Number(item.amount) * CHARGES_PER_YEAR[item.frequency], 0);
   return { monthly: yearly / 12, yearly };
 };
 
@@ -59,7 +61,8 @@ export const linkableGroups = (month: BudgetMonthResponse | undefined, frequency
     }))
     .filter((group) => group.entries.length > 0);
 
-export const toRecurringInput = (values: RecurringFormValues): RecurringInput => ({
+// El tipo no se manda: es el de la categoria.
+export const toRecurringInput = ({ type: _type, ...values }: RecurringFormValues): RecurringInput => ({
   ...values,
   name: values.name.trim(),
   // El formulario ya lo ha validado.
@@ -76,6 +79,7 @@ export const withoutSameDate = (input: RecurringInput, item: Recurring | undefin
 export const toRecurringFormValues = (item: Recurring | undefined, today: Date = new Date()): RecurringFormValues =>
   item
     ? {
+        type: item.type,
         name: item.name,
         amount: toAmountText(item.amount),
         categoryId: item.categoryId,
@@ -85,6 +89,7 @@ export const toRecurringFormValues = (item: Recurring | undefined, today: Date =
         budgetItemId: item.budgetItemId,
       }
     : {
+        type: 'EXPENSE',
         name: '',
         amount: '',
         categoryId: '',

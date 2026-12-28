@@ -15,6 +15,7 @@ import {
 const today = new Date(2026, 11, 22, 23, 30);
 const item = (over: Partial<Recurring> = {}): Recurring => ({
   id: 'r1',
+  type: 'EXPENSE',
   categoryId: 'c1',
   name: 'Netflix',
   amount: '12.99',
@@ -26,11 +27,12 @@ const item = (over: Partial<Recurring> = {}): Recurring => ({
 });
 
 describe('recurringTotals', () => {
-  it('reparte lo anual entre doce meses y cuenta 52 semanas', () => {
+  it('reparte lo anual entre doce meses, cuenta 52 semanas y deja fuera los ingresos', () => {
     const totals = recurringTotals([
       item({ amount: '10' }),
       item({ amount: '120', frequency: 'YEARLY' }),
       item({ amount: '3', frequency: 'WEEKLY' }),
+      item({ amount: '1800', type: 'INCOME' }),
     ]);
 
     expect(totals).toEqual({ monthly: 33, yearly: 396 });

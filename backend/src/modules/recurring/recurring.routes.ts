@@ -1,3 +1,4 @@
+import type { TransactionType } from "@prisma/client";
 import { type Request, Router } from "express";
 import { prisma } from "../../prisma.js";
 import { requireAuth } from "../../middleware/auth.js";
@@ -6,24 +7,25 @@ import { dayKey, todayIn } from "../../utils/day.js";
 import { badRequest, conflict, notFound } from "../../utils/errors.js";
 import { chargeSchema, createRecurringSchema, updateRecurringSchema } from "./recurring.schema.js";
 import { advanceRecurring, postDue } from "./recurring.service.js";
-import { toRecurringResponse } from "./recurring.utils.js";
+import { toRecurringResponse, withType } from "./recurring.utils.js";
 
 export const recurringRouter = Router();
 recurringRouter.use(requireAuth);
 
 const findOwned = async (id: string, userId: string) => {
-  const recurring = await prisma.recurring.findFirst({ where: { id, userId } });
-  if (!recurring) throw notFound("Gasto recurrente no encontrado");
+  const recurring = await prisma.recurring.findFirst({ where: { id, userId }, include: withType });
+  if (!recurring) throw notFound("Recurrente no encontrado");
   return recurring;
 };
 
-const assertExpenseCategory = async (id: string, userId: string) => {
+const assertCategory = async (id: string, userId: string) => {
   const category = await prisma.category.findFirst({ where: { id, userId } });
   if (!category) throw notFound("Categoría no encontrada");
-  if (category.type !== "EXPENSE") throw badRequest("Un gasto recurrente necesita una categoría de gasto");
+  return category;
 };
 
-const assertBudgetLine = async (id: string, userId: string) => {
+const assertBudgetLine = async (id: string, userId: string, type: TransactionType) => {
+  if (type !== "EXPENSE") throw badRequest("Un ingreso no paga una línea del presupuesto");
   const item = await prisma.budgetItem.findFirst({ where: { id, userId } });
   if (!item) throw notFound("Línea del presupuesto no encontrada");
   if (item.amount.lte(0)) throw badRequest("Un gasto recurrente solo paga una línea de gasto");
@@ -39,6 +41,7 @@ recurringRouter.get(
   asyncHandler(async (req, res) => {
     const recurring = await prisma.recurring.findMany({
       where: { userId: req.auth!.userId },
+      include: withType,
       orderBy: [{ nextDate: "asc" }, { name: "asc" }, { id: "asc" }],
     });
     res.json({ recurring: recurring.map(toRecurringResponse) });
@@ -50,12 +53,13 @@ recurringRouter.post(
   asyncHandler(async (req, res) => {
     const body = createRecurringSchema.parse(req.body);
     const userId = req.auth!.userId;
-    await assertExpenseCategory(body.categoryId, userId);
-    if (body.budgetItemId) await assertBudgetLine(body.budgetItemId, userId);
+    const { type } = await assertCategory(body.categoryId, userId);
+    if (body.budgetItemId) await assertBudgetLine(body.budgetItemId, userId, type);
     assertNotPast(body.nextDate);
 
     const created = await prisma.recurring.create({
       data: { ...body, userId, anchorDay: body.nextDate.getUTCDate() },
+      include: withType,
     });
     // Si se cobra hoy se apunta ya, sin esperar a la pasada de cada hora.
     res.status(201).json({ recurring: toRecurringResponse(await postDue(created)) });
@@ -68,8 +72,10 @@ recurringRouter.patch(
     const body = updateRecurringSchema.parse(req.body);
     const userId = req.auth!.userId;
     const existing = await findOwned(req.params.id, userId);
-    if (body.categoryId) await assertExpenseCategory(body.categoryId, userId);
-    if (body.budgetItemId) await assertBudgetLine(body.budgetItemId, userId);
+    const { type } = body.categoryId ? await assertCategory(body.categoryId, userId) : existing.category;
+    // Tambien la que ya tenia: al pasar a una categoria de ingreso hay que quitarla.
+    const budgetItemId = body.budgetItemId !== undefined ? body.budgetItemId : existing.budgetItemId;
+    if (budgetItemId) await assertBudgetLine(budgetItemId, userId, type);
 
     // Mandar la misma fecha no la cambia: uno del 31 que ahora cae en 28 de febrero sigue siendo del 31, y uno por
     // confirmar con fecha pasada se puede editar sin moverlo.
@@ -83,6 +89,7 @@ recurringRouter.patch(
         ...body,
         ...((dateChanged || frequencyChanged) && { anchorDay: (body.nextDate ?? existing.nextDate).getUTCDate() }),
       },
+      include: withType,
     });
     res.json({ recurring: toRecurringResponse(await postDue(updated)) });
   }),

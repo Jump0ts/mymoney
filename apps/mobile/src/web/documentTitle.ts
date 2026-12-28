@@ -12,7 +12,7 @@ const SECTIONS: { path: string; prefix?: boolean; title: string; whenParam?: { n
   { path: '/categories', title: 'Categorías' },
   { path: '/analysis', title: 'Análisis' },
   { path: '/recurring', title: 'Recurrentes' },
-  { path: '/recurring-form', title: 'Gasto recurrente' },
+  { path: '/recurring-form', title: 'Recurrente' },
   { path: '/settings', title: 'Ajustes' },
   { path: '/login', title: 'Iniciar sesión' },
   { path: '/register', title: 'Crear cuenta' },

@@ -1,4 +1,4 @@
-import type { Recurring, RecurringFrequency } from "@prisma/client";
+import type { Prisma, RecurringFrequency } from "@prisma/client";
 import { dayKey } from "../../utils/day.js";
 
 const daysInMonth = (year: number, monthIndex: number) => new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
@@ -13,8 +13,13 @@ export const nextChargeDate = (date: Date, frequency: RecurringFrequency, anchor
   return new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), day));
 };
 
-export const toRecurringResponse = ({ id, categoryId, name, amount, frequency, nextDate, autoPost, budgetItemId }: Recurring) => ({
+// El tipo (gasto o ingreso) es el de su categoria, que no puede cambiarlo mientras tenga recurrentes.
+export const withType = { category: { select: { type: true } } } satisfies Prisma.RecurringInclude;
+export type RecurringWithType = Prisma.RecurringGetPayload<{ include: typeof withType }>;
+
+export const toRecurringResponse = ({ id, categoryId, name, amount, frequency, nextDate, autoPost, budgetItemId, category }: RecurringWithType) => ({
   id,
+  type: category.type,
   categoryId,
   name,
   amount,

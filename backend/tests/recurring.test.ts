@@ -128,6 +128,7 @@ describe("/api/recurring", () => {
     expect(res.status).toBe(201);
     expect(res.body.recurring).toEqual({
       id: expect.any(String),
+      type: "EXPENSE",
       categoryId: user.categoryId,
       name: "Netflix",
       amount: "12.99",
@@ -164,13 +165,42 @@ describe("/api/recurring", () => {
     expect(await prisma.recurring.count()).toBe(0);
   });
 
-  it("solo admite categorias de gasto", async () => {
-    const user = await newUser();
-    const { body } = await as(user.token).post("/api/categories", { name: "Sueldo", type: "INCOME" });
+  describe("ingresos", () => {
+    const salary = async (user: User) =>
+      (await as(user.token).post("/api/categories", { name: "Sueldo", type: "INCOME" })).body.category.id as string;
 
-    const res = await as(user.token).post("/api/recurring", netflix(user, { categoryId: body.category.id }));
+    it("con una categoria de ingreso, el cargo se apunta como ingreso", async () => {
+      const user = await newUser();
+      const categoryId = await salary(user);
 
-    expect(res.status).toBe(400);
+      const res = await as(user.token).post(
+        "/api/recurring",
+        netflix(user, { categoryId, name: "Nómina", amount: 1800, nextDate: inDays(0) }),
+      );
+
+      expect(res.body.recurring.type).toBe("INCOME");
+      const [transaction] = await prisma.transaction.findMany({ where: { userId: user.userId } });
+      expect(transaction).toMatchObject({ type: "INCOME", description: "Nómina", categoryId });
+      const summary = await as(user.token).get("/api/transactions/summary");
+      expect(summary.body).toMatchObject({ totalIncome: 1800, totalExpense: 0 });
+    });
+
+    it("no paga una linea del presupuesto: ni al crearlo ni al pasar de gasto a ingreso", async () => {
+      const user = await newUser();
+      const categoryId = await salary(user);
+      const group = await prisma.budgetGroup.create({ data: { userId: user.userId, name: "Fijos" } });
+      const item = await prisma.budgetItem.create({
+        data: { userId: user.userId, groupId: group.id, name: "Netflix", amount: 13 },
+      });
+
+      const created = await as(user.token).post("/api/recurring", netflix(user, { categoryId, budgetItemId: item.id }));
+      expect(created.status).toBe(400);
+
+      const { id } = await insert(user, inDays(5), { budgetItemId: item.id });
+      const url = `/api/recurring/${id}`;
+      expect((await as(user.token).patch(url, { categoryId })).status).toBe(400);
+      expect((await as(user.token).patch(url, { categoryId, budgetItemId: null })).body.recurring.type).toBe("INCOME");
+    });
   });
 
   describe("editar", () => {

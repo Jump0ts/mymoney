@@ -19,7 +19,7 @@ import { styles } from '@/screens/tabs/settings.styles';
 
 const LINKS = [
   { label: 'Categorías', hint: 'Crear, editar y borrar tus categorías', icon: 'tag', href: '/categories' },
-  { label: 'Recurrentes', hint: 'Suscripciones y recibos que se repiten', icon: 'repeat', href: '/recurring' },
+  { label: 'Recurrentes', hint: 'Nómina, suscripciones y recibos que se repiten', icon: 'repeat', href: '/recurring' },
   {
     label: 'Análisis y exportar',
     hint: 'En qué gastas más y tus movimientos en CSV',

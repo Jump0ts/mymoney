@@ -8,7 +8,7 @@ describe('pageTitle', () => {
     ['/categories', 'Categorías · MyMoney'],
     ['/analysis', 'Análisis · MyMoney'],
     ['/recurring', 'Recurrentes · MyMoney'],
-    ['/recurring-form', 'Gasto recurrente · MyMoney'],
+    ['/recurring-form', 'Recurrente · MyMoney'],
     ['/settings', 'Ajustes · MyMoney'],
     ['/login', 'Iniciar sesión · MyMoney'],
     ['/register', 'Crear cuenta · MyMoney'],
