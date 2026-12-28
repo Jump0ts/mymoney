@@ -6,4 +6,6 @@ export type FormTarget =
   | { pathname: '/add-transaction'; params?: { groupId?: string; date?: string } }
   | { pathname: '/edit-transaction/[id]'; params: { id: string } }
   | { pathname: '/recurring-form'; params?: { id?: string } }
+  | { pathname: '/account-form'; params?: { id?: string; parentId?: string } }
+  | { pathname: '/transfer-form'; params?: { fromId?: string; toId?: string } }
   | { pathname: '/pay-entry'; params: PayEntryParams };

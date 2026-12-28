@@ -71,6 +71,9 @@ jest.mock('./useTransactions', () => ({
     (enabled && mockSuggestions[`${type} ${description}`]) || null,
 }));
 
+let mockAccounts: { id: string; name: string; color: string; parentId: string | null; isMain: boolean; balanceDate: string }[] = [];
+jest.mock('@/features/accounts/useAccounts', () => ({ useAccounts: () => ({ data: { accounts: mockAccounts } }) }));
+
 const noop = () => {};
 
 describe('TransactionForm', () => {
@@ -1219,6 +1222,62 @@ describe('TransactionForm - gasto nuevo en un grupo del presupuesto', () => {
         defaultValues: { type: 'EXPENSE', categoryId: 'cat-exp-1', amount: 20, description: 'Renfe', occurredAt: new Date(), budgetEntryId: null },
       });
       expect(isPicked('Alimentación')).toBe(true);
+    });
+  });
+
+  describe('cuenta', () => {
+    const account = (id: string, over = {}) => ({ id, name: id, color: '#3E7A1E', parentId: null, isMain: false, balanceDate: '2026-01-01', ...over });
+    const isPicked = (name: string) => screen.getByRole('radio', { name }).props.accessibilityState.selected;
+    const show = (over: object = {}, onSubmit = jest.fn()) => {
+      const defaultValues = { type: 'EXPENSE' as const, categoryId: 'cat-exp-1', amount: 20, description: '', occurredAt: new Date(2026, 4, 5, 12), ...over };
+      render(<TransactionForm defaultValues={defaultValues} isSubmitting={false} submitError={null} onSubmit={onSubmit} />);
+      return onSubmit;
+    };
+    const submitted = async (onSubmit: jest.Mock) => {
+      fireEvent.press(screen.getByTestId('transaction-submit'));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      return onSubmit.mock.calls[0][0].accountId;
+    };
+    beforeEach(() => {
+      mockAccounts = [account('ING'), account('BBVA', { isMain: true }), account('Fijos', { parentId: 'BBVA' })];
+    });
+    afterEach(() => {
+      mockAccounts = [];
+    });
+
+    it('con una sola no pregunta', () => {
+      mockAccounts = [account('BBVA', { isMain: true }), account('Fijos', { parentId: 'BBVA' })];
+      show();
+      expect(screen.queryByLabelText('Cuenta')).toBeNull();
+    });
+
+    it('viene puesta la principal, que la decide el servidor, y no ofrece apartados', async () => {
+      const onSubmit = show();
+      expect(isPicked('BBVA')).toBe(true);
+      expect(screen.queryByRole('radio', { name: 'Fijos' })).toBeNull();
+      expect(await submitted(onSubmit)).toBeUndefined();
+    });
+
+    it.each([
+      ['ING', 'ING'],
+      ['Ninguna', null],
+    ])('elegir %s se guarda', async (name, expected) => {
+      const onSubmit = show();
+      fireEvent.press(screen.getByRole('radio', { name }));
+      expect(isPicked(name)).toBe(true);
+      expect(await submitted(onSubmit)).toBe(expected);
+    });
+
+    it('un gasto anterior al saldo no va a ninguna, y dice por que', () => {
+      show({ occurredAt: new Date(2025, 11, 31, 12) });
+      expect(isPicked('Ninguna')).toBe(true);
+      expect(screen.getByText(/ya está contado en él/)).toBeTruthy();
+    });
+
+    it('al editar sale la que tenia', () => {
+      show({ accountId: null });
+      expect(isPicked('Ninguna')).toBe(true);
+      expect(screen.queryByText(/ya está contado en él/)).toBeNull();
     });
   });
 });

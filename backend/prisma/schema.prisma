@@ -39,6 +39,11 @@ model User {
   reminderHideAmounts Boolean          @default(false)
   paymentKey          PaymentKey?
   payments            PendingPayment[]
+  accounts            Account[]        @relation("owner")
+  transfers           Transfer[]
+  // De la que salen los movimientos que no dicen cuenta; sin elegir ninguna, la mas antigua.
+  mainAccount         Account?         @relation("main", fields: [mainAccountId], references: [id], onDelete: SetNull)
+  mainAccountId       String?          @unique
 }
 
 model Category {
@@ -76,8 +81,12 @@ model Transaction {
   // y solo pierde el enlace.
   budgetEntry   BudgetEntry?    @relation(fields: [budgetEntryId], references: [id], onDelete: SetNull)
   budgetEntryId String?
+  // Cuenta de la que sale o a la que entra. Sin ella (los de antes de tener cuentas) no cambia ningun saldo.
+  account       Account?        @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  accountId     String?
 
   @@index([budgetEntryId])
+  @@index([accountId])
   @@index([userId, occurredAt])
   @@index([userId, categoryId])
   @@index([userId, type])
@@ -267,4 +276,49 @@ model PendingPayment {
   paidAt   DateTime @default(now())
 
   @@index([userId, paidAt])
+}
+
+// Cuenta del banco, o un apartado dentro de ella (parentId). Privada de cada usuario. Su saldo no se guarda: es
+// openingBalance mas sus movimientos y traspasos. El dinero de los apartados no esta en el saldo de su cuenta.
+model Account {
+  id             String        @id @default(cuid())
+  user           User          @relation("owner", fields: [userId], references: [id], onDelete: Cascade)
+  userId         String
+  mainOf         User?         @relation("main")
+  name           String
+  color          String        @default("#6C5CE7")
+  parent         Account?      @relation("pots", fields: [parentId], references: [id], onDelete: Cascade)
+  parentId       String?
+  pots           Account[]     @relation("pots")
+  openingBalance Decimal       @default(0) @db.Decimal(12, 2)
+  // Dia en que se escribio el saldo real: lo de antes ya va incluido, asi que un movimiento anterior no entra solo.
+  balanceDate    DateTime      @db.Date
+  // Solo en un apartado: lo que se quiere juntar y para cuando.
+  goalAmount     Decimal?      @db.Decimal(12, 2)
+  goalDate       DateTime?     @db.Date
+  createdAt      DateTime      @default(now())
+  transactions   Transaction[]
+  sent           Transfer[]    @relation("from")
+  received       Transfer[]    @relation("to")
+
+  @@index([userId])
+  @@index([parentId])
+}
+
+// Dinero que pasa de una cuenta o apartado a otro: no es gasto ni ingreso. Si se borra uno de los dos, el traspaso se
+// queda (con ese lado vacio) para que el saldo del otro no cambie.
+model Transfer {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  from      Account? @relation("from", fields: [fromId], references: [id], onDelete: SetNull)
+  fromId    String?
+  to        Account? @relation("to", fields: [toId], references: [id], onDelete: SetNull)
+  toId      String?
+  amount    Decimal  @db.Decimal(12, 2)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([fromId])
+  @@index([toId])
 }

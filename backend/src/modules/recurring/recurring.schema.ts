@@ -1,8 +1,5 @@
 import { z } from "zod";
-import { positiveAmountSchema } from "../../utils/schemas.js";
-
-// Dia sin hora ("2026-12-31"), como lo guarda la base.
-const daySchema = z.iso.date("Fecha inválida").transform((day) => new Date(`${day}T00:00:00.000Z`));
+import { daySchema, positiveAmountSchema } from "../../utils/schemas.js";
 
 const recurringFields = z.object({
   categoryId: z.string().min(1),

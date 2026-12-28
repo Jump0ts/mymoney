@@ -2,6 +2,7 @@ import type { Prisma, Recurring } from "@prisma/client";
 import { prisma } from "../../prisma.js";
 import { todayIn } from "../../utils/day.js";
 import { openMonth } from "../budgets/budgets.service.js";
+import { defaultAccountId } from "../accounts/accounts.service.js";
 import { monthOf, setEntryPaid } from "../transactions/transactions.utils.js";
 import { nextChargeDate, withType, type RecurringWithType } from "./recurring.utils.js";
 
@@ -80,6 +81,8 @@ export const advanceRecurring = async (recurring: Recurring, { post, onlyAuto }:
     const line = post ? await findLine(db, { ...updated, nextDate: recurring.nextDate }) : null;
     const posted = post && !line?.covered;
     if (posted) {
+      // A mediodia, como los que apunta la app: es el mismo dia en la hora local y en UTC.
+      const occurredAt = new Date(recurring.nextDate.getTime() + 12 * HOUR);
       await db.transaction.create({
         data: {
           userId: updated.userId,
@@ -87,8 +90,8 @@ export const advanceRecurring = async (recurring: Recurring, { post, onlyAuto }:
           type: updated.category.type,
           amount: updated.amount,
           description: updated.name,
-          // A mediodia, como los que apunta la app: es el mismo dia en la hora local y en UTC.
-          occurredAt: new Date(recurring.nextDate.getTime() + 12 * HOUR),
+          occurredAt,
+          accountId: await defaultAccountId(db, updated.userId, occurredAt),
           budgetEntryId: line?.id,
         },
       });

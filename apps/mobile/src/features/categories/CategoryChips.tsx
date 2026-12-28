@@ -9,20 +9,28 @@ import type { Category } from './categories.types';
 import { styles } from './CategoryChips.styles';
 
 interface CategoryChipsProps {
-  categories: Category[];
+  categories: Pick<Category, 'id' | 'name' | 'color'>[];
   value: string;
   onChange: (categoryId: string) => void;
+  // Tambien sirve para elegir otra cosa con nombre y color (una cuenta).
+  accessibilityLabel?: string;
   // Lo que va detras de la ultima ("Más…").
   children?: ReactNode;
 }
 
 // Elegir una categoria en un formulario.
-export const CategoryChips = ({ categories, value, onChange, children }: CategoryChipsProps) => {
+export const CategoryChips = ({
+  categories,
+  value,
+  onChange,
+  accessibilityLabel = 'Categoría',
+  children,
+}: CategoryChipsProps) => {
   const theme = useTheme();
   const legible = useLegibleColor();
 
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel="Categoría" style={styles.wrap}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel} style={styles.wrap}>
       {categories.map((category) => {
         const selected = value === category.id;
         return (

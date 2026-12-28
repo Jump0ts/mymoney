@@ -36,6 +36,7 @@ export const EditTransaction = ({ id, onDone }: { id: string; onDone: () => void
     occurredAt: new Date(transaction.occurredAt),
     budgetEntryId: transaction.budgetEntry?.id ?? null,
     budgetGroupId: null,
+    accountId: transaction.accountId,
   };
 
   const handleSubmit = (values: AddTransactionFormValues) => {
