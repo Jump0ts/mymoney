@@ -85,17 +85,6 @@ jobs:
 
       - run: npm run test
 
-      - run: npx expo export --platform web
-
-      - name: Cabeceras de seguridad de la web (CSP con hashes)
-        env:
-          EXPO_PUBLIC_API_URL: https://api.example.dev
-        run: |
-          node scripts/web-headers.js
-          grep -q "script-src 'self' 'sha256-" dist/_headers
-          ! grep -q "unsafe-eval" dist/_headers
-          grep -q "connect-src 'self' https://api.example.dev;" dist/_headers
-
       - name: Coverage summary
         if: always()
         run: cat coverage/coverage-summary.json >> "$GITHUB_STEP_SUMMARY" || true
@@ -165,7 +154,9 @@ jobs:
           # Ficheros: la web, la config generada (sin marcador), la CSP con el origen de la API, y nada de _headers.
           test -f web/index.html
           test -f web-nginx/nginx.conf
-          ! grep -q '__CSP__' web-nginx/nginx.conf
+          # Con `if`: un `! grep` suelto nunca hace fallar el paso (bash -e lo ignora).
+          if grep -E '__CSP__|unsafe-eval' web-nginx/nginx.conf; then exit 1; fi
+          grep -q "script-src 'self' 'sha256-" web-nginx/nginx.conf
           grep -q "connect-src 'self' https://mymoney-api.example.dev;" web-nginx/nginx.conf
           [ ! -e web/_headers ]
 
