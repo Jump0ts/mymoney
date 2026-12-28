@@ -1,14 +1,13 @@
 import { useCallback, useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { MonthYearPicker } from '@/components/MonthYearPicker';
+import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { BudgetGroupCard } from '@/features/budgets/BudgetGroupCard';
 import { BudgetNewGroup } from '@/features/budgets/BudgetNewGroup';
 import { BudgetSkeleton } from '@/features/budgets/BudgetSkeleton';
@@ -36,7 +35,7 @@ import { usePreviewMonth } from '@/features/budgets/usePreviewMonth';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useTheme } from '@/hooks/use-theme';
 import { styles } from '@/screens/tabs/budgets.styles';
-import { DESKTOP_COLUMNS, DESKTOP_CONTENT, DESKTOP_HEADER } from '@/constants/desktop';
+import { DESKTOP_COLUMNS, DESKTOP_HEADER } from '@/constants/desktop';
 import { CONTENT_FADE_IN } from '@/constants/motion';
 import { notify } from '@/utils/alert';
 import { getCurrentYearMonth } from '@/utils/date';
@@ -205,46 +204,42 @@ const BudgetsScreen = () => {
 
   return (
     <EditGuardProvider value={guard}>
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <ScrollView
-          contentContainerStyle={[styles.content, isDesktop && DESKTOP_CONTENT]}
-          keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets>
-          <View style={isDesktop ? DESKTOP_HEADER : styles.headerRow}>
-            <ThemedText type="title" accessibilityRole="header" style={styles.title}>
-              Presupuesto
-            </ThemedText>
-            <View style={styles.headerActions}>
-              {isDesktop && monthPicker}
-              <AnimatedPressable
-                testID="budget-edit-toggle"
-                accessibilityRole="button"
-                accessibilityLabel={editMode ? 'Terminar de editar el presupuesto' : 'Editar el presupuesto'}
-                accessibilityState={{ selected: editMode }}
-                onPress={toggleEditMode}
-                style={[
-                  styles.editButton,
-                  editMode
-                    ? { backgroundColor: theme.primary, borderColor: theme.primary }
-                    : { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-                ]}>
-                <ThemedText type="smallBold" themeColor={editMode ? 'primaryText' : 'text'}>
-                  {editMode ? 'Listo' : 'Editar'}
-                </ThemedText>
-              </AnimatedPressable>
-            </View>
+      <Screen
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets>
+        <View style={isDesktop ? DESKTOP_HEADER : styles.headerRow}>
+          <ThemedText type="heading" accessibilityRole="header" style={styles.title}>
+            Presupuesto
+          </ThemedText>
+          <View style={styles.headerActions}>
+            {isDesktop && monthPicker}
+            <AnimatedPressable
+              testID="budget-edit-toggle"
+              accessibilityRole="button"
+              accessibilityLabel={editMode ? 'Terminar de editar el presupuesto' : 'Editar el presupuesto'}
+              accessibilityState={{ selected: editMode }}
+              onPress={toggleEditMode}
+              style={[
+                styles.editButton,
+                editMode
+                  ? { backgroundColor: theme.primary, borderColor: theme.primary }
+                  : { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+              ]}>
+              <ThemedText type="smallBold" themeColor={editMode ? 'primaryText' : 'text'}>
+                {editMode ? 'Listo' : 'Editar'}
+              </ThemedText>
+            </AnimatedPressable>
           </View>
-          {!isDesktop && monthPicker}
-          {isPreview && (
-            <ThemedText type="small" themeColor="textSecondary" style={!isDesktop && styles.previewNote}>
-              Mes por preparar: se guarda cuando lo edites o marques una línea.
-            </ThemedText>
-          )}
-          <View>{renderContent()}</View>
-        </ScrollView>
-      </SafeAreaView>
-    </ThemedView>
+        </View>
+        {!isDesktop && monthPicker}
+        {isPreview && (
+          <ThemedText type="small" themeColor="textSecondary" style={!isDesktop && styles.previewNote}>
+            Mes por preparar: se guarda cuando lo edites o marques una línea.
+          </ThemedText>
+        )}
+        <View>{renderContent()}</View>
+      </Screen>
     </EditGuardProvider>
   );
 };

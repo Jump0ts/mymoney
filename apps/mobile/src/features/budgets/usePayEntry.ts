@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { useCreateTransaction } from '@/features/transactions/useTransactions';
-import { ApiError } from '@/lib/api';
+import { errorMessage } from '@/lib/api';
 import { confirmHaptic } from '@/lib/haptics';
 import type { PayEntryFormValues } from './budgets.schema';
 import { toPaymentInput, type PayEntryParams } from './budgets.utils';
@@ -23,7 +23,7 @@ export const usePayEntry = (
         confirmHaptic();
         onDone();
       },
-      onError: (err) => setSubmitError(err instanceof ApiError ? err.message : 'Error inesperado'),
+      onError: (err) => setSubmitError(errorMessage(err)),
     });
   };
 

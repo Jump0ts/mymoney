@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
-import { FontFamily, Radius, Spacing } from '@/constants/theme';
+import { ICON_TILE, TOUCH_TARGET } from '@/constants/layout';
+import { Radius, Spacing } from '@/constants/theme';
 
 export const styles = StyleSheet.create({
   list: { gap: Spacing.two },
@@ -12,12 +13,11 @@ export const styles = StyleSheet.create({
     paddingVertical: Spacing.three - 4,
     paddingHorizontal: Spacing.three,
   },
-  icon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  icon: ICON_TILE,
   info: { flexGrow: 1, flexShrink: 1, flexBasis: 150 },
-  detail: { fontSize: 13, lineHeight: 18, fontFamily: FontFamily.regular },
   actions: { flexDirection: 'row', gap: Spacing.two, marginLeft: 'auto' },
   action: {
-    minHeight: 44,
+    minHeight: TOUCH_TARGET,
     paddingHorizontal: Spacing.three - 2,
     borderRadius: Radius.pill,
     borderWidth: 1,

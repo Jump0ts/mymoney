@@ -1,11 +1,10 @@
-import { Feather } from '@expo/vector-icons';
 import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 
-import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { CalendarGrid } from '@/components/CalendarGrid';
+import { IconButton } from '@/components/IconButton';
 import { Input } from '@/components/Input';
 import { MonthYearPicker } from '@/components/MonthYearPicker';
 import { SegmentedControl } from '@/components/SegmentedControl';
@@ -14,9 +13,10 @@ import { ThemedView } from '@/components/themed-view';
 import { UndoToast } from '@/components/UndoToast';
 import { CategoryChips } from '@/features/categories/CategoryChips';
 import { useCategories } from '@/features/categories/useCategories';
-import { openForm } from '@/features/desktop/sidePanel.store';
 import { ActiveFilters, type ActiveFilter } from '@/features/transactions/ActiveFilters';
-import { TRANSACTION_TYPE_FILTERS } from '@/features/transactions/transactions.constants';
+import { openEditTransaction } from '@/features/transactions/openEditTransaction';
+import { Pagination } from '@/features/transactions/Pagination';
+import { TRANSACTION_TYPE_FILTERS, TYPE_PLURALS } from '@/features/transactions/transactions.constants';
 import type { Transaction, TransactionType } from '@/features/transactions/transactions.types';
 import { TransactionRow } from '@/features/transactions/TransactionRow';
 import { TransactionRowSkeleton } from '@/features/transactions/TransactionRowSkeleton';
@@ -27,8 +27,8 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useTheme } from '@/hooks/use-theme';
-import { ApiError } from '@/lib/api';
-import { getCurrentYearMonth, getDayRange, getMonthRange } from '@/utils/date';
+import { errorMessage } from '@/lib/api';
+import { formatMonthKey, getCurrentYearMonth, getDayRange, getMonthRange } from '@/utils/date';
 import { monthRowStyles, styles } from '@/screens/tabs/transactions.styles';
 import { DESKTOP_HEADER, DESKTOP_SCROLL_GUTTER } from '@/constants/desktop';
 import { CONTENT_FADE_IN, ROW_REFLOW } from '@/constants/motion';
@@ -37,6 +37,8 @@ import { notify } from '@/utils/alert';
 import { formatDayLabel, formatMonthYearLabel, formatSignedMoney } from '@/utils/format';
 
 const SKELETON_ROWS = 5;
+// Espera a que se deje de escribir antes de buscar.
+const SEARCH_DEBOUNCE_MS = 300;
 
 type ListItem =
   | { kind: 'day'; key: string; label: string; total: number; isFirst: boolean }
@@ -50,7 +52,7 @@ const TransactionsScreen = () => {
   const [type, setType] = useState<TransactionType | undefined>(undefined);
   const [categoryId, setCategoryId] = useState<string | undefined>(undefined);
   const [search, setSearch] = useState('');
-  const debouncedSearch = useDebouncedValue(search, 300);
+  const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
   const [selectedMonth, setSelectedMonth] = useState(getCurrentYearMonth());
   const [selectedDay, setSelectedDay] = useState<string | undefined>(undefined);
   const [showDayPicker, setShowDayPicker] = useState(false);
@@ -60,15 +62,16 @@ const TransactionsScreen = () => {
 
   const { data: categories } = useCategories();
   const deleteTransaction = useDeleteTransaction();
+  const searchText = debouncedSearch.trim();
   const filters = useMemo(
     () => ({
       type,
       categoryId,
-      search: debouncedSearch.trim() || undefined,
+      search: searchText || undefined,
       page,
       ...(selectedDay ? getDayRange(selectedDay) : getMonthRange(selectedMonth.year, selectedMonth.month)),
     }),
-    [type, categoryId, debouncedSearch, page, selectedMonth, selectedDay],
+    [type, categoryId, searchText, page, selectedMonth, selectedDay],
   );
   const { data, isLoading, refetch } = useTransactions(filters);
   // Las pestañas siguen montadas: al volver a Movimientos se refresca la lista (ver useRefetchOnFocus).
@@ -88,25 +91,18 @@ const TransactionsScreen = () => {
   const visibleCategories = categories?.filter((c) => !type || c.type === type) ?? [];
 
   // Un dia solo tiene sentido dentro del mes que hay seleccionado.
-  useResetWhenChanged(`${selectedMonth.year}-${selectedMonth.month}`, () => setSelectedDay(undefined));
+  useResetWhenChanged(formatMonthKey(selectedMonth), () => setSelectedDay(undefined));
   // Cualquier filtro nuevo vuelve a la primera pagina (en el mismo render: no se pide la pagina vieja con el filtro nuevo).
   useResetWhenChanged(
-    [type, categoryId, debouncedSearch, selectedMonth.year, selectedMonth.month, selectedDay].join('|'),
+    [type, categoryId, debouncedSearch, formatMonthKey(selectedMonth), selectedDay].join('|'),
     () => setPage(1),
   );
-
-  const handleEditTransaction = useCallback((transaction: Transaction) => {
-    // Solo el id va en la URL. En web, Expo Router serializa los params en la
-    // query string; meter el movimiento entero (importe, descripcion...) ahi
-    // lo dejaria en el historial del navegador y en logs de acceso.
-    openForm({ pathname: '/edit-transaction/[id]', params: { id: transaction.id } });
-  }, []);
 
   const { pending, hiddenIds, remove, undo } = useUndoableDelete((transaction, onError) =>
     deleteTransaction.mutate(transaction.id, {
       onError: (err) => {
         onError();
-        notify('No se pudo borrar', err instanceof ApiError ? err.message : 'Error inesperado');
+        notify('No se pudo borrar', errorMessage(err));
       },
     }),
   );
@@ -132,9 +128,8 @@ const TransactionsScreen = () => {
     ]);
   }, [data?.transactions, hiddenIds]);
 
-  const searchText = debouncedSearch.trim();
   const activeFilters: ActiveFilter[] = [
-    ...(type ? [{ label: type === 'EXPENSE' ? 'Gastos' : 'Ingresos', onClear: () => changeType(undefined) }] : []),
+    ...(type ? [{ label: TYPE_PLURALS[type], onClear: () => changeType(undefined) }] : []),
     ...(categoryId
       ? [
           {
@@ -162,13 +157,13 @@ const TransactionsScreen = () => {
       ) : (
         <TransactionRow
           transaction={item.transaction}
-          onEdit={handleEditTransaction}
+          onEdit={openEditTransaction}
           onDelete={remove}
           isFirst={item.isFirst}
           isLast={item.isLast}
         />
       ),
-    [handleEditTransaction, remove],
+    [remove],
   );
 
   const searchInput = (
@@ -198,9 +193,11 @@ const TransactionsScreen = () => {
         month={selectedMonth.month}
         onChange={(year, month) => setSelectedMonth({ year, month })}
       />
-      <AnimatedPressable
-        accessibilityRole="button"
-        accessibilityLabel="Filtrar por día"
+      <IconButton
+        icon="calendar"
+        size={16}
+        color={selectedDay ? 'primaryText' : 'text'}
+        label="Filtrar por día"
         accessibilityState={{ selected: Boolean(selectedDay) }}
         testID="day-picker-toggle"
         onPress={() => setShowDayPicker((v) => !v)}
@@ -210,9 +207,8 @@ const TransactionsScreen = () => {
             backgroundColor: selectedDay ? theme.primary : theme.backgroundElement,
             borderColor: theme.border,
           },
-        ]}>
-        <Feather name="calendar" size={16} color={selectedDay ? theme.primaryText : theme.text} />
-      </AnimatedPressable>
+        ]}
+      />
     </View>
   );
 
@@ -221,35 +217,35 @@ const TransactionsScreen = () => {
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <View style={isDesktop && DESKTOP_SCROLL_GUTTER}>
           <View style={[styles.headerRow, isDesktop && [DESKTOP_HEADER, styles.wide]]}>
-            <ThemedText type="title" accessibilityRole="header" style={styles.title}>
+            <ThemedText type="heading" accessibilityRole="header">
               Movimientos
             </ThemedText>
             {isDesktop ? (
               monthControls
             ) : (
               <View style={styles.headerActions}>
-                <AnimatedPressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Buscar"
+                <IconButton
+                  icon="search"
+                  color={searchOn ? 'accent' : 'text'}
+                  label="Buscar"
                   accessibilityState={{ expanded: showSearch }}
                   testID="search-toggle"
                   hitSlop={0}
                   onPress={() => setShowSearch((v) => !v)}
-                  style={headerButtonStyle(searchOn)}>
-                  <Feather name="search" size={18} color={searchOn ? theme.accent : theme.text} />
-                </AnimatedPressable>
-                <AnimatedPressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
+                  style={headerButtonStyle(searchOn)}
+                />
+                <IconButton
+                  icon="sliders"
+                  color={filtersOn ? 'accent' : 'text'}
+                  label={
                     panelFilters > 0 ? `Filtros, ${panelFilters} ${panelFilters === 1 ? 'activo' : 'activos'}` : 'Filtros'
                   }
                   accessibilityState={{ expanded: showFilters }}
                   testID="filters-toggle"
                   hitSlop={0}
                   onPress={() => setShowFilters((v) => !v)}
-                  style={headerButtonStyle(filtersOn)}>
-                  <Feather name="sliders" size={18} color={filtersOn ? theme.accent : theme.text} />
-                </AnimatedPressable>
+                  style={headerButtonStyle(filtersOn)}
+                />
               </View>
             )}
           </View>
@@ -323,39 +319,12 @@ const TransactionsScreen = () => {
               }
               renderItem={renderItem}
               ListFooterComponent={
-                pagination && pagination.totalPages > 1 ? (
-                  <View style={styles.pagination}>
-                    <AnimatedPressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Página anterior"
-                      accessibilityState={{ disabled: pagination.page <= 1 }}
-                      disabled={pagination.page <= 1}
-                      onPress={() => setPage((p) => Math.max(1, p - 1))}
-                      style={[
-                        styles.paginationButton,
-                        { backgroundColor: theme.backgroundElement, opacity: pagination.page <= 1 ? 0.4 : 1 },
-                      ]}>
-                      <Feather name="chevron-left" size={16} color={theme.text} />
-                    </AnimatedPressable>
-                    <ThemedText type="small" themeColor="textSecondary">
-                      Página {pagination.page} de {pagination.totalPages}
-                    </ThemedText>
-                    <AnimatedPressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Página siguiente"
-                      accessibilityState={{ disabled: pagination.page >= pagination.totalPages }}
-                      disabled={pagination.page >= pagination.totalPages}
-                      onPress={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
-                      style={[
-                        styles.paginationButton,
-                        {
-                          backgroundColor: theme.backgroundElement,
-                          opacity: pagination.page >= pagination.totalPages ? 0.4 : 1,
-                        },
-                      ]}>
-                      <Feather name="chevron-right" size={16} color={theme.text} />
-                    </AnimatedPressable>
-                  </View>
+                pagination ? (
+                  <Pagination
+                    page={pagination.page}
+                    totalPages={pagination.totalPages}
+                    onStep={(delta) => setPage((p) => Math.min(pagination.totalPages, Math.max(1, p + delta)))}
+                  />
                 ) : null
               }
             />

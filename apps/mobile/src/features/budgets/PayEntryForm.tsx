@@ -1,14 +1,16 @@
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 
 import { AmountInput } from '@/components/AmountInput';
 import { Button } from '@/components/Button';
+import { Field } from '@/components/Field';
 import { FieldError } from '@/components/FieldError';
+import { FormSheet } from '@/components/FormSheet';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { CategoryChips } from '@/features/categories/CategoryChips';
+import { categoriesOfType } from '@/features/categories/categories.utils';
 import { useCategories } from '@/features/categories/useCategories';
 import { formatMoney, toAmountText } from '@/utils/format';
 import { payEntrySchema, type PayEntryFormValues } from './budgets.schema';
@@ -54,82 +56,75 @@ export const PayEntryForm = ({
   });
 
   // Un pago y un reembolso van en categorias de gasto: el reembolso resta de la del gasto que compensa.
-  const paymentCategories = useMemo(() => categories?.filter((c) => c.type === 'EXPENSE') ?? [], [categories]);
+  const paymentCategories = useMemo(() => categoriesOfType(categories, 'EXPENSE'), [categories]);
 
   // Ya cargadas y ninguna del tipo que hace falta (mientras cargan no se avisa de nada).
   const noCategories = Boolean(categories) && paymentCategories.length === 0;
 
   return (
-    <ThemedView style={styles.container}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.container}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.field}>
-            <ThemedText type="subtitle" accessibilityRole="header">
-              {entryName}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {isEnvelope
-                ? `Gastado ${formatMoney(spentAmount)} de ${formatMoney(plannedAmount)}`
-                : refund
-                  ? `Reembolso previsto ${formatMoney(plannedAmount)}`
-                  : `Previsto ${formatMoney(plannedAmount)}`}
-            </ThemedText>
-          </View>
+    <FormSheet>
+      <View style={styles.field}>
+        <ThemedText type="subtitle" accessibilityRole="header">
+          {entryName}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {isEnvelope
+            ? `Gastado ${formatMoney(spentAmount)} de ${formatMoney(plannedAmount)}`
+            : refund
+              ? `Reembolso previsto ${formatMoney(plannedAmount)}`
+              : `Previsto ${formatMoney(plannedAmount)}`}
+        </ThemedText>
+      </View>
 
-          <View style={styles.field}>
-            <Controller
-              control={control}
-              name="amount"
-              render={({ field }) => (
-                <AmountInput
-                  testID="pay-entry-amount"
-                  accessibilityLabel={
-                    isEnvelope ? 'Importe del gasto en euros' : refund ? 'Importe recibido en euros' : 'Importe pagado en euros'
-                  }
-                  autoFocus={isEnvelope}
-                  keyboardType="decimal-pad"
-                  value={field.value}
-                  onChangeText={field.onChange}
-                  onBlur={field.onBlur}
-                />
-              )}
+      <View style={styles.field}>
+        <Controller
+          control={control}
+          name="amount"
+          render={({ field }) => (
+            <AmountInput
+              testID="pay-entry-amount"
+              accessibilityLabel={
+                isEnvelope ? 'Importe del gasto en euros' : refund ? 'Importe recibido en euros' : 'Importe pagado en euros'
+              }
+              autoFocus={isEnvelope}
+              keyboardType="decimal-pad"
+              value={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
             />
-            <FieldError message={errors.amount?.message} />
-          </View>
+          )}
+        />
+        <FieldError message={errors.amount?.message} />
+      </View>
 
-          <View style={styles.field}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Categoría
-            </ThemedText>
-            {noCategories ? (
-              // Sin categorias del tipo que toca no hay nada que elegir: el aviso va solo, no dentro de un grupo vacio.
-              <ThemedText type="small" themeColor="textSecondary">
-                {refund
-                  ? 'No tienes categorías de gasto: crea una en Categorías para registrar el reembolso.'
-                  : 'No tienes categorías de gasto: crea una en Categorías para registrar el pago.'}
-              </ThemedText>
-            ) : (
-              <Controller
-                control={control}
-                name="categoryId"
-                render={({ field }) => (
-                  <CategoryChips categories={paymentCategories} value={field.value} onChange={field.onChange} />
-                )}
-              />
+      <Field label="Categoría">
+        {noCategories ? (
+          // Sin categorias del tipo que toca no hay nada que elegir: el aviso va solo, no dentro de un grupo vacio.
+          <ThemedText type="small" themeColor="textSecondary">
+            {refund
+              ? 'No tienes categorías de gasto: crea una en Categorías para registrar el reembolso.'
+              : 'No tienes categorías de gasto: crea una en Categorías para registrar el pago.'}
+          </ThemedText>
+        ) : (
+          <Controller
+            control={control}
+            name="categoryId"
+            render={({ field }) => (
+              <CategoryChips categories={paymentCategories} value={field.value} onChange={field.onChange} />
             )}
-            <FieldError message={errors.categoryId?.message} />
-          </View>
-
-          <FieldError message={submitError} />
-
-          <Button
-            testID="pay-entry-submit"
-            label={isEnvelope ? 'Añadir gasto' : refund ? 'Marcar como cobrada' : 'Marcar como pagada'}
-            loading={isSubmitting}
-            onPress={handleSubmit(onSubmit)}
           />
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </ThemedView>
+        )}
+        <FieldError message={errors.categoryId?.message} />
+      </Field>
+
+      <FieldError message={submitError} />
+
+      <Button
+        testID="pay-entry-submit"
+        label={isEnvelope ? 'Añadir gasto' : refund ? 'Marcar como cobrada' : 'Marcar como pagada'}
+        loading={isSubmitting}
+        onPress={handleSubmit(onSubmit)}
+      />
+    </FormSheet>
   );
 };

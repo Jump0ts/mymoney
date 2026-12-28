@@ -11,7 +11,6 @@ const renderButtons = (props: Partial<React.ComponentProps<typeof BudgetMoveButt
       canMoveUp
       canMoveDown
       onMove={onMove}
-      color="#000000"
       {...props}
     />,
   );

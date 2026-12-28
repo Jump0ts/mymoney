@@ -4,7 +4,7 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { ThemedText } from '@/components/themed-text';
-import { ApiError } from '@/lib/api';
+import { errorMessage } from '@/lib/api';
 import { notify } from '@/utils/alert';
 import type { YearMonth } from '@/utils/date';
 import { formatMonthYearLabel } from '@/utils/format';
@@ -21,7 +21,7 @@ export const ExportCard = ({ year, month }: YearMonth) => {
       onSuccess: (count) => {
         if (count === 0) notify('Nada que exportar', 'No hay movimientos en ese periodo.');
       },
-      onError: (err) => notify('No se pudo exportar', err instanceof ApiError ? err.message : 'Error inesperado'),
+      onError: (err) => notify('No se pudo exportar', errorMessage(err)),
     });
 
   return (

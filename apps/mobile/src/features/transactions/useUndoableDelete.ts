@@ -23,12 +23,18 @@ export const useUndoableDelete = (commit: (transaction: Transaction, onError: ()
     });
   }, []);
 
-  const flush = useStableCallback(() => {
+  // Quita el aviso y su cuenta atras; devuelve lo que estaba esperando.
+  const takePending = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     const transaction = pendingRef.current;
     pendingRef.current = null;
     setPending(null);
+    return transaction;
+  }, []);
+
+  const flush = useStableCallback(() => {
+    const transaction = takePending();
     if (transaction) commit(transaction, () => show(transaction.id));
   });
 
@@ -44,13 +50,9 @@ export const useUndoableDelete = (commit: (transaction: Transaction, onError: ()
   );
 
   const undo = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    const transaction = pendingRef.current;
-    pendingRef.current = null;
-    setPending(null);
+    const transaction = takePending();
     if (transaction) show(transaction.id);
-  }, [show]);
+  }, [show, takePending]);
 
   // Salir de la pantalla no cancela el borrado: lo confirma.
   useEffect(() => flush, [flush]);

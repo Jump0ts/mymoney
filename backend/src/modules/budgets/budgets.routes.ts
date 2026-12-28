@@ -27,6 +27,9 @@ import {
   PREVIEW_ENTRY_PREFIX,
 } from "./budgets.utils.js";
 import {
+  BY_POSITION,
+  ensureMonth,
+  entryFromItem,
   findOwnedGroup,
   findPreviousMonth,
   lastCategoryByItem,
@@ -40,10 +43,38 @@ budgetsRouter.use(requireAuth);
 
 const sameIds = (a: string[], b: string[]) => a.length === b.length && new Set([...a, ...b]).size === a.length;
 
-const nextItemPosition =async (userId: string, groupId: string) => {
+const nextItemPosition = async (userId: string, groupId: string) => {
   const max = await prisma.budgetItem.aggregate({ where: { userId, groupId }, _max: { position: true } });
   return (max._max.position ?? -1) + 1;
 };
+
+const assertNewGroupName = async (userId: string, name: string) => {
+  const duplicate = await prisma.budgetGroup.findUnique({ where: { userId_name: { userId, name } } });
+  if (duplicate) throw badRequest("Ya existe un grupo con ese nombre");
+};
+
+const findOwnedItem = async (userId: string, id: string) => {
+  const item = await prisma.budgetItem.findFirst({ where: { id, userId } });
+  if (!item) throw notFound("Línea no encontrada");
+  return item;
+};
+
+const findOwnedEntry = async (userId: string, id: string) => {
+  const entry = await prisma.budgetEntry.findFirst({ where: { id, userId } });
+  if (!entry) throw notFound("Línea no encontrada");
+  return entry;
+};
+
+// Las lineas de los meses posteriores ya guardados que siguen a la plantilla: ni pagadas, ni enlazadas a un gasto, ni
+// editadas a mano solo para su mes.
+const laterTemplateEntries = (userId: string, itemId: string, from: YearMonth) => ({
+  userId,
+  itemId,
+  paid: false,
+  edited: false,
+  transactions: { none: {} },
+  ...afterMonth(from),
+});
 
 // El grupo que recibe lo que sobra no tiene limite propio (su disponible se calcula) y
 // solo puede haber uno por usuario. Devuelve los datos a guardar, con el limite quitado
@@ -71,12 +102,12 @@ const buildMonthResponse = async (userId: string, target: YearMonth) => {
     where: { userId_year_month: { userId, ...target } },
   });
   const [groups, entries] = await Promise.all([
-    prisma.budgetGroup.findMany({ where: { userId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] }),
+    prisma.budgetGroup.findMany({ where: { userId }, orderBy: BY_POSITION }),
     prisma.budgetEntry.findMany({
       where: { userId, ...target },
       // Los gastos enlazados (uno en una linea normal, los que sean en un sobre) aportan el importe real de la linea.
       include: { transactions: { select: { id: true, amount: true, occurredAt: true }, orderBy: { occurredAt: "asc" } } },
-      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      orderBy: BY_POSITION,
     }),
   ]);
 
@@ -106,8 +137,8 @@ const buildMonthResponse = async (userId: string, target: YearMonth) => {
 const buildPreviewResponse = async (userId: string, target: YearMonth) => {
   const [previous, groups, items] = await Promise.all([
     findPreviousMonth(userId, target),
-    prisma.budgetGroup.findMany({ where: { userId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] }),
-    prisma.budgetItem.findMany({ where: { userId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] }),
+    prisma.budgetGroup.findMany({ where: { userId }, orderBy: BY_POSITION }),
+    prisma.budgetItem.findMany({ where: { userId }, orderBy: BY_POSITION }),
   ]);
 
   return {
@@ -121,13 +152,8 @@ const buildPreviewResponse = async (userId: string, target: YearMonth) => {
           id: `${PREVIEW_ENTRY_PREFIX}${item.id}`,
           year: target.year,
           month: target.month,
-          groupId: item.groupId,
-          itemId: item.id,
-          name: item.name,
-          amount: item.amount,
-          envelope: item.envelope,
+          ...entryFromItem(item),
           paid: false,
-          position: item.position,
           transactions: [],
         })),
     })),
@@ -141,7 +167,7 @@ budgetsRouter.get(
   asyncHandler(async (req, res) => {
     const groups = await prisma.budgetGroup.findMany({
       where: { userId: req.auth!.userId },
-      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      orderBy: BY_POSITION,
     });
     res.json({ groups });
   }),
@@ -153,8 +179,7 @@ budgetsRouter.post(
     const body = createGroupSchema.parse(req.body);
     const userId = req.auth!.userId;
 
-    const duplicate = await prisma.budgetGroup.findUnique({ where: { userId_name: { userId, name: body.name } } });
-    if (duplicate) throw badRequest("Ya existe un grupo con ese nombre");
+    await assertNewGroupName(userId, body.name);
 
     const data = await checkRemainder(userId, body);
     const max = await prisma.budgetGroup.aggregate({ where: { userId }, _max: { position: true } });
@@ -191,10 +216,7 @@ budgetsRouter.patch(
     const userId = req.auth!.userId;
     const group = await findOwnedGroup(userId, req.params.id);
 
-    if (body.name && body.name !== group.name) {
-      const duplicate = await prisma.budgetGroup.findUnique({ where: { userId_name: { userId, name: body.name } } });
-      if (duplicate) throw badRequest("Ya existe un grupo con ese nombre");
-    }
+    if (body.name && body.name !== group.name) await assertNewGroupName(userId, body.name);
 
     const data = await checkRemainder(userId, body, group);
     const updated = await prisma.budgetGroup.update({ where: { id: group.id }, data });
@@ -227,7 +249,7 @@ budgetsRouter.get(
   asyncHandler(async (req, res) => {
     const items = await prisma.budgetItem.findMany({
       where: { userId: req.auth!.userId },
-      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      orderBy: BY_POSITION,
     });
     res.json({ items });
   }),
@@ -259,8 +281,7 @@ budgetsRouter.patch(
   asyncHandler(async (req, res) => {
     const body = updateItemSchema.parse(req.body);
     const userId = req.auth!.userId;
-    const item = await prisma.budgetItem.findFirst({ where: { id: req.params.id, userId } });
-    if (!item) throw notFound("Línea no encontrada");
+    const item = await findOwnedItem(userId, req.params.id);
 
     if (body.groupId) await findOwnedGroup(userId, body.groupId);
     if ((body.envelope ?? item.envelope) && (body.amount ?? Number(item.amount)) <= 0) throw badRequest(ENVELOPE_REFUND);
@@ -274,8 +295,7 @@ budgetsRouter.patch(
 budgetsRouter.delete(
   "/items/:id",
   asyncHandler(async (req, res) => {
-    const item = await prisma.budgetItem.findFirst({ where: { id: req.params.id, userId: req.auth!.userId } });
-    if (!item) throw notFound("Línea no encontrada");
+    const item = await findOwnedItem(req.auth!.userId, req.params.id);
 
     await prisma.budgetItem.delete({ where: { id: item.id } });
     res.status(204).send();
@@ -320,13 +340,7 @@ budgetsRouter.post(
     const target = monthParamsSchema.parse(req.params);
     const userId = req.auth!.userId;
 
-    if (!(await openMonth(userId, target))) {
-      await prisma.budgetMonth.upsert({
-        where: { userId_year_month: { userId, ...target } },
-        update: {},
-        create: { userId, ...target },
-      });
-    }
+    await ensureMonth(userId, target);
     res.json(await buildMonthResponse(userId, target));
   }),
 );
@@ -404,14 +418,8 @@ budgetsRouter.post(
         await tx.budgetEntry.createMany({
           data: later.map((month) => ({
             userId,
-            year: month.year,
-            month: month.month,
-            groupId: item.groupId,
-            itemId: item.id,
-            name: item.name,
-            amount: item.amount,
-            envelope: item.envelope,
-            position: item.position,
+            ...month,
+            ...entryFromItem(item),
           })),
           skipDuplicates: true,
         });
@@ -454,8 +462,7 @@ budgetsRouter.patch(
   asyncHandler(async (req, res) => {
     const { scope, ...body } = updateEntrySchema.parse(req.body);
     const userId = req.auth!.userId;
-    const entry = await prisma.budgetEntry.findFirst({ where: { id: req.params.id, userId } });
-    if (!entry) throw notFound("Línea no encontrada");
+    const entry = await findOwnedEntry(userId, req.params.id);
 
     if (body.groupId) await findOwnedGroup(userId, body.groupId);
 
@@ -513,7 +520,7 @@ budgetsRouter.patch(
         const saved = await tx.budgetEntry.update({ where: { id: entry.id }, data: { ...data, edited: false } });
         await tx.budgetItem.updateMany({ where: { id: itemId, userId }, data: shared });
         await tx.budgetEntry.updateMany({
-          where: { userId, itemId, paid: false, edited: false, transactions: { none: {} }, ...afterMonth(entry) },
+          where: laterTemplateEntries(userId, itemId, entry),
           data: shared,
         });
         return saved;
@@ -541,8 +548,7 @@ budgetsRouter.delete(
   asyncHandler(async (req, res) => {
     const { scope } = deleteEntryQuerySchema.parse(req.query);
     const userId = req.auth!.userId;
-    const entry = await prisma.budgetEntry.findFirst({ where: { id: req.params.id, userId } });
-    if (!entry) throw notFound("Línea no encontrada");
+    const entry = await findOwnedEntry(userId, req.params.id);
 
     if (scope === "template" && entry.itemId) {
       // Quitarla de la plantilla tambien la quita de los meses posteriores ya guardados, salvo las lineas
@@ -550,7 +556,7 @@ budgetsRouter.delete(
       const itemId = entry.itemId;
       await prisma.$transaction([
         prisma.budgetEntry.deleteMany({
-          where: { userId, itemId, paid: false, edited: false, transactions: { none: {} }, ...afterMonth(entry) },
+          where: laterTemplateEntries(userId, itemId, entry),
         }),
         prisma.budgetEntry.delete({ where: { id: entry.id } }),
         prisma.budgetItem.deleteMany({ where: { id: itemId, userId } }),

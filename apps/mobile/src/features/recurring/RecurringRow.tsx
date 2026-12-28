@@ -30,13 +30,13 @@ export const RecurringRow = ({ item, categoryName, onPress }: RecurringRowProps)
       style={styles.row}>
       <View style={styles.date}>
         <ThemedText style={styles.day}>{day}</ThemedText>
-        <ThemedText themeColor="textSecondary" style={styles.detail}>
+        <ThemedText type="caption" themeColor="textSecondary">
           {month}
         </ThemedText>
       </View>
       <View style={styles.info}>
         <ThemedText numberOfLines={1}>{item.name}</ThemedText>
-        <ThemedText themeColor="textSecondary" numberOfLines={1} style={styles.detail}>
+        <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
           {detail}
         </ThemedText>
       </View>

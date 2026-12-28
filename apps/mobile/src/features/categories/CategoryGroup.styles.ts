@@ -19,6 +19,4 @@ export const styles = StyleSheet.create({
   categoryName: { flex: 1, minWidth: 0 },
   // Juntos, para que el nombre quepa entero en un movil de 320 px.
   actions: { flexDirection: 'row' },
-  // Editar y borrar: botones de 44x44 (minimo tactil) con el icono pequeno en el centro.
-  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

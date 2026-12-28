@@ -5,7 +5,7 @@ import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { Card } from '@/components/Card';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
-import { ApiError } from '@/lib/api';
+import { errorMessage } from '@/lib/api';
 import { confirmHaptic } from '@/lib/haptics';
 import { confirmAsync, notify } from '@/utils/alert';
 import { formatMoney } from '@/utils/format';
@@ -13,8 +13,6 @@ import type { Recurring } from './recurring.types';
 import { isWaiting, recurringNotices, whenLabel } from './recurring.utils';
 import { useConfirmCharge, useRecurring, useSkipCharge } from './useRecurring';
 import { styles } from './RecurringNotices.styles';
-
-const messageOf = (err: Error) => (err instanceof ApiError ? err.message : 'Error inesperado');
 
 // Avisos de los cargos que esperan confirmacion y de los de hoy o mañana. Sin nada que avisar no ocupa sitio.
 export const RecurringNotices = ({ limit }: { limit?: number }) => {
@@ -34,7 +32,7 @@ export const RecurringNotices = ({ limit }: { limit?: number }) => {
         // El aviso desaparece al apuntarlo: el lector de pantalla no tendria otra senal.
         AccessibilityInfo.announceForAccessibility(`${item.name} apuntado`);
       },
-      onError: (err) => notify('No se pudo apuntar', messageOf(err)),
+      onError: (err) => notify('No se pudo apuntar', errorMessage(err)),
     });
 
   const handleSkip = async (item: Recurring) => {
@@ -46,7 +44,7 @@ export const RecurringNotices = ({ limit }: { limit?: number }) => {
     if (!confirmed) return;
     skipCharge.mutate(item, {
       onSuccess: () => AccessibilityInfo.announceForAccessibility(`Cargo de ${item.name} saltado`),
-      onError: (err) => notify('No se pudo saltar', messageOf(err)),
+      onError: (err) => notify('No se pudo saltar', errorMessage(err)),
     });
   };
 
@@ -65,7 +63,7 @@ export const RecurringNotices = ({ limit }: { limit?: number }) => {
               <ThemedText type="small">
                 {waiting ? `¿Se ha cobrado ${item.name}?` : `${item.name} se cobra ${when}`}
               </ThemedText>
-              <ThemedText themeColor="textSecondary" style={styles.detail}>
+              <ThemedText type="caption" themeColor="textSecondary">
                 {formatMoney(item.amount)} · {detail}
               </ThemedText>
             </View>

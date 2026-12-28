@@ -1,8 +1,7 @@
-import { Feather } from '@expo/vector-icons';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { View } from 'react-native';
 
-import { AnimatedPressable } from '@/components/AnimatedPressable';
+import { IconButton } from '@/components/IconButton';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { usePanelFocus } from './usePanelFocus';
@@ -45,15 +44,7 @@ export const SidePanel = ({ title, onClose, covers, children }: SidePanelProps) 
         <ThemedText type="subtitle" accessibilityRole="header" style={styles.title}>
           {title}
         </ThemedText>
-        <AnimatedPressable
-          accessibilityRole="button"
-          accessibilityLabel="Cerrar"
-          testID="side-panel-close"
-          hitSlop={0}
-          onPress={onClose}
-          style={styles.close}>
-          <Feather name="x" size={20} color={theme.text} />
-        </AnimatedPressable>
+        <IconButton icon="x" size={20} label="Cerrar" testID="side-panel-close" hitSlop={0} onPress={onClose} />
       </View>
       <View style={styles.body}>{children}</View>
     </View>

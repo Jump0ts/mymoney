@@ -9,7 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 import type { YearMonth } from '@/utils/date';
 import { formatMoney } from '@/utils/format';
 import type { Summary } from './transactions.types';
-import { getDailyAllowance } from './transactions.utils';
+import { getDailyAllowance, isCurrentMonth } from './transactions.utils';
 import { styles } from './BalanceHero.styles';
 
 interface BalanceHeroProps {
@@ -26,7 +26,7 @@ export const BalanceHero = ({ summary, selected, isLoading, today = new Date() }
   const balance = summary?.balance ?? 0;
   const income = summary?.totalIncome ?? 0;
   const expense = summary?.totalExpense ?? 0;
-  const isCurrent = selected.year === today.getFullYear() && selected.month === today.getMonth() + 1;
+  const isCurrent = isCurrentMonth(selected, today);
   const spentRatio = income > 0 ? Math.min(expense / income, 1) : expense > 0 ? 1 : 0;
   const allowance = getDailyAllowance(balance, selected, today);
 
@@ -57,18 +57,18 @@ export const BalanceHero = ({ summary, selected, isLoading, today = new Date() }
       <View style={styles.footer}>
         {allowance ? (
           <>
-            <ThemedText style={[styles.footerText, { color: theme.heroTextSecondary }]}>
+            <ThemedText type="caption" style={{ color: theme.heroTextSecondary }}>
               Puedes gastar{' '}
-              <ThemedText style={[styles.footerText, styles.allowance, { color: theme.accent }]}>
+              <ThemedText type="caption" style={[styles.allowance, { color: theme.accent }]}>
                 {formatMoney(allowance.perDay)}/día
               </ThemedText>
             </ThemedText>
-            <ThemedText style={[styles.footerText, { color: theme.heroTextSecondary }]}>
+            <ThemedText type="caption" style={{ color: theme.heroTextSecondary }}>
               {allowance.daysLeft === 1 ? 'último día' : `${allowance.daysLeft} días`}
             </ThemedText>
           </>
         ) : (
-          <ThemedText style={[styles.footerText, { color: theme.heroTextSecondary }]}>
+          <ThemedText type="caption" style={{ color: theme.heroTextSecondary }}>
             {income > 0 ? `${Math.round((expense / income) * 100)} % de los ingresos gastado` : 'Sin ingresos este mes'}
           </ThemedText>
         )}

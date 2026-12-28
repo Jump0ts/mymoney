@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { signedAmountSchema } from "../../utils/schemas.js";
 import { monthParamsSchema } from "../budgets/budgets.schema.js";
 
 export const transactionTypeSchema = z.enum(["INCOME", "EXPENSE"]);
@@ -10,11 +11,7 @@ const transactionFields = z.object({
   type: transactionTypeSchema,
   // Un gasto de importe negativo es un reembolso: dinero que te devuelven por un gasto (la mitad de una cena). Resta
   // de su categoria en los resumenes en vez de contar como ingreso. Un ingreso siempre es positivo.
-  amount: z
-    .number()
-    .min(-1_000_000)
-    .max(1_000_000)
-    .refine((amount) => amount !== 0, { message: "El importe no puede ser 0" }),
+  amount: signedAmountSchema,
   currency: z.string().length(3).default("EUR"),
   description: z.string().trim().max(200).optional(),
   occurredAt: z.coerce.date(),

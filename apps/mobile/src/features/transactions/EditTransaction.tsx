@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 
 import { TransactionForm } from './TransactionForm';
 import type { AddTransactionFormValues } from './transactions.schema';
-import { toUpdateInput } from './transactions.utils';
+import { isRefund, toUpdateInput } from './transactions.utils';
 import { useCachedTransaction, useUpdateTransaction } from './useTransactions';
-import { ApiError } from '@/lib/api';
+import { errorMessage } from '@/lib/api';
 import { notify } from '@/utils/alert';
 
 // Solo el id llega por la URL (ver transactions.tsx); el movimiento en si se
@@ -31,7 +31,7 @@ export const EditTransaction = ({ id, onDone }: { id: string; onDone: () => void
     categoryId: transaction.category.id,
     // Un reembolso es un gasto de importe negativo: el formulario lo muestra en positivo y con el tipo "Reembolso".
     amount: Math.abs(Number(transaction.amount)),
-    refund: transaction.type === 'EXPENSE' && Number(transaction.amount) < 0,
+    refund: isRefund(transaction),
     description: transaction.description ?? '',
     occurredAt: new Date(transaction.occurredAt),
     budgetEntryId: transaction.budgetEntry?.id ?? null,
@@ -44,7 +44,7 @@ export const EditTransaction = ({ id, onDone }: { id: string; onDone: () => void
       { id, ...toUpdateInput(values) },
       {
         onSuccess: onDone,
-        onError: (err) => setSubmitError(err instanceof ApiError ? err.message : 'Error inesperado'),
+        onError: (err) => setSubmitError(errorMessage(err)),
       },
     );
   };

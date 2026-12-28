@@ -5,8 +5,9 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { useDragPosition } from '@/hooks/useDragPosition';
-import { hsvToHex } from '@/utils/color';
-import { HUE_THUMB, styles } from './HueSlider.styles';
+import { clamp01, hsvToHex } from '@/utils/color';
+import { COLOR_THUMB } from './colorThumb.styles';
+import { styles } from './HueSlider.styles';
 
 interface HueSliderProps {
   // Matiz actual, 0..360.
@@ -26,12 +27,12 @@ export const HueSlider = ({ hue, onChange, accessibilityLabel = 'Tono' }: HueSli
   const { onLayout, gesture, x } = useDragPosition({
     testID: 'hue-slider-pan',
     onMove: (px, _py, width) => {
-      if (width > 0) onChange(Math.max(0, Math.min(1, px / width)) * 360);
+      if (width > 0) onChange(clamp01(px / width) * 360);
     },
-    restAt: ({ width }) => ({ x: (Math.max(0, Math.min(360, hue)) / 360) * width, y: 0 }),
+    restAt: ({ width }) => ({ x: clamp01(hue / 360) * width, y: 0 }),
   });
   // El tirador va por transform (hilo de UI): su posicion sale del valor compartido, no del estado de React.
-  const thumbStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() - HUE_THUMB / 2 }] }));
+  const thumbStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() - COLOR_THUMB / 2 }] }));
 
   const onAccessibilityAction = (event: AccessibilityActionEvent) => {
     const delta = event.nativeEvent.actionName === 'increment' ? A11Y_STEP : event.nativeEvent.actionName === 'decrement' ? -A11Y_STEP : 0;

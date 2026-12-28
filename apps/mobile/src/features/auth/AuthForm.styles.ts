@@ -1,9 +1,10 @@
 import { StyleSheet } from 'react-native';
+import { CENTERED, FILL } from '@/constants/layout';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 
 export const styles = StyleSheet.create({
-  container: { flex: 1 },
-  safeArea: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.four },
+  container: FILL,
+  safeArea: { ...FILL, ...CENTERED, paddingHorizontal: Spacing.four },
   form: { width: '100%', maxWidth: MaxContentWidth, gap: Spacing.three },
   formDesktop: { maxWidth: 400 },
   title: { fontSize: 34, lineHeight: 40 },

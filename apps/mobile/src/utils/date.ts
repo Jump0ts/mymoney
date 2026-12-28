@@ -3,9 +3,17 @@ export interface YearMonth {
   month: number;
 }
 
-export const getCurrentYearMonth = (): YearMonth => {
-  const now = new Date();
-  return { year: now.getFullYear(), month: now.getMonth() + 1 };
+export const toYearMonth = (date: Date): YearMonth => ({ year: date.getFullYear(), month: date.getMonth() + 1 });
+
+export const getCurrentYearMonth = (): YearMonth => toYearMonth(new Date());
+
+// "2026-12": como llegan los meses del servidor y como viajan en la URL.
+export const formatMonthKey = ({ year, month }: YearMonth): string => `${year}-${String(month).padStart(2, '0')}`;
+
+// Tambien vale con una fecha entera ("2026-12-31").
+export const parseMonthKey = (key: string): YearMonth => {
+  const [year, month] = key.split('-').map(Number);
+  return { year, month };
 };
 
 export const addMonths = ({ year, month }: YearMonth, delta: number): YearMonth => {
@@ -25,7 +33,7 @@ export const getMonthRange = (year: number, month: number): { from: string; to: 
 };
 
 export const formatDateKey = (date: Date): string =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  `${formatMonthKey(toYearMonth(date))}-${String(date.getDate()).padStart(2, '0')}`;
 
 export const getDayRange = (dateKey: string): { from: string; to: string } => {
   const [year, month, day] = dateKey.split('-').map(Number);

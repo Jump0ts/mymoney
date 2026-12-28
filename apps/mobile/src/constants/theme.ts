@@ -1,4 +1,5 @@
-import { Platform, type TextStyle } from 'react-native';
+// Solo tipos: +html.tsx se ejecuta en Node y tambien importa este fichero.
+import type { TextStyle } from 'react-native';
 
 // Direccion "Tinta y lima": papel calido de fondo, tinta casi negra para lo importante y un unico acento lima que
 // solo se pinta sobre tinta (sobre papel no tendria contraste). Ingreso y gasto conservan sus tonos accesibles.
@@ -44,25 +45,11 @@ export const Colors = {
   },
 } as const;
 
-export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+// Iguales en los dos modos.
+export const WHITE = '#FFFFFF';
+export const BLACK = '#000000';
 
-export const Fonts = Platform.select({
-  ios: {
-    sans: 'system-ui',
-    rounded: 'ui-rounded',
-    mono: 'ui-monospace',
-  },
-  default: {
-    sans: 'normal',
-    rounded: 'normal',
-    mono: 'monospace',
-  },
-  web: {
-    sans: 'system-ui, -apple-system, sans-serif',
-    rounded: 'system-ui, -apple-system, sans-serif',
-    mono: 'ui-monospace, monospace',
-  },
-});
+export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
 export const Spacing = {
   half: 2,

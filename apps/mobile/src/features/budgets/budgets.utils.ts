@@ -15,7 +15,7 @@ import { compareYearMonth, formatDateKey, getCurrentYearMonth, parseDateKey, typ
 import { toAmountText } from '@/utils/format';
 
 // Evita arrastrar errores de coma flotante (0.1 + 0.2) a lo que se muestra.
-const roundMoney = (value: number) => Math.round(value * 100) / 100;
+export const roundMoney = (value: number) => Math.round(value * 100) / 100;
 
 // Una linea esta enlazada si tiene algun gasto de Movimientos asociado.
 export const isEntryLinked = (entry: BudgetEntry): boolean => entry.transactions.length > 0;
@@ -53,7 +53,7 @@ export const getGroupTotals = (entries: BudgetEntry[]): BudgetTotals => ({
 
 // Lo que falta por pagar de una linea. Lo ya pagado no deja nada pendiente aunque costara menos de lo previsto, y un
 // sobre pasado tampoco: lo de mas ya esta gastado, no resta de lo pendiente de otras lineas.
-export const getEntryPending = (entry: BudgetEntry): number => {
+const getEntryPending = (entry: BudgetEntry): number => {
   if (entry.envelope) return Math.max(getEnvelopeStatus(entry).remaining, 0);
   return entry.paid || isEntryLinked(entry) ? 0 : Number(entry.amount);
 };
@@ -109,7 +109,7 @@ export const parseAmountInput = (text: string): number | null => {
 };
 
 export const getLineType = (entry: BudgetEntry): BudgetLineType => {
-  if (Number(entry.amount) < 0) return 'REFUND';
+  if (isRefundEntry(entry)) return 'REFUND';
   return entry.envelope ? 'ENVELOPE' : 'EXPENSE';
 };
 
