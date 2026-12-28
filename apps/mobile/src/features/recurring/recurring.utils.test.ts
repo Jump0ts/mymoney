@@ -4,6 +4,8 @@ import {
   dayAndMonth,
   daysUntil,
   isWaiting,
+  needsMove,
+  potNeed,
   pendingThisMonth,
   recurringNotices,
   recurringTotals,
@@ -27,6 +29,9 @@ const item = (over: Partial<Recurring> = {}): Recurring => ({
   remindDaysBefore: null,
   reminderNote: '',
   covered: false,
+  accountId: null,
+  potId: null,
+  moved: false,
   ...over,
 });
 
@@ -74,6 +79,30 @@ describe('avisos', () => {
     expect(recurringNotices([item({ covered: true })], today)).toEqual([]);
     // El que se confirma a mano sigue ahi: si no, no pasaria nunca al siguiente.
     expect(recurringNotices([{ ...waiting, covered: true }], today)).toHaveLength(1);
+  });
+});
+
+describe('apartado', () => {
+  it('avisa desde el dia elegido hasta que se saca el dinero', () => {
+    const early = item({ potId: 'p', nextDate: '2026-12-25', remindDaysBefore: 3 });
+    expect(recurringNotices([early], today)).toHaveLength(1);
+    expect(recurringNotices([{ ...early, remindDaysBefore: 2 }], today)).toEqual([]);
+    expect(recurringNotices([{ ...early, remindDaysBefore: null }], today)).toEqual([]);
+    expect(recurringNotices([{ ...early, moved: true }], today)).toEqual([]);
+    expect(recurringNotices([{ ...early, potId: null }], today)).toEqual([]);
+    expect([early, { ...early, covered: true }].map(needsMove)).toEqual([true, false]);
+  });
+
+  it('cuenta lo que le queda por cubrir este mes, sin lo que ya ha salido', () => {
+    const list = [
+      item({ potId: 'p', amount: '10.10' }),
+      item({ potId: 'p', amount: '20.20', moved: true }),
+      item({ potId: 'p', amount: '5', frequency: 'WEEKLY', moved: true }),
+      item({ potId: 'p', amount: '40', nextDate: '2027-01-05' }),
+      item({ potId: 'p', amount: '60', moved: true, covered: true }),
+      item({ potId: 'otro', amount: '99' }),
+    ];
+    expect(potNeed(list, 'p', today)).toBe(15.1);
   });
 });
 

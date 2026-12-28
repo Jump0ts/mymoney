@@ -92,6 +92,17 @@ describe("buildMessage", () => {
     });
   });
 
+  it("con cuentas dice que pasar y lo que falta", () => {
+    const pot = { account: "BBVA", pot: "Fijos", missing: 0 };
+    const body = (funds: object, over = {}, hide = false) =>
+      buildMessage([{ ...internet, ...over, funds: { ...pot, ...funds } }], today, hide).body.replace(/\u00a0/g, " ");
+    expect(body({})).toBe("Pasa 39,50 € de Fijos a BBVA");
+    expect(body({ missing: 9.5 }, { reminderNote: "Ojo" })).toBe("Pasa 39,50 € de Fijos a BBVA. En Fijos faltan 9,50 €. Ojo");
+    expect(body({ missing: 9.5 }, {}, true)).toBe("Pasa el dinero de Fijos a BBVA. En Fijos no hay bastante");
+    expect(body({ pot: undefined, missing: 9.5 })).toBe("En BBVA faltan 9,50 €");
+    expect(body({ pot: undefined })).toBe("Deja el dinero en la cuenta de cobro.");
+  });
+
   it("puede ocultar los importes", () => {
     const { title, body } = buildMessage([internet, luz], today, true);
     expect(title + body).not.toMatch(/€|\d,\d/);
@@ -155,6 +166,25 @@ describe("envio", () => {
     });
     await sendDueReminders(NOW);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("cuenta lo que hay en el apartado, cobro a cobro, y no avisa del que ya se ha sacado", async () => {
+    const { userId } = await withDevice();
+    const account = (name: string, openingBalance: number, parentId?: string) =>
+      prisma.account.create({ data: { userId, name, openingBalance, parentId, balanceDate: today } });
+    const bbva = await account("BBVA", 10);
+    const pot = await account("Fijos", 50, bbva.id);
+    await charge(userId, { potId: pot.id });
+    await charge(userId, { name: "Luz", amount: 20, potId: pot.id });
+    await charge(userId, { name: "Agua", amount: 12 });
+    const gas = await charge(userId, { name: "Gas", potId: pot.id });
+    await prisma.transfer.create({ data: { userId, amount: 0, recurringId: gas.id, chargeDate: gas.nextDate } });
+    await sendDueReminders(NOW);
+    expect(messages()[0].body.replace(/\u00a0/g, " ").split("\n")).toEqual([
+      "Agua, el domingo 10: 12,00 € · En BBVA faltan 2,00 €",
+      "Internet, el domingo 10: 39,50 € · Pasa 39,50 € de Fijos a BBVA",
+      "Luz, el domingo 10: 20,00 € · Pasa 20,00 € de Fijos a BBVA. En Fijos faltan 9,50 €",
+    ]);
   });
 
   it("si no llega a ningun dispositivo, lo reintenta", async () => {

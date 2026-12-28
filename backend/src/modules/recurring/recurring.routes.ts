@@ -5,8 +5,9 @@ import { requireAuth } from "../../middleware/auth.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { dayKey, todayIn } from "../../utils/day.js";
 import { badRequest, conflict, notFound } from "../../utils/errors.js";
+import { assertAccount, assertPot } from "../accounts/accounts.service.js";
 import { chargeSchema, createRecurringSchema, updateRecurringSchema } from "./recurring.schema.js";
-import { advanceRecurring, coveredIds, postDue } from "./recurring.service.js";
+import { advanceRecurring, coveredIds, movedIds, moveFromPot, postDue } from "./recurring.service.js";
 import { toRecurringResponse, withType } from "./recurring.utils.js";
 
 export const recurringRouter = Router();
@@ -31,11 +32,17 @@ const assertBudgetLine = async (id: string, userId: string, type: TransactionTyp
   if (item.amount.lte(0)) throw badRequest("Un gasto recurrente solo paga una línea de gasto");
 };
 
+const assertOwnPot = async (id: string, userId: string, type: TransactionType) => {
+  if (type !== "EXPENSE") throw badRequest("Un ingreso no sale de un apartado");
+  await assertPot(userId, id);
+};
+
 const assertNotPast = (date: Date) => {
   if (date < todayIn()) throw badRequest("El próximo cargo no puede ser en el pasado");
 };
 
-// Los recurrentes del usuario, por fecha del proximo cargo. `covered`: ese cargo ya esta pagado en el presupuesto.
+// Los recurrentes del usuario, por fecha del proximo cargo. `covered`: ese cargo ya esta pagado en el
+// presupuesto. `moved`: su dinero ya ha salido del apartado.
 recurringRouter.get(
   "/",
   asyncHandler(async (req, res) => {
@@ -44,8 +51,10 @@ recurringRouter.get(
       include: withType,
       orderBy: [{ nextDate: "asc" }, { name: "asc" }, { id: "asc" }],
     });
-    const covered = await coveredIds(recurring);
-    res.json({ recurring: recurring.map((item) => ({ ...toRecurringResponse(item), covered: covered.has(item.id) })) });
+    const [covered, moved] = await Promise.all([coveredIds(recurring), movedIds(recurring)]);
+    res.json({
+      recurring: recurring.map((item) => ({ ...toRecurringResponse(item), covered: covered.has(item.id), moved: moved.has(item.id) })),
+    });
   }),
 );
 
@@ -56,6 +65,8 @@ recurringRouter.post(
     const userId = req.auth!.userId;
     const { type } = await assertCategory(body.categoryId, userId);
     if (body.budgetItemId) await assertBudgetLine(body.budgetItemId, userId, type);
+    if (body.accountId) await assertAccount(userId, body.accountId);
+    if (body.potId) await assertOwnPot(body.potId, userId, type);
     assertNotPast(body.nextDate);
 
     const created = await prisma.recurring.create({
@@ -78,13 +89,17 @@ recurringRouter.patch(
     const budgetItemId = body.budgetItemId !== undefined ? body.budgetItemId : existing.budgetItemId;
     if (budgetItemId) await assertBudgetLine(budgetItemId, userId, type);
 
+    if (body.accountId) await assertAccount(userId, body.accountId);
+    const potId = body.potId !== undefined ? body.potId : existing.potId;
+    if (potId) await assertOwnPot(potId, userId, type);
+
     // Mandar la misma fecha no la cambia: uno del 31 que ahora cae en 28 de febrero sigue siendo del 31, y uno por
     // confirmar con fecha pasada se puede editar sin moverlo.
     const dateChanged = body.nextDate !== undefined && dayKey(body.nextDate) !== dayKey(existing.nextDate);
     if (dateChanged) assertNotPast(body.nextDate!);
     const frequencyChanged = body.frequency !== undefined && body.frequency !== existing.frequency;
 
-    const updated = await prisma.recurring.update({
+    const update = prisma.recurring.update({
       where: { id: existing.id },
       data: {
         ...body,
@@ -92,6 +107,14 @@ recurringRouter.patch(
       },
       include: withType,
     });
+    // El dinero que ya se saco del apartado es para el mismo cargo, aunque se cobre otro dia.
+    const [updated] = await prisma.$transaction([
+      update,
+      prisma.transfer.updateMany({
+        where: { recurringId: existing.id, chargeDate: existing.nextDate },
+        data: { chargeDate: body.nextDate ?? existing.nextDate },
+      }),
+    ]);
     res.json({ recurring: toRecurringResponse(await postDue(updated)) });
   }),
 );
@@ -124,6 +147,16 @@ recurringRouter.post(
   "/:id/skip",
   asyncHandler(async (req, res) => {
     res.json(await resolveCharge(req, { post: false }));
+  }),
+);
+
+// Apunta que el dinero del proximo cargo ya ha pasado del apartado a la cuenta.
+recurringRouter.post(
+  "/:id/move",
+  asyncHandler(async (req, res) => {
+    const { date } = chargeSchema.parse(req.body);
+    await moveFromPot(await findOwned(req.params.id, req.auth!.userId), date);
+    res.status(204).send();
   }),
 );
 

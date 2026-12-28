@@ -22,15 +22,32 @@ const item = (over: Partial<Recurring>): Recurring => ({
   remindDaysBefore: null,
   reminderNote: '',
   covered: false,
+  accountId: null,
+  potId: null,
+  moved: false,
   ...over,
 });
 
 let mockItems: Recurring[] = [];
 const mockConfirm = jest.fn();
 const mockSkip = jest.fn();
+const mockMove = jest.fn();
+let mockPotBalance = 100;
+jest.mock('@/features/accounts/useAccounts', () => ({
+  useAccounts: () => ({
+    data: {
+      accounts: [
+        { id: 'bbva', name: 'BBVA', parentId: null, isMain: true, balance: 0 },
+        { id: 'ing', name: 'ING', parentId: null, isMain: false, balance: 0 },
+        { id: 'pot', name: 'Fijos', parentId: 'bbva', isMain: false, balance: mockPotBalance },
+      ],
+    },
+  }),
+}));
 jest.mock('./useRecurring', () => ({
   useRecurring: () => ({ data: mockItems }),
   useConfirmCharge: () => ({ mutate: mockConfirm, isPending: false }),
+  useMoveFromPot: () => ({ mutate: mockMove, isPending: false }),
   useSkipCharge: () => ({ mutate: mockSkip, isPending: false }),
 }));
 jest.mock('@/utils/alert', () => ({ confirmAsync: jest.fn(), notify: jest.fn() }));
@@ -89,6 +106,26 @@ describe('RecurringNotices', () => {
     jest.mocked(confirmAsync).mockResolvedValueOnce(true);
     fireEvent.press(screen.getByLabelText('Saltar Netflix'));
     await waitFor(() => expect(mockSkip).toHaveBeenCalledTimes(1));
+  });
+
+  it('dice que pasar del apartado y lo apunta con un toque', () => {
+    mockItems = [item({ potId: 'pot', autoPost: true, nextDate: inDays(2), remindDaysBefore: 2 })];
+    const { rerender } = render(<RecurringNotices />);
+    expect(screen.getByText(/^Pasa 12,99.€ de Fijos a BBVA$/)).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Traspaso hecho para Netflix'));
+    expect(mockMove.mock.calls[0][0]).toMatchObject({ id: 'r1', nextDate: inDays(2) });
+
+    mockItems = [item({ potId: 'pot', accountId: 'ing', moved: true })];
+    rerender(<RecurringNotices />);
+    expect(screen.queryByText(/^Pasa/)).toBeNull();
+  });
+
+  it('si el apartado no llega, dice cuanto falta y no deja apuntarlo', () => {
+    mockPotBalance = 10;
+    mockItems = [item({ potId: 'pot', accountId: 'ing' })];
+    render(<RecurringNotices />);
+    expect(screen.getByText(/^Pasa 12,99.€ de Fijos a ING. En Fijos faltan 2,99.€$/)).toBeTruthy();
+    expect(screen.queryByLabelText(/Traspaso hecho/)).toBeNull();
   });
 
   it('respeta el limite, y sin nada cercano no pinta nada', () => {

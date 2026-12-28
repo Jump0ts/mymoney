@@ -56,6 +56,14 @@ export const fullName = (accounts: Account[], account: Account): string => {
   return parent ? `${account.name} (${parent.name})` : account.name;
 };
 
+// Para elegir entre cuentas y apartados. Un apartado se ve del color de su cuenta.
+export const toOptions = (all: Account[], shown: Account[] = all) =>
+  shown.map((account) => ({
+    id: account.id,
+    name: fullName(all, account),
+    color: all.find(({ id }) => id === account.parentId)?.color ?? account.color,
+  }));
+
 // Lo que falta para el objetivo de un apartado y, si tiene fecha, cuanto hay que guardar cada mes para llegar.
 export const goalStatus = ({ balance, goalAmount, goalDate }: Account, today: Date = new Date()) => {
   if (!goalAmount) return null;

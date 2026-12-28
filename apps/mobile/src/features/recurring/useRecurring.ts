@@ -3,7 +3,7 @@ import { invalidateTransactions } from '@/features/transactions/useTransactions'
 import { apiRequest } from '@/lib/api';
 import type { Recurring, RecurringChanges } from './recurring.types';
 
-const RECURRING_KEY = ['recurring'] as const;
+export const RECURRING_KEY = ['recurring'] as const;
 
 // Los gastos e ingresos recurrentes del usuario, por fecha del proximo.
 export const useRecurring = () =>
@@ -43,6 +43,12 @@ type Charge = Pick<Recurring, 'id' | 'nextDate'>;
 export const useConfirmCharge = () =>
   useRecurringMutation(({ id, nextDate }: Charge) =>
     apiRequest<{ posted: boolean }>(`/api/recurring/${id}/confirm`, { method: 'POST', body: { date: nextDate } }),
+  );
+
+// Apunta que su dinero ya ha pasado del apartado a la cuenta de cobro.
+export const useMoveFromPot = () =>
+  useRecurringMutation(({ id, nextDate }: Charge) =>
+    apiRequest<void>(`/api/recurring/${id}/move`, { method: 'POST', body: { date: nextDate } }),
   );
 
 export const useSkipCharge = () =>

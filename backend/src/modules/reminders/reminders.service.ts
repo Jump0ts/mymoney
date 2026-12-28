@@ -1,9 +1,11 @@
+import { Prisma, type Recurring } from "@prisma/client";
 import { sendNotification, WebPushError } from "web-push";
 import { env } from "../../env.js";
 import { prisma } from "../../prisma.js";
 import { hourIn, todayIn } from "../../utils/day.js";
-import { coveredIds } from "../recurring/recurring.service.js";
-import { buildMessage, isReminderDue, type PushMessage } from "./reminders.utils.js";
+import { balancesOf, chargeAccount } from "../accounts/accounts.service.js";
+import { coveredIds, movedIds } from "../recurring/recurring.service.js";
+import { buildMessage, isReminderDue, type DueCharge, type PushMessage } from "./reminders.utils.js";
 
 const CHECK_EVERY = 5 * 60 * 1000;
 const SEND_TIMEOUT = 10_000;
@@ -45,6 +47,26 @@ export const sendToUser = async (userId: string, message: PushMessage): Promise<
   return results.filter(Boolean).length;
 };
 
+// Que hay que mover para cada cobro y cuanto falta. En orden: lo que se lleva uno ya no esta para el siguiente.
+const withFunds = async (userId: string, items: Recurring[]): Promise<DueCharge[]> => {
+  const balances = await balancesOf(prisma, userId);
+  const charges: DueCharge[] = [];
+  for (const item of items) {
+    const charge = { ...item, amount: item.amount.toNumber() };
+    const account = await chargeAccount(prisma, userId, item.accountId);
+    const pot = item.potId ? await prisma.account.findUnique({ where: { id: item.potId } }) : null;
+    const source = pot ?? account;
+    if (!account || !source) {
+      charges.push(charge);
+      continue;
+    }
+    const left = balances.get(source.id)!.minus(item.amount);
+    balances.set(source.id, Prisma.Decimal.max(left, 0));
+    charges.push({ ...charge, funds: { account: account.name, pot: pot?.name, missing: Math.max(0, -left.toNumber()) } });
+  }
+  return charges;
+};
+
 const remindUser = async (userId: string, now: Date) => {
   const today = todayIn(now);
   const user = await prisma.user.findUniqueOrThrow({
@@ -58,8 +80,9 @@ const remindUser = async (userId: string, now: Date) => {
     orderBy: [{ nextDate: "asc" }, { name: "asc" }],
   });
   // Uno que ya tiene su gasto en el presupuesto esta pagado: no hay dinero que preparar.
-  const covered = await coveredIds(items);
-  const due = items.filter((item) => isReminderDue(item, today) && !covered.has(item.id));
+  // Tampoco si ya se ha sacado del apartado.
+  const [covered, moved] = await Promise.all([coveredIds(items), movedIds(items)]);
+  const due = items.filter((item) => isReminderDue(item, today) && !covered.has(item.id) && !moved.has(item.id));
 
   // Se marca antes de enviar, y solo si nadie lo ha marcado ya: dos pasadas a la vez no avisan dos veces.
   const claimed = [];
@@ -72,8 +95,9 @@ const remindUser = async (userId: string, now: Date) => {
   }
   if (claimed.length === 0) return;
 
-  const charges = claimed.map((item) => ({ ...item, amount: item.amount.toNumber() }));
-  const sent = await sendToUser(userId, buildMessage(charges, today, user.reminderHideAmounts)).catch(() => 0);
+  const sent = await withFunds(userId, claimed)
+    .then((charges) => sendToUser(userId, buildMessage(charges, today, user.reminderHideAmounts)))
+    .catch(() => 0);
   if (sent > 0) return;
   // No ha llegado a ningun sitio: se vuelve a intentar en la siguiente pasada.
   for (const { id, nextDate, remindedFor } of claimed) {

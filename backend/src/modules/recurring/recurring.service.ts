@@ -1,9 +1,10 @@
 import type { Prisma, Recurring } from "@prisma/client";
 import { prisma } from "../../prisma.js";
-import { todayIn } from "../../utils/day.js";
+import { dayKey, todayIn } from "../../utils/day.js";
 import { openMonth } from "../budgets/budgets.service.js";
-import { defaultAccountId } from "../accounts/accounts.service.js";
+import { chargeAccount, defaultAccountId, transferMoney, withBalances } from "../accounts/accounts.service.js";
 import { monthOf, setEntryPaid } from "../transactions/transactions.utils.js";
+import { badRequest, conflict } from "../../utils/errors.js";
 import { nextChargeDate, withType, type RecurringWithType } from "./recurring.utils.js";
 
 const HOUR = 60 * 60 * 1000;
@@ -56,6 +57,29 @@ export const coveredIds = async (items: Recurring[]): Promise<Set<string>> => {
   return new Set(candidates.filter((item) => paidItems.has(item.budgetItemId)).map((item) => item.id));
 };
 
+// Los que ya tienen fuera del apartado el dinero de su proximo cargo.
+export const movedIds = async (items: Recurring[]): Promise<Set<string>> => {
+  const withPot = items.filter(({ potId }) => potId);
+  if (withPot.length === 0) return new Set();
+  const transfers = await prisma.transfer.findMany({
+    where: { OR: withPot.map(({ id, nextDate }) => ({ recurringId: id, chargeDate: nextDate })) },
+    select: { recurringId: true },
+  });
+  return new Set(transfers.map(({ recurringId }) => recurringId!));
+};
+
+// Apunta el traspaso del apartado a la cuenta de cobro para el cargo de ese dia. Con el usuario bloqueado: dos toques
+// seguidos no lo apuntan dos veces.
+export const moveFromPot = ({ id, userId }: Recurring, date: Date) =>
+  withBalances(userId, async (db, balances) => {
+    const { potId, accountId, amount, nextDate } = await db.recurring.findUniqueOrThrow({ where: { id } });
+    if (dayKey(nextDate) !== dayKey(date)) throw conflict("Ese cargo ya estaba apuntado o saltado");
+    const account = await chargeAccount(db, userId, accountId);
+    if (!potId || !account) throw badRequest("Ese recurrente no tiene apartado");
+    if (await db.transfer.count({ where: { recurringId: id, chargeDate: nextDate } })) throw conflict("Ese traspaso ya estaba apuntado");
+    await transferMoney(db, balances, { userId, fromId: potId, toId: account.id, amount, recurringId: id, chargeDate: nextDate });
+  });
+
 // Pasa un recurrente a su siguiente fecha y, si toca, apunta el cargo. La fecha solo avanza si sigue siendo la que se
 // leyo, y en la misma transaccion que el movimiento: dos peticiones (o dos servidores) a la vez nunca apuntan el mismo
 // cargo dos veces. Devuelve el recurrente ya avanzado y si se ha apuntado, o null si otro se adelanto.
@@ -91,7 +115,7 @@ export const advanceRecurring = async (recurring: Recurring, { post, onlyAuto }:
           amount: updated.amount,
           description: updated.name,
           occurredAt,
-          accountId: await defaultAccountId(db, updated.userId, occurredAt),
+          accountId: await defaultAccountId(db, updated.userId, occurredAt, updated.accountId),
           budgetEntryId: line?.id,
         },
       });

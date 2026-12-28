@@ -1,4 +1,4 @@
-import { parseAmountInput } from '@/features/budgets/budgets.utils';
+import { parseAmountInput, roundMoney } from '@/features/budgets/budgets.utils';
 import type { BudgetMonthResponse } from '@/features/budgets/budgets.types';
 import { formatDateKey, formatMonthKey, toYearMonth } from '@/utils/date';
 import { formatMonthLabel, toAmountText } from '@/utils/format';
@@ -67,9 +67,25 @@ export const pendingThisMonth = (items: Recurring[], today: Date = new Date()) =
 };
 
 // De lo que hay que avisar: lo que espera confirmacion y lo que se cobra hoy o mañana (si es automatico y ya esta pagado,
-// no hay nada que decir). Llegan ya ordenados por fecha.
+// no hay nada que decir). El que espera dinero de un apartado, desde el dia de su aviso. Llegan ya ordenados por fecha.
 export const recurringNotices = (items: Recurring[], today: Date = new Date()): Recurring[] =>
-  items.filter((item) => daysUntil(item.nextDate, today) <= 1 && !(item.autoPost && item.covered));
+  items.filter((item) => {
+    const notifyFrom = needsMove(item) ? Math.max(item.remindDaysBefore ?? 1, 1) : 1;
+    return daysUntil(item.nextDate, today) <= notifyFrom && !(item.autoPost && item.covered);
+  });
+
+// Hay que pasar su dinero del apartado a la cuenta antes del cargo.
+export const needsMove = (item: Recurring): boolean => Boolean(item.potId) && !item.moved && !item.covered;
+
+// Lo que tiene que haber en un apartado para los cargos que le quedan este mes, sin lo que ya ha salido de el.
+export const potNeed = (items: Recurring[], potId: string, today: Date = new Date()): number => {
+  const covers = items.filter((item) => item.potId === potId);
+  const month = formatMonthKey(toYearMonth(today));
+  const out = covers
+    .filter((item) => item.moved && !item.covered && item.nextDate.startsWith(month))
+    .reduce((sum, item) => sum + Number(item.amount), 0);
+  return roundMoney(pendingThisMonth(covers, today).expense - out);
+};
 
 // Lineas del presupuesto que puede pagar un recurrente: gastos que se repiten cada mes. Uno semanal cobra varias veces al
 // mes, asi que solo le vale un sobre.
@@ -110,6 +126,8 @@ export const toRecurringFormValues = (item: Recurring | undefined, today: Date =
         nextDate: item.nextDate,
         autoPost: item.autoPost,
         budgetItemId: item.budgetItemId,
+        accountId: item.accountId,
+        potId: item.potId,
         remindDaysBefore: item.remindDaysBefore,
         reminderNote: item.reminderNote,
       }
@@ -122,6 +140,8 @@ export const toRecurringFormValues = (item: Recurring | undefined, today: Date =
         nextDate: formatDateKey(today),
         autoPost: true,
         budgetItemId: null,
+        accountId: null,
+        potId: null,
         remindDaysBefore: null,
         reminderNote: '',
       };

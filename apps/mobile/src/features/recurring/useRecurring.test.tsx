@@ -18,7 +18,7 @@ const input: RecurringInput = {
   frequency: 'MONTHLY',
   nextDate: '2026-12-23',
   autoPost: true,
-  budgetItemId: null,
+  budgetItemId: null, accountId: null, potId: null,
   remindDaysBefore: null,
   reminderNote: '',
 };

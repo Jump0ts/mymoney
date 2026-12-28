@@ -128,7 +128,7 @@ describe("/api/recurring", () => {
       frequency: "MONTHLY",
       nextDate: inDays(9),
       autoPost: true,
-      budgetItemId: null,
+      budgetItemId: null, accountId: null, potId: null,
       remindDaysBefore: null,
       reminderNote: "",
     });
