@@ -21,3 +21,11 @@ export const POST_OPTIONS: SegmentOption<'auto' | 'manual'>[] = [
   { value: 'auto', label: 'Se apunta solo' },
   { value: 'manual', label: 'Lo confirmo yo' },
 ];
+
+export const REMIND_OPTIONS: SegmentOption<string>[] = [
+  { value: 'no', label: 'No' },
+  { value: '1', label: '1 día' },
+  { value: '2', label: '2 días' },
+  { value: '3', label: '3 días' },
+  { value: '7', label: '7 días' },
+];

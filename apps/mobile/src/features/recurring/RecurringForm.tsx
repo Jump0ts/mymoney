@@ -16,9 +16,10 @@ import { ThemedText } from '@/components/themed-text';
 import { CategoryChips } from '@/features/categories/CategoryChips';
 import { categoriesOfType } from '@/features/categories/categories.utils';
 import { useCategories } from '@/features/categories/useCategories';
+import { useReminderSettings } from '@/features/reminders/useReminders';
 import { parseMonthKey } from '@/utils/date';
 import { formatDate } from '@/utils/format';
-import { FREQUENCY_OPTIONS, POST_OPTIONS, TYPE_OPTIONS } from './recurring.constants';
+import { FREQUENCY_OPTIONS, POST_OPTIONS, REMIND_OPTIONS, TYPE_OPTIONS } from './recurring.constants';
 import { recurringSchema, type RecurringFormValues } from './recurring.schema';
 import type { Recurring, RecurringInput } from './recurring.types';
 import { toRecurringFormValues, toRecurringInput } from './recurring.utils';
@@ -51,6 +52,8 @@ export const RecurringForm = ({ item, isSubmitting, submitError, onSubmit, onDel
   });
   const frequency = useWatch({ control, name: 'frequency' });
   const type = useWatch({ control, name: 'type' });
+  const remindDaysBefore = useWatch({ control, name: 'remindDaysBefore' });
+  const { data: reminders } = useReminderSettings();
   const income = type === 'INCOME';
   const dateLabel = income ? 'Próximo ingreso' : 'Próximo cargo';
   const [viewed, setViewed] = useState(() => parseMonthKey(toRecurringFormValues(item).nextDate));
@@ -68,9 +71,10 @@ export const RecurringForm = ({ item, isSubmitting, submitError, onSubmit, onDel
             onChange={(next) => {
               if (next === field.value) return;
               field.onChange(next);
-              // Cada tipo tiene sus categorias, y un ingreso no paga ninguna linea del presupuesto.
+              // Cada tipo tiene sus categorias, y un ingreso ni paga una linea del presupuesto ni pide preparar dinero.
               setValue('categoryId', '');
               setValue('budgetItemId', null);
+              setValue('remindDaysBefore', null);
             }}
           />
         )}
@@ -201,6 +205,38 @@ export const RecurringForm = ({ item, isSubmitting, submitError, onSubmit, onDel
           </Field>
         )}
       />
+
+      {!income && (
+        <Controller
+          control={control}
+          name="remindDaysBefore"
+          render={({ field }) => (
+            <Field label="Avisarme antes del cobro">
+              <SegmentedControl
+                accessibilityLabel="Avisarme antes del cobro"
+                options={REMIND_OPTIONS}
+                value={field.value === null ? 'no' : String(field.value)}
+                onChange={(option) => field.onChange(option === 'no' ? null : Number(option))}
+              />
+              {field.value !== null && reminders?.devices === 0 && (
+                <ThemedText type="small" themeColor="textSecondary">
+                  Aún no te llegarán: activa antes los avisos en Ajustes, desde el móvil donde los quieras.
+                </ThemedText>
+              )}
+            </Field>
+          )}
+        />
+      )}
+      {remindDaysBefore !== null && (
+        <Field label="Qué recordarme (opcional)">
+          <FormInput
+            control={control}
+            name="reminderNote"
+            accessibilityLabel="Qué recordarme"
+            placeholder="Sacar el dinero del apartado"
+          />
+        </Field>
+      )}
 
       <FieldError message={submitError} />
       <Button

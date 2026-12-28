@@ -19,6 +19,8 @@ const input: RecurringInput = {
   nextDate: '2026-12-23',
   autoPost: true,
   budgetItemId: null,
+  remindDaysBefore: null,
+  reminderNote: '',
 };
 const charge = { id: 'r1', nextDate: '2026-12-22' };
 

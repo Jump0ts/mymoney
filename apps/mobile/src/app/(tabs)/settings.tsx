@@ -15,8 +15,10 @@ import { useAuthStore } from '@/features/auth/auth.store';
 import { LockSetting } from '@/features/lock/LockSetting';
 import { IphonePaymentSetting } from '@/features/payments/IphonePaymentSetting';
 import { PaymentSetting } from '@/features/payments/PaymentSetting';
+import { ReminderSetting } from '@/features/reminders/ReminderSetting';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useTheme } from '@/hooks/use-theme';
+import { unsubscribePush } from '@/lib/push';
 import { styles } from '@/screens/tabs/settings.styles';
 
 const LINKS = [
@@ -37,6 +39,12 @@ const SettingsScreen = () => {
   const logout = useAuthStore((s) => s.logout);
   const preference = useAppearanceStore((s) => s.preference);
   const setPreference = useAppearanceStore((s) => s.setPreference);
+
+  // Quien cierra sesion no quiere que sus cobros sigan saliendo en este dispositivo. Si falla, se sale igual.
+  const handleLogout = async () => {
+    await unsubscribePush().catch(() => undefined);
+    await logout();
+  };
 
   return (
     <Screen>
@@ -88,13 +96,15 @@ const SettingsScreen = () => {
           />
         </Card>
 
+        <ReminderSetting />
+
         <LockSetting />
 
         <PaymentSetting />
 
         <IphonePaymentSetting />
 
-        <Button label="Cerrar sesión" variant="secondary" onPress={() => logout()} />
+        <Button label="Cerrar sesión" variant="secondary" onPress={() => void handleLogout()} />
       </View>
     </Screen>
   );

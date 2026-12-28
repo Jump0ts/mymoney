@@ -5,3 +5,7 @@ const dayFormatter = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, yea
 export const dayKey = (date: Date): string => date.toISOString().slice(0, 10);
 
 export const todayIn = (now: Date = new Date()): Date => new Date(`${dayFormatter.format(now)}T00:00:00.000Z`);
+
+const hourFormatter = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", hourCycle: "h23" });
+
+export const hourIn = (now: Date = new Date()): number => Number(hourFormatter.format(now));
