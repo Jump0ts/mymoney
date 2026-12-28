@@ -24,6 +24,8 @@ const item = (over: Partial<Recurring> = {}): Recurring => ({
   nextDate: '2026-12-23',
   autoPost: true,
   budgetItemId: null,
+  remindDaysBefore: null,
+  reminderNote: '',
   covered: false,
   ...over,
 });
@@ -102,6 +104,8 @@ describe('formulario', () => {
       nextDate: '2026-12-22',
       autoPost: true,
       budgetItemId: null,
+      remindDaysBefore: null,
+      reminderNote: '',
     });
     const values = toRecurringFormValues(item({ name: ' Netflix ' }));
     expect(values.amount).toBe('12,99');

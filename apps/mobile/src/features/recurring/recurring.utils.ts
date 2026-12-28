@@ -87,6 +87,7 @@ export const linkableGroups = (month: BudgetMonthResponse | undefined, frequency
 export const toRecurringInput = ({ type: _type, ...values }: RecurringFormValues): RecurringInput => ({
   ...values,
   name: values.name.trim(),
+  reminderNote: values.reminderNote.trim(),
   // El formulario ya lo ha validado.
   amount: parseAmountInput(values.amount) ?? 0,
 });
@@ -109,6 +110,8 @@ export const toRecurringFormValues = (item: Recurring | undefined, today: Date =
         nextDate: item.nextDate,
         autoPost: item.autoPost,
         budgetItemId: item.budgetItemId,
+        remindDaysBefore: item.remindDaysBefore,
+        reminderNote: item.reminderNote,
       }
     : {
         type: 'EXPENSE',
@@ -119,4 +122,6 @@ export const toRecurringFormValues = (item: Recurring | undefined, today: Date =
         nextDate: formatDateKey(today),
         autoPost: true,
         budgetItemId: null,
+        remindDaysBefore: null,
+        reminderNote: '',
       };

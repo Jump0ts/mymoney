@@ -17,6 +17,10 @@ export interface Recurring {
   autoPost: boolean;
   // Linea de la plantilla del presupuesto que paga cada cargo.
   budgetItemId: string | null;
+  // Dias antes del cargo en que se avisa; null, no se avisa. Solo en gastos.
+  remindDaysBefore: number | null;
+  // Que recordar en el aviso; vacio, el texto de siempre.
+  reminderNote: string;
   // El proximo cargo ya tiene su gasto en el presupuesto: no se apuntara otro.
   covered: boolean;
 }

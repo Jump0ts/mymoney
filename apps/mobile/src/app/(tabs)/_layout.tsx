@@ -3,12 +3,14 @@ import { Tabs } from 'expo-router';
 
 import { AddTabButton } from '@/components/AddTabButton';
 import { tabBarLabelStyle } from '@/constants/tab-bar';
+import { useKeepPushDevice } from '@/features/reminders/useReminders';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useTheme } from '@/hooks/use-theme';
 
 const TabsLayout = () => {
   const theme = useTheme();
   const isDesktop = useIsDesktop();
+  useKeepPushDevice();
 
   return (
     <Tabs

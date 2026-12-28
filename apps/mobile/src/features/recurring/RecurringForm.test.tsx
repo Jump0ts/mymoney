@@ -28,6 +28,11 @@ const mockGroups = [
 let mockMonth: { groups: typeof mockGroups } = { groups: [] };
 jest.mock('@/features/budgets/useBudgets', () => ({ useBudgetMonth: () => ({ data: mockMonth }) }));
 
+let mockDevices = 1;
+jest.mock('@/features/reminders/useReminders', () => ({
+  useReminderSettings: () => ({ data: { publicKey: 'k', hour: 10, hideAmounts: false, devices: mockDevices } }),
+}));
+
 const setup = (props: Partial<React.ComponentProps<typeof RecurringForm>> = {}) => {
   const onSubmit = jest.fn();
   render(<RecurringForm isSubmitting={false} submitError={null} onSubmit={onSubmit} {...props} />);
@@ -63,6 +68,8 @@ describe('RecurringForm', () => {
       categoryId: 'c1',
       autoPost: false,
       budgetItemId: null,
+      remindDaysBefore: null,
+      reminderNote: '',
     });
   });
 
@@ -138,6 +145,8 @@ describe('RecurringForm', () => {
       nextDate: '2027-01-16',
       autoPost: true,
       budgetItemId: null,
+      remindDaysBefore: null,
+      reminderNote: '',
       covered: false,
     };
     const onDelete = jest.fn();
@@ -147,5 +156,52 @@ describe('RecurringForm', () => {
     expect(screen.getByDisplayValue('12,99')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Borrar recurrente'));
     expect(onDelete).toHaveBeenCalledTimes(1);
+  });
+
+  describe('aviso antes del cobro', () => {
+    const item = {
+      id: 'r1',
+      type: 'EXPENSE' as const,
+      categoryId: 'c1',
+      name: 'Internet',
+      amount: '39.50',
+      frequency: 'MONTHLY' as const,
+      nextDate: '2027-01-10',
+      autoPost: true,
+      budgetItemId: null,
+      remindDaysBefore: null,
+      reminderNote: '',
+      covered: false,
+    };
+    afterEach(() => {
+      mockDevices = 1;
+    });
+
+    it('se elige con cuantos dias y que recordar', async () => {
+      const { onSubmit } = setup({ item });
+      expect(screen.queryByLabelText('Qué recordarme')).toBeNull();
+      fireEvent.press(screen.getByLabelText('2 días'));
+      expect(screen.queryByText(/activa antes los avisos/)).toBeNull();
+      fireEvent.changeText(screen.getByLabelText('Qué recordarme'), ' Del apartado ');
+      fireEvent.press(screen.getByText('Guardar cambios'));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      expect(onSubmit.mock.calls[0][0]).toMatchObject({ remindDaysBefore: 2, reminderNote: 'Del apartado' });
+    });
+
+    it('dice que no llegara si no hay ningun dispositivo con avisos', () => {
+      mockDevices = 0;
+      setup({ item: { ...item, remindDaysBefore: 1 } });
+      expect(screen.getByText(/activa antes los avisos en Ajustes/)).toBeTruthy();
+    });
+
+    it('un ingreso no lo ofrece, y al pasar a ingreso se quita', async () => {
+      const { onSubmit } = setup({ item: { ...item, remindDaysBefore: 3 } });
+      fireEvent.press(screen.getByLabelText('Ingreso'));
+      expect(screen.queryByLabelText('Avisarme antes del cobro')).toBeNull();
+      fireEvent.press(screen.getByLabelText('Nómina'));
+      fireEvent.press(screen.getByText('Guardar cambios'));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      expect(onSubmit.mock.calls[0][0].remindDaysBefore).toBeNull();
+    });
   });
 });

@@ -129,6 +129,8 @@ describe("/api/recurring", () => {
       nextDate: inDays(9),
       autoPost: true,
       budgetItemId: null,
+      remindDaysBefore: null,
+      reminderNote: "",
     });
     const list = (await as(user.token).get("/api/recurring")).body.recurring as { name: string }[];
     expect(list.map((r) => r.name)).toEqual(["Gimnasio", "Netflix"]);
