@@ -372,9 +372,7 @@ budgetsRouter.post(
 
     // Si el mes es anterior al primer presupuesto no se genera con la plantilla,
     // pero editarlo a mano si lo deja existir (solo con sus propias lineas).
-    if (!(await openMonth(userId, target))) {
-      await prisma.budgetMonth.create({ data: { userId, ...target } });
-    }
+    await ensureMonth(userId, target);
 
     const [itemPosition, entryPosition] = await Promise.all([
       nextItemPosition(userId, body.groupId),

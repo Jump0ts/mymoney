@@ -87,7 +87,8 @@ model BudgetGroup {
   name        String
   color       String        @default("#6C5CE7")
   limit       Decimal?      @db.Decimal(12, 2)
-  // Grupo que recibe lo que sobra del sueldo tras repartir el resto (como mucho uno por usuario).
+  // Grupo que recibe lo que sobra del sueldo tras repartir el resto (como mucho uno por usuario: lo asegura un indice
+  // unico parcial, BudgetGroup_userId_remainder_key, que Prisma no sabe declarar aqui y vive solo en su migracion).
   isRemainder Boolean       @default(false)
   position    Int           @default(0)
   createdAt   DateTime      @default(now())
