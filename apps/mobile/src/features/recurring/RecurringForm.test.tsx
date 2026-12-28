@@ -138,6 +138,7 @@ describe('RecurringForm', () => {
       nextDate: '2027-01-16',
       autoPost: true,
       budgetItemId: null,
+      covered: false,
     };
     const onDelete = jest.fn();
     setup({ item, onDelete });

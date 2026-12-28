@@ -13,6 +13,7 @@ it('muestra fecha, frecuencia y si hay que confirmarlo, y se abre al tocarlo', (
     nextDate: '2099-01-01',
     autoPost: false,
     budgetItemId: null,
+    covered: false,
   };
   const onPress = jest.fn();
   render(<RecurringRow item={item} categoryName="Salud" onPress={onPress} />);
@@ -34,6 +35,7 @@ it('un ingreso lleva el signo mas', () => {
     nextDate: '2099-01-28',
     autoPost: true,
     budgetItemId: null,
+    covered: false,
   };
   render(<RecurringRow item={item} categoryName="Nómina" onPress={jest.fn()} />);
 

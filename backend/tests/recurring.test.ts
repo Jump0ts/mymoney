@@ -315,12 +315,16 @@ describe("/api/recurring", () => {
       const item = await newLine(user);
       const { id } = await insert(user, "2026-02-05", { budgetItemId: item.id, autoPost: false });
       await as(user.token).get("/api/budgets/months/2026/2");
+      const covered = async () => (await as(user.token).get("/api/recurring")).body.recurring[0].covered;
+      expect(await covered()).toBe(false);
       expect((await pay(user, (await entryOf(item.id))!.id)).status).toBe(201);
+      expect(await covered()).toBe(true);
 
       const res = await as(user.token).post(`/api/recurring/${id}/confirm`, { date: "2026-02-05" });
 
       expect(res.body).toMatchObject({ posted: false, recurring: { nextDate: "2026-03-05" } });
       expect(await charges(user.userId)).toHaveLength(1);
+      expect(await covered()).toBe(false);
     });
 
     it("pagar la linea y llegar el cargo a la vez deja un solo gasto en ella", async () => {

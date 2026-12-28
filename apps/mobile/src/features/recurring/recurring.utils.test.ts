@@ -4,6 +4,7 @@ import {
   dayAndMonth,
   daysUntil,
   isWaiting,
+  pendingThisMonth,
   recurringNotices,
   recurringTotals,
   toRecurringFormValues,
@@ -23,6 +24,7 @@ const item = (over: Partial<Recurring> = {}): Recurring => ({
   nextDate: '2026-12-23',
   autoPost: true,
   budgetItemId: null,
+  covered: false,
   ...over,
 });
 
@@ -67,6 +69,29 @@ describe('avisos', () => {
 
     expect(recurringNotices(list, today).map((r) => r.id)).toEqual(['espera', 'manana']);
     expect(list.map((r) => isWaiting(r, today))).toEqual([true, false, false]);
+    expect(recurringNotices([item({ covered: true })], today)).toEqual([]);
+    // El que se confirma a mano sigue ahi: si no, no pasaria nunca al siguiente.
+    expect(recurringNotices([{ ...waiting, covered: true }], today)).toHaveLength(1);
+  });
+});
+
+describe('pendingThisMonth', () => {
+  it.each([
+    ['mensual de este mes', { nextDate: '2026-12-31' }, 10],
+    ['de otro mes', { nextDate: '2027-01-01' }, 0],
+    ['ya pagado en el presupuesto', { covered: true }, 0],
+    ['mensual de noviembre sin confirmar: queda el de diciembre', { nextDate: '2026-11-30' }, 10],
+    ['anual de noviembre sin confirmar', { nextDate: '2026-11-30', frequency: 'YEARLY' as const }, 0],
+    ['semanal: 23 y 30', { frequency: 'WEEKLY' as const }, 20],
+    ['semanal sin confirmar desde el 26 de noviembre: 3, 10, 17, 24 y 31', { nextDate: '2026-11-26', frequency: 'WEEKLY' as const }, 50],
+    ['semanal sin confirmar desde el 24 de noviembre: 1, 8, 15, 22 y 29', { nextDate: '2026-11-24', frequency: 'WEEKLY' as const }, 50],
+  ])('%s', (_name, over, expected) => {
+    expect(pendingThisMonth([item({ amount: '10', ...over })], today)).toEqual({ expense: expected, income: 0 });
+  });
+
+  it('separa los ingresos', () => {
+    const list = [item({ amount: '10' }), item({ type: 'INCOME', amount: '1800', nextDate: '2026-12-28' })];
+    expect(pendingThisMonth(list, today)).toEqual({ expense: 10, income: 1800 });
   });
 });
 

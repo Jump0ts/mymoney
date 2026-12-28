@@ -6,7 +6,7 @@ import { asyncHandler } from "../../utils/asyncHandler.js";
 import { dayKey, todayIn } from "../../utils/day.js";
 import { badRequest, conflict, notFound } from "../../utils/errors.js";
 import { chargeSchema, createRecurringSchema, updateRecurringSchema } from "./recurring.schema.js";
-import { advanceRecurring, postDue } from "./recurring.service.js";
+import { advanceRecurring, coveredIds, postDue } from "./recurring.service.js";
 import { toRecurringResponse, withType } from "./recurring.utils.js";
 
 export const recurringRouter = Router();
@@ -35,7 +35,7 @@ const assertNotPast = (date: Date) => {
   if (date < todayIn()) throw badRequest("El próximo cargo no puede ser en el pasado");
 };
 
-// Los recurrentes del usuario, por fecha del proximo cargo.
+// Los recurrentes del usuario, por fecha del proximo cargo. `covered`: ese cargo ya esta pagado en el presupuesto.
 recurringRouter.get(
   "/",
   asyncHandler(async (req, res) => {
@@ -44,7 +44,8 @@ recurringRouter.get(
       include: withType,
       orderBy: [{ nextDate: "asc" }, { name: "asc" }, { id: "asc" }],
     });
-    res.json({ recurring: recurring.map(toRecurringResponse) });
+    const covered = await coveredIds(recurring);
+    res.json({ recurring: recurring.map((item) => ({ ...toRecurringResponse(item), covered: covered.has(item.id) })) });
   }),
 );
 

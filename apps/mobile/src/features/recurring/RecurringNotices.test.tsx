@@ -19,6 +19,7 @@ const item = (over: Partial<Recurring>): Recurring => ({
   nextDate: inDays(0),
   autoPost: false,
   budgetItemId: null,
+  covered: false,
   ...over,
 });
 

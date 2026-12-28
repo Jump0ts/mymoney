@@ -34,6 +34,27 @@ const findLine = async (db: Prisma.TransactionClient, recurring: Recurring) => {
   return { id: entry.id, envelope: entry.envelope, covered: taken };
 };
 
+// Los recurrentes cuyo proximo cargo ya tiene su gasto en el presupuesto: al llegar el dia no se apuntara otro. Misma
+// regla que findLine.
+export const coveredIds = async (items: Recurring[]): Promise<Set<string>> => {
+  const candidates = items.filter(
+    ({ budgetItemId, frequency }) =>
+      budgetItemId && frequency !== "WEEKLY" && items.filter((other) => other.budgetItemId === budgetItemId).length === 1,
+  );
+  if (candidates.length === 0) return new Set();
+  const paid = await prisma.budgetEntry.findMany({
+    where: {
+      OR: candidates.map((item) => ({ userId: item.userId, itemId: item.budgetItemId, ...monthOf(item.nextDate) })),
+      envelope: false,
+      amount: { gt: 0 },
+      transactions: { some: {} },
+    },
+    select: { itemId: true },
+  });
+  const paidItems = new Set(paid.map((entry) => entry.itemId));
+  return new Set(candidates.filter((item) => paidItems.has(item.budgetItemId)).map((item) => item.id));
+};
+
 // Pasa un recurrente a su siguiente fecha y, si toca, apunta el cargo. La fecha solo avanza si sigue siendo la que se
 // leyo, y en la misma transaccion que el movimiento: dos peticiones (o dos servidores) a la vez nunca apuntan el mismo
 // cargo dos veces. Devuelve el recurrente ya avanzado y si se ha apuntado, o null si otro se adelanto.

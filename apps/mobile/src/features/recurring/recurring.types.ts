@@ -17,9 +17,11 @@ export interface Recurring {
   autoPost: boolean;
   // Linea de la plantilla del presupuesto que paga cada cargo.
   budgetItemId: string | null;
+  // El proximo cargo ya tiene su gasto en el presupuesto: no se apuntara otro.
+  covered: boolean;
 }
 
-export type RecurringInput = Omit<Recurring, 'id' | 'type' | 'amount'> & { amount: number };
+export type RecurringInput = Omit<Recurring, 'id' | 'type' | 'amount' | 'covered'> & { amount: number };
 
 // Al editar, `nextDate` solo viaja si se ha cambiado (ver withoutSameDate).
 export type RecurringChanges = Omit<RecurringInput, 'nextDate'> & { nextDate?: string };

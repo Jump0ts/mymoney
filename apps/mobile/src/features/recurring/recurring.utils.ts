@@ -1,6 +1,6 @@
 import { parseAmountInput } from '@/features/budgets/budgets.utils';
 import type { BudgetMonthResponse } from '@/features/budgets/budgets.types';
-import { formatDateKey } from '@/utils/date';
+import { formatDateKey, formatMonthKey, toYearMonth } from '@/utils/date';
 import { formatMonthLabel, toAmountText } from '@/utils/format';
 import type { RecurringFormValues } from './recurring.schema';
 import type { Recurring, RecurringChanges, RecurringFrequency, RecurringInput } from './recurring.types';
@@ -45,9 +45,31 @@ export const whenLabel = (dateKey: string, today: Date = new Date()): string => 
 export const isWaiting = (item: Recurring, today: Date = new Date()): boolean =>
   !item.autoPost && daysUntil(item.nextDate, today) <= 0;
 
-// De lo que hay que avisar: lo que espera confirmacion y lo que se cobra hoy o mañana. Llegan ya ordenados por fecha.
+// Lo que queda por cobrarse y por recibir de los recurrentes hasta fin de mes. Un cargo de un mes anterior que espera
+// confirmacion no cuenta (se apuntara en su mes), pero el de este mes, si.
+export const pendingThisMonth = (items: Recurring[], today: Date = new Date()) => {
+  const month = formatMonthKey(toYearMonth(today));
+  const lastDay = formatDateKey(new Date(today.getFullYear(), today.getMonth() + 1, 0, 12));
+  const charges = (item: Recurring) => {
+    if (item.nextDate > lastDay) return 0;
+    const inMonth = item.nextDate.startsWith(month);
+    if (item.frequency === 'WEEKLY') {
+      const weeks = Math.floor((dayNumber(lastDay) - dayNumber(item.nextDate)) / 7) + 1;
+      const before = inMonth ? 0 : Math.ceil((dayNumber(`${month}-01`) - dayNumber(item.nextDate)) / 7);
+      return weeks - before;
+    }
+    if (inMonth) return item.covered ? 0 : 1;
+    return item.frequency === 'MONTHLY' ? 1 : 0;
+  };
+  const sum = (type: Recurring['type']) =>
+    items.filter((item) => item.type === type).reduce((total, item) => total + charges(item) * Number(item.amount), 0);
+  return { expense: sum('EXPENSE'), income: sum('INCOME') };
+};
+
+// De lo que hay que avisar: lo que espera confirmacion y lo que se cobra hoy o mañana (si es automatico y ya esta pagado,
+// no hay nada que decir). Llegan ya ordenados por fecha.
 export const recurringNotices = (items: Recurring[], today: Date = new Date()): Recurring[] =>
-  items.filter((item) => daysUntil(item.nextDate, today) <= 1);
+  items.filter((item) => daysUntil(item.nextDate, today) <= 1 && !(item.autoPost && item.covered));
 
 // Lineas del presupuesto que puede pagar un recurrente: gastos que se repiten cada mes. Uno semanal cobra varias veces al
 // mes, asi que solo le vale un sobre.
