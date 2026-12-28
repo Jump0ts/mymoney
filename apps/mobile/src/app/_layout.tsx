@@ -3,10 +3,13 @@ import { Geist_500Medium } from '@expo-google-fonts/geist/500Medium';
 import { Geist_600SemiBold } from '@expo-google-fonts/geist/600SemiBold';
 import { Geist_700Bold } from '@expo-google-fonts/geist/700Bold';
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { Stack, ThemeProvider } from 'expo-router';
+import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ThemedView } from '@/components/themed-view';
+import { NAVIGATION_THEMES } from '@/constants/navigation-theme';
 import { PAY_ENTRY_SCREEN_OPTIONS } from '@/constants/screen-options';
 import { FontFamily } from '@/constants/theme';
 import SessionQueryProvider from '@/features/auth/SessionQueryProvider';
@@ -17,6 +20,7 @@ import { LockGate } from '@/features/lock/LockGate';
 import { useLockStore } from '@/features/lock/lock.store';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useRunOnce } from '@/hooks/useRunOnce';
+import { applyPageTheme } from '@/web/appShell';
 import PageTitle from '@/web/PageTitle';
 
 const RootLayout = () => {
@@ -26,6 +30,7 @@ const RootLayout = () => {
   const hydrate = useAuthStore((s) => s.hydrate);
 
   const hydrateAppearance = useAppearanceStore((s) => s.hydrate);
+  const preference = useAppearanceStore((s) => s.preference);
   const isLockHydrated = useLockStore((s) => s.isHydrated);
   const hydrateLock = useLockStore((s) => s.hydrate);
   // Solo las cuatro que se usan: importar el paquete entero meteria en el bundle las 18 variantes.
@@ -34,6 +39,10 @@ const RootLayout = () => {
   useRunOnce(hydrate);
   useRunOnce(hydrateAppearance);
   useRunOnce(hydrateLock);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') applyPageTheme(document, preference);
+  }, [preference]);
 
   // El titulo de la pestana va tambien mientras se hidrata la sesion: sale en el HTML estatico. Si la fuente no
   // carga (fontError) se sigue con la del sistema antes que dejar la app en blanco.
@@ -50,7 +59,7 @@ const RootLayout = () => {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SessionQueryProvider>
-        <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+        <ThemeProvider value={NAVIGATION_THEMES[colorScheme === 'dark' ? 'dark' : 'light']}>
           <PageTitle />
           <LockGate>
             <DesktopShell hasSession={!!token}>

@@ -4,6 +4,7 @@ import { AccessibilityInfo, View } from 'react-native';
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { Card } from '@/components/Card';
+import { CollapsingList } from '@/components/CollapsingList';
 import { ThemedText } from '@/components/themed-text';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { styles } from '@/features/recurring/RecurringNotices.styles';
@@ -31,15 +32,16 @@ export const PaymentNotices = () => {
     if (userId) refresh(userId).catch(() => undefined);
   });
 
-  if (payments.length === 0 || ownerId !== userId) return null;
+  if (ownerId !== userId) return null;
   const hiddenCount = payments.length - VISIBLE_COUNT;
 
   return (
-    <View style={styles.list}>
-      {payments.slice(0, VISIBLE_COUNT).map((payment) => {
+    <CollapsingList
+      items={payments.slice(0, VISIBLE_COUNT)}
+      renderItem={(payment) => {
         const name = payment.merchant || 'pago con tarjeta';
         return (
-          <Card key={payment.id} style={styles.notice} testID={`payment-notice-${payment.id}`}>
+          <Card style={styles.notice} testID={`payment-notice-${payment.id}`}>
             <View style={[styles.icon, { backgroundColor: theme.backgroundSelected }]}>
               <Feather name="credit-card" size={18} color={theme.text} />
             </View>
@@ -79,12 +81,14 @@ export const PaymentNotices = () => {
             </View>
           </Card>
         );
-      })}
-      {hiddenCount > 0 && (
-        <ThemedText type="caption" themeColor="textSecondary">
-          Y {hiddenCount} más por revisar
-        </ThemedText>
-      )}
-    </View>
+      }}
+      footer={
+        hiddenCount > 0 && (
+          <ThemedText type="caption" themeColor="textSecondary">
+            Y {hiddenCount} más por revisar
+          </ThemedText>
+        )
+      }
+    />
   );
 };

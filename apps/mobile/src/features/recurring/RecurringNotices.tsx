@@ -3,6 +3,7 @@ import { AccessibilityInfo, View } from 'react-native';
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { Card } from '@/components/Card';
+import { CollapsingList } from '@/components/CollapsingList';
 import { ThemedText } from '@/components/themed-text';
 import type { Account } from '@/features/accounts/accounts.types';
 import { useAccounts } from '@/features/accounts/useAccounts';
@@ -36,7 +37,6 @@ export const RecurringNotices = ({ limit }: { limit?: number }) => {
   const busy = confirmCharge.isPending || skipCharge.isPending || move.isPending;
 
   const notices = recurringNotices(items).slice(0, limit);
-  if (notices.length === 0) return null;
 
   const handleConfirm = (item: Recurring) =>
     confirmCharge.mutate(item, {
@@ -75,15 +75,16 @@ export const RecurringNotices = ({ limit }: { limit?: number }) => {
   };
 
   return (
-    <View style={styles.list}>
-      {notices.map((item) => {
+    <CollapsingList
+      items={notices}
+      renderItem={(item) => {
         const waiting = isWaiting(item);
         const income = item.type === 'INCOME';
         const when = whenLabel(item.nextDate);
         const pending = pendingMove(item, accounts);
         const detail = waiting ? when : item.autoPost ? 'se apuntará solo' : 'te pediremos confirmarlo';
         return (
-          <Card key={item.id} style={styles.notice} testID={`recurring-notice-${item.id}`}>
+          <Card style={styles.notice} testID={`recurring-notice-${item.id}`}>
             <View style={[styles.icon, { backgroundColor: theme.backgroundSelected }]}>
               <Feather name={waiting ? 'help-circle' : 'clock'} size={18} color={theme.text} />
             </View>
@@ -149,7 +150,7 @@ export const RecurringNotices = ({ limit }: { limit?: number }) => {
             </View>
           </Card>
         );
-      })}
-    </View>
+      }}
+    />
   );
 };
