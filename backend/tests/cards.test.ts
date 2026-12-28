@@ -137,6 +137,21 @@ describe("crear y editar", () => {
     expect(await status({ card: { ...card, payDay: 32 } })).toBe(400);
   });
 
+  it("puede recibir los pagos detectados en el movil; un apartado, no", async () => {
+    const { api, create, visa, bbva, list } = await setup();
+    const potId = (await create({ name: "Fijos", parentId: bbva })).body.id;
+    const chosen = async () => ((await list()) as unknown as { name: string; isPayment: boolean }[]).filter((a) => a.isPayment).map((a) => a.name);
+    expect(await chosen()).toEqual([]);
+    expect((await api.patch(`/api/accounts/${potId}`, { isPayment: true })).status).toBe(400);
+    expect((await api.patch(`/api/accounts/${visa}`, { isPayment: true })).status).toBe(204);
+    expect(await chosen()).toEqual(["Visa"]);
+    await api.patch(`/api/accounts/${bbva}`, { isPayment: true });
+    expect(await chosen()).toEqual(["BBVA"]);
+    await api.patch(`/api/accounts/${visa}`, { isPayment: true });
+    await api.del(`/api/accounts/${visa}`);
+    expect(await chosen()).toEqual([]);
+  });
+
   it("un recurrente se puede cargar en ella, pero sin apartado", async () => {
     const { api, create, visa, bbva, balances, categoryId } = await setup();
     const potId = (await create({ name: "Fijos", parentId: bbva })).body.id;

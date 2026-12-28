@@ -29,6 +29,9 @@ export const useSaveAccount = () =>
       : apiRequest('/api/accounts', { method: 'POST', body }),
   );
 
+export const useSetPaymentAccount = () =>
+  useAccountsMutation((id: string) => apiRequest<void>(`/api/accounts/${id}`, { method: 'PATCH', body: { isPayment: true } }));
+
 export const useTransfer = () =>
   useAccountsMutation((body: TransferInput) => apiRequest('/api/accounts/transfers', { method: 'POST', body }));
 

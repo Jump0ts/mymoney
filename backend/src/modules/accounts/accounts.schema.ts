@@ -26,8 +26,9 @@ const cardSchema = z.object({ payDay: dayOfMonthSchema, closingDay: dayOfMonthSc
 // Con parentId es un apartado de esa cuenta, y su saldo inicial sale de ella.
 export const createAccountSchema = accountFields.extend({ parentId: z.string().min(1).optional(), card: cardSchema.optional() });
 
-// `balance` cuadra el saldo con el real; `isMain` la hace principal (dejar de serlo es elegir otra).
-export const updateAccountSchema = accountFields.partial().extend({ isMain: z.literal(true).optional(), card: cardSchema.optional() });
+// `balance` cuadra el saldo con el real; `isMain` la hace principal e `isPayment`, la de los pagos detectados en el movil
+// (dejar de serlo es elegir otra).
+export const updateAccountSchema = accountFields.partial().extend({ isMain: z.literal(true).optional(), isPayment: z.literal(true).optional(), card: cardSchema.optional() });
 
 export const transferSchema = z
   .object({ fromId: z.string().min(1), toId: z.string().min(1), amount: positiveAmountSchema })

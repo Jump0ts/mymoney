@@ -19,6 +19,8 @@ export interface Account {
   // Con el, es un apartado de esa cuenta; sin el, una cuenta.
   parentId: string | null;
   isMain: boolean;
+  // La elegida para los pagos detectados en el movil; ninguna, si van a la principal.
+  isPayment: boolean;
   // En una cuenta, sin contar lo que hay en sus apartados. En una tarjeta, lo que se debe, en negativo.
   balance: number;
   // Dia en que se escribio el saldo real: un movimiento anterior ya va incluido en el.

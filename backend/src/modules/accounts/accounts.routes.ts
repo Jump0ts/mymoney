@@ -76,12 +76,13 @@ accountsRouter.delete(
 accountsRouter.patch(
   "/:id",
   asyncHandler(async (req, res) => {
-    const { balance, isMain, card, ...body } = updateAccountSchema.parse(req.body);
+    const { balance, isMain, isPayment, card, ...body } = updateAccountSchema.parse(req.body);
     const userId = req.auth!.userId;
     await withBalances(userId, async (db, balances) => {
       const account = await findAccount(db, userId, req.params.id);
       if (!account.parentId && (body.goalAmount || body.goalDate)) throw badRequest(GOAL_ONLY_POT);
       if ((account.parentId || account.payDay) && isMain) throw badRequest("La principal tiene que ser una cuenta");
+      if (account.parentId && isPayment) throw badRequest("Un pago sale de una cuenta o una tarjeta, no de un apartado");
       if (card && !account.payDay) throw badRequest("Una cuenta no se convierte en tarjeta: crea la tarjeta aparte");
       if (card) await assertBankAccount(db, userId, card.payFromId);
       await db.account.update({
@@ -98,6 +99,7 @@ accountsRouter.patch(
         },
       });
       if (isMain) await db.user.update({ where: { id: userId }, data: { mainAccountId: account.id } });
+      if (isPayment) await db.user.update({ where: { id: userId }, data: { paymentAccountId: account.id } });
     });
     res.status(204).send();
   }),

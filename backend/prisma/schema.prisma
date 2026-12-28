@@ -44,6 +44,9 @@ model User {
   // De la que salen los movimientos que no dicen cuenta; sin elegir ninguna, la mas antigua.
   mainAccount         Account?         @relation("main", fields: [mainAccountId], references: [id], onDelete: SetNull)
   mainAccountId       String?          @unique
+  // A la que van los pagos detectados en el movil, que puede ser una tarjeta (null: la principal).
+  paymentAccount      Account?         @relation("payments", fields: [paymentAccountId], references: [id], onDelete: SetNull)
+  paymentAccountId    String?          @unique
 }
 
 model Category {
@@ -293,6 +296,7 @@ model Account {
   user           User          @relation("owner", fields: [userId], references: [id], onDelete: Cascade)
   userId         String
   mainOf         User?         @relation("main")
+  paymentsOf     User?         @relation("payments")
   name           String
   color          String        @default("#6C5CE7")
   parent         Account?      @relation("pots", fields: [parentId], references: [id], onDelete: Cascade)

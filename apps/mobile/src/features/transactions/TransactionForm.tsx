@@ -49,6 +49,8 @@ const NO_RECENTS: string[] = [];
 
 interface TransactionFormProps {
   defaultValues?: AddTransactionFormValues;
+  // Viene de un pago detectado en el movil: sin tocar la cuenta, es la elegida para ellos.
+  isPayment?: boolean;
   // Sin el, "Guardar gasto", "Guardar ingreso"...
   submitLabel?: string;
   isSubmitting: boolean;
@@ -86,6 +88,7 @@ export const TransactionForm = ({
   suggestCategory = false,
   favorite,
   header,
+  isPayment = false,
 }: TransactionFormProps) => {
   const theme = useTheme();
   const isDesktop = useIsDesktop();
@@ -131,7 +134,7 @@ export const TransactionForm = ({
 
   const accountId = useWatch({ control, name: 'accountId' });
   const accounts = useAccounts().data?.accounts.filter(({ parentId }) => !parentId) ?? [];
-  const shownAccountId = accountId === undefined ? defaultAccountId(accounts, occurredAt) : accountId;
+  const shownAccountId = accountId === undefined ? defaultAccountId(accounts, occurredAt, isPayment) : accountId;
 
   const description = useWatch({ control, name: 'description' });
   const amount = useWatch({ control, name: 'amount' });

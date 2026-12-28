@@ -140,10 +140,11 @@ export const startCardJob = () => {
 };
 
 export const listAccounts = async (userId: string) => {
-  const [accounts, balances, main, transfers] = await Promise.all([
+  const [accounts, balances, main, { paymentAccountId }, transfers] = await Promise.all([
     prisma.account.findMany({ where: { userId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
     balancesOf(prisma, userId),
     findMain(prisma, userId),
+    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { paymentAccountId: true } }),
     prisma.transfer.findMany({
       where: { userId },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -160,6 +161,7 @@ export const listAccounts = async (userId: string) => {
       color,
       parentId,
       isMain: id === main?.id,
+      isPayment: id === paymentAccountId,
       balance: Number(balances.get(id)),
       balanceDate: dayKey(balanceDate),
       goalAmount: goalAmount && Number(goalAmount),

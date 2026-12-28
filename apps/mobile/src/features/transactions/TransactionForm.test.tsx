@@ -71,7 +71,7 @@ jest.mock('./useTransactions', () => ({
     (enabled && mockSuggestions[`${type} ${description}`]) || null,
 }));
 
-let mockAccounts: { id: string; name: string; color: string; parentId: string | null; isMain: boolean; balanceDate: string }[] = [];
+let mockAccounts: { id: string; name: string; color: string; parentId: string | null; isMain: boolean; balanceDate: string; isPayment?: boolean }[] = [];
 jest.mock('@/features/accounts/useAccounts', () => ({ useAccounts: () => ({ data: { accounts: mockAccounts } }) }));
 
 const noop = () => {};
@@ -1266,6 +1266,13 @@ describe('TransactionForm - gasto nuevo en un grupo del presupuesto', () => {
       fireEvent.press(screen.getByRole('radio', { name }));
       expect(isPicked(name)).toBe(true);
       expect(await submitted(onSubmit)).toBe(expected);
+    });
+
+    it('un pago del movil viene con la suya puesta', () => {
+      mockAccounts = [account('BBVA', { isMain: true }), account('Visa', { isPayment: true })];
+      const defaultValues = { type: 'EXPENSE' as const, categoryId: '', amount: 20, description: '', occurredAt: new Date(2026, 4, 5, 12) };
+      render(<TransactionForm isPayment defaultValues={defaultValues} isSubmitting={false} submitError={null} onSubmit={jest.fn()} />);
+      expect(isPicked('Visa')).toBe(true);
     });
 
     it('un gasto anterior al saldo no va a ninguna, y dice por que', () => {
