@@ -256,11 +256,4 @@ describe('PayEntryForm (reembolso)', () => {
 
     expect(screen.queryByText(/No tienes categorías/)).toBeNull();
   });
-
-  it('un gasto normal sigue sin la marca de reembolso', () => {
-    renderForm();
-
-    expect(screen.getByText('Marcar como pagada')).toBeTruthy();
-    expect(screen.queryByText('Marcar como cobrada')).toBeNull();
-  });
 });

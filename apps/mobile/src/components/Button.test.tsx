@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { Button } from './Button';
 
 describe('Button', () => {
@@ -38,7 +39,7 @@ describe('Button', () => {
 
 describe('Button (colores)', () => {
   const flat = (node: ReturnType<typeof screen.getByText>) =>
-    Object.assign({}, ...[node.props.style].flat(Infinity).filter(Boolean));
+    StyleSheet.flatten(node.props.style);
 
   it('el secundario es un contorno sin relleno', () => {
     render(<Button label="Cancelar" variant="secondary" onPress={jest.fn()} />);

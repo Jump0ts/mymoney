@@ -4,15 +4,10 @@ import { ApiError } from '@/lib/api';
 import { confirmAsync } from '@/utils/alert';
 import { BudgetGroupForm } from './BudgetGroupForm';
 
-// El campo de color pide los colores propios guardados al servidor: aqui no hay ninguno.
-const mockSavedColors: { id: string; hex: string; createdAt: string }[] = [];
-const mockSaveColor = jest.fn();
-
-jest.mock('@/features/colors/useColors', () => ({
-  useSavedColors: () => ({ data: mockSavedColors }),
-  useSaveColor: () => ({ mutate: mockSaveColor }),
-  useRemoveColor: () => ({ mutate: jest.fn(), isPending: false }),
-}));
+jest.mock('@/features/colors/useColors');
+const { mockSaveColor, mockSavedColors } = jest.requireMock<typeof import('@/features/colors/__mocks__/useColors')>(
+  '@/features/colors/useColors',
+);
 
 jest.mock('@/utils/alert', () => ({ confirmAsync: jest.fn().mockResolvedValue(true), notify: jest.fn() }));
 

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { MonthlyBarChart } from './MonthlyBarChart';
 import type { MonthBreakdown } from '@/features/transactions/transactions.types';
 
@@ -10,7 +11,7 @@ const data: MonthBreakdown[] = [
 ];
 
 const barHeight = (testID: string) => {
-  const style = Object.assign({}, ...[screen.getByTestId(testID).props.style].flat().filter(Boolean));
+  const style = StyleSheet.flatten(screen.getByTestId(testID).props.style);
   return style.height as string;
 };
 

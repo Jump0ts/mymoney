@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import request from "supertest";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { app, registerUser } from "./helpers.js";
+import { app, as, registerUser } from "./helpers.js";
 import { env } from "../src/env.js";
 import { prisma } from "../src/prisma.js";
 import { DEFAULT_CATEGORIES } from "../src/modules/categories/categories.constants.js";
@@ -120,7 +120,7 @@ describe("GET /api/auth/me", () => {
     await prisma.category.deleteMany();
     await prisma.user.deleteMany();
 
-    const res = await request(app).get("/api/auth/me").set("Authorization", `Bearer ${registered.body.token}`);
+    const res = await as(registered.body.token).get("/api/auth/me");
 
     expect(res.status).toBe(401);
   });
@@ -129,7 +129,7 @@ describe("GET /api/auth/me", () => {
     const { res: registerRes } = await registerUser();
     const token = registerRes.body.token;
 
-    const res = await request(app).get("/api/auth/me").set("Authorization", `Bearer ${token}`);
+    const res = await as(token).get("/api/auth/me");
 
     expect(res.status).toBe(200);
     expect(res.body.user.id).toBe(registerRes.body.user.id);

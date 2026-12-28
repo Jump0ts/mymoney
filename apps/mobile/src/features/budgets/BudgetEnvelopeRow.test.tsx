@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import type { BudgetEntry } from './budgets.types';
 import { BudgetEnvelopeRow } from './BudgetEnvelopeRow';
 
@@ -23,7 +24,7 @@ const labelOf = () => String(screen.getByTestId('budget-entry-super').props.acce
 
 const barWidth = () => {
   const fill = screen.getByTestId('budget-envelope-fill-super');
-  return Object.assign({}, ...[fill.props.style].flat(Infinity).filter(Boolean)).width;
+  return StyleSheet.flatten(fill.props.style).width;
 };
 
 describe('BudgetEnvelopeRow', () => {

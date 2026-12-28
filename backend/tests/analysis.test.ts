@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
-import { app, registerUser } from "./helpers.js";
+import { app, as, registerUser } from "./helpers.js";
 import { prisma } from "../src/prisma.js";
 import { baseMonthsFor, countWeekdays } from "../src/modules/analysis/analysis.utils.js";
 
@@ -15,7 +15,7 @@ const setup = async () => {
       data: { userId, categoryId, type, amount, occurredAt: new Date(`${date}T12:00:00.000Z`) },
     });
   const analysis = async (path = "2026/9") =>
-    (await request(app).get(`/api/analysis/${path}`).set("Authorization", `Bearer ${token}`)).body;
+    (await as(token).get(`/api/analysis/${path}`)).body;
   return { token, category, spend, analysis };
 };
 
@@ -42,7 +42,7 @@ describe("GET /api/analysis/:year/:month", () => {
   it("sin token da 401 y un mes imposible 400", async () => {
     const { token } = await setup();
     expect((await request(app).get("/api/analysis/2026/9")).status).toBe(401);
-    const res = await request(app).get("/api/analysis/2026/13").set("Authorization", `Bearer ${token}`);
+    const res = await as(token).get("/api/analysis/2026/13");
     expect(res.status).toBe(400);
   });
 

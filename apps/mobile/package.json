@@ -68,7 +68,8 @@
     "collectCoverageFrom": [
       "src/**/*.{ts,tsx}",
       "!src/app/**",
-      "!src/testing/**"
+      "!src/testing/**",
+      "!src/**/__mocks__/**"
     ],
     "coverageReporters": [
       "text",

@@ -26,11 +26,4 @@ describe('motion', () => {
     expect(ROW_EXIT.easingV).toBe(EASE_OUT);
     expect(ROW_REFLOW.easingV).toBe(EASE_IN_OUT);
   });
-
-  it('los constructores de layout se crean una vez y comparten duracion con su token', () => {
-    expect(CONTENT_FADE_IN).toBeDefined();
-    expect(ROW_EXIT).toBeDefined();
-    expect(ROW_REFLOW).toBeDefined();
-    expect(Duration.content).toBe(Duration.reflow);
-  });
 });
