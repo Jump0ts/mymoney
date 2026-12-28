@@ -127,6 +127,7 @@ describe("/api/recurring", () => {
       frequency: "MONTHLY",
       nextDate: inDays(9),
       autoPost: true,
+      budgetItemId: null,
     });
     const list = (await as(user.token).get("/api/recurring")).body.recurring as { name: string }[];
     expect(list.map((r) => r.name)).toEqual(["Gimnasio", "Netflix"]);
@@ -237,6 +238,122 @@ describe("/api/recurring", () => {
       expect((await as(user.token).post(url, { date: inDays(5) })).body.recurring.nextDate).toBe(inDays(12));
       expect((await as(user.token).post(url, { date: inDays(5) })).status).toBe(409);
       expect(await charges(user.userId)).toEqual([]);
+    });
+  });
+
+  describe("linea del presupuesto", () => {
+    // Una linea de plantilla en su grupo, con el presupuesto de enero de 2026 ya abierto.
+    const newLine = async (user: User, over: object = {}) => {
+      const group = await prisma.budgetGroup.create({ data: { userId: user.userId, name: "Fijos" } });
+      await prisma.budgetMonth.create({ data: { userId: user.userId, year: 2026, month: 1 } });
+      return prisma.budgetItem.create({
+        data: { userId: user.userId, groupId: group.id, name: "Netflix", amount: 13, ...over },
+      });
+    };
+    const entryOf = (itemId: string, month = 2) =>
+      prisma.budgetEntry.findFirst({ where: { itemId, year: 2026, month }, include: { transactions: true } });
+    const pay = async (user: User, budgetEntryId: string) =>
+      as(user.token).post("/api/transactions", {
+        categoryId: user.categoryId,
+        type: "EXPENSE",
+        amount: 13,
+        occurredAt: "2026-02-03T12:00:00.000Z",
+        budgetEntryId,
+      });
+
+    it("el cargo paga la linea de su mes, aunque el mes no se hubiera abierto", async () => {
+      const user = await newUser();
+      const item = await newLine(user);
+      await insert(user, "2026-02-05", { budgetItemId: item.id });
+
+      await postAllDue(day("2026-02-05"));
+
+      const entry = await entryOf(item.id);
+      expect(entry).toMatchObject({ paid: true });
+      expect(entry!.transactions.map((t) => Number(t.amount))).toEqual([12.99]);
+    });
+
+    it("si la linea ya tiene su gasto no apunta otro: avanza y lo dice", async () => {
+      const user = await newUser();
+      const item = await newLine(user);
+      const { id } = await insert(user, "2026-02-05", { budgetItemId: item.id, autoPost: false });
+      await as(user.token).get("/api/budgets/months/2026/2");
+      expect((await pay(user, (await entryOf(item.id))!.id)).status).toBe(201);
+
+      const res = await as(user.token).post(`/api/recurring/${id}/confirm`, { date: "2026-02-05" });
+
+      expect(res.body).toMatchObject({ posted: false, recurring: { nextDate: "2026-03-05" } });
+      expect(await charges(user.userId)).toHaveLength(1);
+    });
+
+    it("pagar la linea y llegar el cargo a la vez deja un solo gasto en ella", async () => {
+      const user = await newUser();
+      const item = await newLine(user);
+      await insert(user, "2026-02-05", { budgetItemId: item.id });
+      await as(user.token).get("/api/budgets/months/2026/2");
+      const entry = (await entryOf(item.id))!;
+
+      await Promise.all([postAllDue(day("2026-02-05")), pay(user, entry.id)]);
+
+      expect(await charges(user.userId)).toHaveLength(1);
+      expect((await entryOf(item.id))!.transactions).toHaveLength(1);
+    });
+
+    it("un sobre recibe todos los cargos semanales y no se marca como pagado", async () => {
+      const user = await newUser();
+      const item = await newLine(user, { envelope: true });
+      await insert(user, "2026-02-02", { budgetItemId: item.id, frequency: "WEEKLY" });
+
+      await postAllDue(day("2026-02-20"));
+
+      const entry = await entryOf(item.id);
+      expect(entry!.paid).toBe(false);
+      expect(entry!.transactions).toHaveLength(3);
+    });
+
+    it.each([
+      ["los demas cargos de uno semanal", { frequency: "WEEKLY" }, 1, "2026-02-13"],
+      ["el de otro recurrente con la misma linea", {}, 2, "2026-02-05"],
+    ])("en una linea normal, %s se apuntan sin enlazar", async (_name, over, copies, until) => {
+      const user = await newUser();
+      const item = await newLine(user);
+      for (let i = 0; i < copies; i++) await insert(user, "2026-02-05", { budgetItemId: item.id, ...over });
+
+      await postAllDue(day(until));
+
+      expect(await charges(user.userId)).toHaveLength(2);
+      expect((await entryOf(item.id))!.transactions).toHaveLength(1);
+    });
+
+    it("sin la linea en ese mes, o borrada de la plantilla, el cargo se apunta igual", async () => {
+      const user = await newUser();
+      const item = await newLine(user);
+      const { id } = await insert(user, "2026-02-05", { budgetItemId: item.id });
+      await as(user.token).get("/api/budgets/months/2026/2");
+      await prisma.budgetEntry.deleteMany({ where: { itemId: item.id } });
+      await postAllDue(day("2026-02-05"));
+
+      await as(user.token).del(`/api/budgets/items/${item.id}`);
+      expect((await prisma.recurring.findUniqueOrThrow({ where: { id } })).budgetItemId).toBeNull();
+      await postAllDue(day("2026-03-05"));
+
+      expect(await charges(user.userId)).toHaveLength(2);
+    });
+
+    it("se elige y se quita; no vale una de reembolso ni la de otro usuario", async () => {
+      const user = await newUser();
+      const other = await newUser();
+      const item = await newLine(user);
+      const refund = await prisma.budgetItem.create({
+        data: { userId: user.userId, groupId: item.groupId, name: "Mitad", amount: -5 },
+      });
+
+      const created = await as(user.token).post("/api/recurring", netflix(user, { budgetItemId: item.id }));
+      expect(created.body.recurring.budgetItemId).toBe(item.id);
+      const url = `/api/recurring/${created.body.recurring.id}`;
+      expect((await as(user.token).patch(url, { budgetItemId: refund.id })).status).toBe(400);
+      expect((await as(user.token).patch(url, { budgetItemId: null })).body.recurring.budgetItemId).toBeNull();
+      expect((await as(other.token).post("/api/recurring", netflix(other, { budgetItemId: item.id }))).status).toBe(404);
     });
   });
 

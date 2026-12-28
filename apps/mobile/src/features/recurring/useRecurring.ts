@@ -15,7 +15,7 @@ export const useRecurring = () =>
 
 // Casi todo lo que se hace con un recurrente puede crear un movimiento (crearlo o moverlo a hoy, confirmarlo): se
 // refrescan los dos. Tambien si falla: un cargo que ya estaba apuntado desde otro sitio es que la lista esta anticuada.
-const useRecurringMutation = <TInput>(mutationFn: (input: TInput) => Promise<unknown>) => {
+const useRecurringMutation = <TInput, TResult>(mutationFn: (input: TInput) => Promise<TResult>) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
@@ -39,9 +39,10 @@ export const useDeleteRecurring = () =>
 // La fecha dice que cargo es: dos toques seguidos no confirman ni saltan tambien el siguiente.
 type Charge = Pick<Recurring, 'id' | 'nextDate'>;
 
+// `posted` es false si su linea del presupuesto ya tenia el gasto de ese mes.
 export const useConfirmCharge = () =>
   useRecurringMutation(({ id, nextDate }: Charge) =>
-    apiRequest(`/api/recurring/${id}/confirm`, { method: 'POST', body: { date: nextDate } }),
+    apiRequest<{ posted: boolean }>(`/api/recurring/${id}/confirm`, { method: 'POST', body: { date: nextDate } }),
   );
 
 export const useSkipCharge = () =>

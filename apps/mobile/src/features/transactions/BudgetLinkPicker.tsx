@@ -51,7 +51,7 @@ interface LinkOptionProps {
   onPress: () => void;
 }
 
-const LinkOption = ({ testID, name, label, amount, selected, onPress }: LinkOptionProps) => {
+export const LinkOption = ({ testID, name, label, amount, selected, onPress }: LinkOptionProps) => {
   const theme = useTheme();
   return (
     <AnimatedPressable
@@ -74,6 +74,33 @@ const LinkOption = ({ testID, name, label, amount, selected, onPress }: LinkOpti
   );
 };
 
+interface LinkToggleProps {
+  summary: string;
+  linked: boolean;
+  expanded: boolean;
+  onPress: () => void;
+}
+
+// La linea elegida; al tocarla se abre o se cierra la lista.
+export const LinkToggle = ({ summary, linked, expanded, onPress }: LinkToggleProps) => {
+  const theme = useTheme();
+  return (
+    <AnimatedPressable
+      accessibilityRole="button"
+      accessibilityLabel={`Línea del presupuesto: ${summary}`}
+      accessibilityState={{ expanded }}
+      testID="budget-link-toggle"
+      onPress={onPress}
+      style={styles.toggle}>
+      <Feather name="link" size={18} color={linked ? theme.primary : theme.textSecondary} />
+      <ThemedText numberOfLines={1} themeColor={linked ? 'text' : 'textSecondary'} style={styles.toggleText}>
+        {summary}
+      </ThemedText>
+      <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={theme.textSecondary} />
+    </AnimatedPressable>
+  );
+};
+
 // Elige de donde sale este gasto en el presupuesto del mes: una linea que ya existe (solo salen lineas de gasto, no
 // reembolsos; una linea normal solo si no tiene ya otro gasto, un sobre siempre) o un grupo, para que el gasto cree su
 // propia linea puntual. Con un reembolso salen solo las lineas de reembolso que aun no tienen el suyo, y el grupo
@@ -90,7 +117,6 @@ export const BudgetLinkPicker = ({
   ownLineId,
   onExpandedChange,
 }: BudgetLinkPickerProps) => {
-  const theme = useTheme();
   // Una linea de reembolso se guarda con importe negativo; al enlazar un reembolso se ofrece y se rellena lo que te
   // devuelven, sin signo.
   const plannedOf = (amount: string) => (refund ? amount.replace(/^-/, '') : amount);
@@ -156,19 +182,7 @@ export const BudgetLinkPicker = ({
 
   return (
     <View style={styles.container}>
-      <AnimatedPressable
-        accessibilityRole="button"
-        accessibilityLabel={`Línea del presupuesto: ${summary}`}
-        accessibilityState={{ expanded }}
-        testID="budget-link-toggle"
-        onPress={() => setExpanded(!expanded)}
-        style={styles.toggle}>
-        <Feather name="link" size={18} color={linked ? theme.primary : theme.textSecondary} />
-        <ThemedText numberOfLines={1} themeColor={linked ? 'text' : 'textSecondary'} style={styles.toggleText}>
-          {summary}
-        </ThemedText>
-        <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={theme.textSecondary} />
-      </AnimatedPressable>
+      <LinkToggle summary={summary} linked={linked} expanded={expanded} onPress={() => setExpanded(!expanded)} />
 
       {expanded && (
         <View accessibilityRole="radiogroup" accessibilityLabel="Línea del presupuesto" style={styles.panel}>

@@ -9,6 +9,7 @@ export const recurringSchema = yup.object({
   frequency: yup.mixed<RecurringFrequency>().oneOf(['WEEKLY', 'MONTHLY', 'YEARLY']).required(),
   nextDate: yup.string().required(),
   autoPost: yup.boolean().required(),
+  budgetItemId: yup.string().nullable().defined(),
 });
 
 export type RecurringFormValues = yup.InferType<typeof recurringSchema>;

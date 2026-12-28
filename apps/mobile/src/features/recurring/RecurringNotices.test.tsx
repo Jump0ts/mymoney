@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
-import { confirmAsync } from '@/utils/alert';
+import { confirmAsync, notify } from '@/utils/alert';
 import { formatDateKey } from '@/utils/date';
 import type { Recurring } from './recurring.types';
 import { RecurringNotices } from './RecurringNotices';
@@ -17,6 +17,7 @@ const item = (over: Partial<Recurring>): Recurring => ({
   frequency: 'MONTHLY',
   nextDate: inDays(0),
   autoPost: false,
+  budgetItemId: null,
   ...over,
 });
 
@@ -44,6 +45,18 @@ describe('RecurringNotices', () => {
     fireEvent.press(screen.getByLabelText('Apuntar Netflix'));
 
     expect(mockConfirm.mock.calls[0][0]).toMatchObject({ id: 'r1', nextDate: inDays(0) });
+  });
+
+  it('si la linea del presupuesto ya estaba pagada, avisa de que no se ha apuntado otro', () => {
+    mockItems = [item({})];
+    render(<RecurringNotices />);
+    fireEvent.press(screen.getByLabelText('Apuntar Netflix'));
+    const { onSuccess } = mockConfirm.mock.calls[0][1];
+
+    onSuccess({ posted: true });
+    expect(notify).not.toHaveBeenCalled();
+    onSuccess({ posted: false });
+    expect(notify).toHaveBeenCalledWith('Ya estaba pagado', expect.stringContaining('Netflix'));
   });
 
   it('el automatico de mañana solo se puede saltar, y pide confirmacion antes', async () => {

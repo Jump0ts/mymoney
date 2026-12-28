@@ -23,6 +23,12 @@ const assertExpenseCategory = async (id: string, userId: string) => {
   if (category.type !== "EXPENSE") throw badRequest("Un gasto recurrente necesita una categoría de gasto");
 };
 
+const assertBudgetLine = async (id: string, userId: string) => {
+  const item = await prisma.budgetItem.findFirst({ where: { id, userId } });
+  if (!item) throw notFound("Línea del presupuesto no encontrada");
+  if (item.amount.lte(0)) throw badRequest("Un gasto recurrente solo paga una línea de gasto");
+};
+
 const assertNotPast = (date: Date) => {
   if (date < todayIn()) throw badRequest("El próximo cargo no puede ser en el pasado");
 };
@@ -45,6 +51,7 @@ recurringRouter.post(
     const body = createRecurringSchema.parse(req.body);
     const userId = req.auth!.userId;
     await assertExpenseCategory(body.categoryId, userId);
+    if (body.budgetItemId) await assertBudgetLine(body.budgetItemId, userId);
     assertNotPast(body.nextDate);
 
     const created = await prisma.recurring.create({
@@ -62,6 +69,7 @@ recurringRouter.patch(
     const userId = req.auth!.userId;
     const existing = await findOwned(req.params.id, userId);
     if (body.categoryId) await assertExpenseCategory(body.categoryId, userId);
+    if (body.budgetItemId) await assertBudgetLine(body.budgetItemId, userId);
 
     // Mandar la misma fecha no la cambia: uno del 31 que ahora cae en 28 de febrero sigue siendo del 31, y uno por
     // confirmar con fecha pasada se puede editar sin moverlo.
@@ -91,10 +99,11 @@ const resolveCharge = async (req: Request, { post }: { post: boolean }) => {
 
   const next = await advanceRecurring(recurring, { post });
   if (!next) throw alreadyDone();
-  return { recurring: toRecurringResponse(next) };
+  return { recurring: toRecurringResponse(next.recurring), posted: next.posted };
 };
 
-// Confirma un cargo que ya ha llegado: crea su movimiento y pasa al siguiente.
+// Confirma un cargo que ya ha llegado: crea su movimiento y pasa al siguiente. `posted` es false si su linea del
+// presupuesto ya tenia el gasto de ese mes y no se ha creado otro.
 recurringRouter.post(
   "/:id/confirm",
   asyncHandler(async (req, res) => {
