@@ -65,6 +65,12 @@ jest.mock('@/features/budgets/useBudgets', () => ({
   useBudgetMonth: jest.fn(() => mockBudgetState),
 }));
 
+const mockSuggestions: Record<string, string> = { 'EXPENSE Renfe': 'cat-exp-2', 'EXPENSE Mercadona': 'cat-exp-1', 'INCOME Renfe': 'cat-inc-1' };
+jest.mock('./useTransactions', () => ({
+  useSuggestedCategory: (type: string, description: string, enabled: boolean) =>
+    (enabled && mockSuggestions[`${type} ${description}`]) || null,
+}));
+
 const noop = () => {};
 
 describe('TransactionForm', () => {
@@ -1156,6 +1162,63 @@ describe('TransactionForm - gasto nuevo en un grupo del presupuesto', () => {
 
       expect(screen.getByTestId('transaction-amount-input').props.value).toBe('');
       expect(screen.getByText('Nuevo gasto en Deseos')).toBeTruthy();
+    });
+  });
+
+  describe('categoría de la última vez', () => {
+    const show = (props: Partial<React.ComponentProps<typeof TransactionForm>> = {}) =>
+      render(<TransactionForm suggestCategory isSubmitting={false} submitError={null} onSubmit={noop} {...props} />);
+    const describeAs = (text: string) => fireEvent.changeText(screen.getByPlaceholderText('Descripción (opcional)'), text);
+    const isPicked = (name: string) => screen.getByRole('radio', { name }).props.accessibilityState.selected;
+    const hint = () => screen.queryByText('Transporte, como la última vez con esta descripción.');
+
+    it('se elige sola al escribir la descripción y se quita si cambia', () => {
+      show();
+      describeAs('Renfe');
+      expect(isPicked('Transporte')).toBe(true);
+      expect(hint()).toBeTruthy();
+      describeAs('Renfe Cafetería');
+      expect(isPicked('Transporte')).toBe(false);
+      expect(hint()).toBeNull();
+      describeAs('Mercadona');
+      expect(isPicked('Alimentación')).toBe(true);
+    });
+
+    it('no cambia la que se elige a mano', () => {
+      show();
+      describeAs('Renfe');
+      fireEvent.press(screen.getByLabelText('Alimentación'));
+      expect(hint()).toBeNull();
+      describeAs('Renfe ');
+      describeAs('Renfe');
+      expect(isPicked('Alimentación')).toBe(true);
+      expect(isPicked('Transporte')).toBe(false);
+    });
+
+    it('al pasar a ingreso propone la de los ingresos', () => {
+      show();
+      describeAs('Renfe');
+      fireEvent.press(screen.getByTestId('transaction-type-INCOME'));
+      expect(isPicked('Nómina')).toBe(true);
+    });
+
+    it('un pago detectado ya sale con ella y se guarda sin tocar nada', async () => {
+      const onSubmit = jest.fn();
+      show({
+        onSubmit,
+        defaultValues: { type: 'EXPENSE', categoryId: '', amount: 20, description: 'Renfe', occurredAt: new Date(), budgetEntryId: null },
+      });
+      fireEvent.press(screen.getByTestId('transaction-submit'));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      expect(onSubmit.mock.calls[0][0].categoryId).toBe('cat-exp-2');
+    });
+
+    it('al editar no toca la categoría', () => {
+      show({
+        suggestCategory: false,
+        defaultValues: { type: 'EXPENSE', categoryId: 'cat-exp-1', amount: 20, description: 'Renfe', occurredAt: new Date(), budgetEntryId: null },
+      });
+      expect(isPicked('Alimentación')).toBe(true);
     });
   });
 });

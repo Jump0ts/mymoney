@@ -35,7 +35,7 @@ export const parsePayment = ({ id, title, text, postedAt }: PaymentNotification)
   return { id, amount, merchant: readMerchant(title.trim(), text.trim()), paidAt: new Date(postedAt) };
 };
 
-// El formulario de un gasto nuevo ya relleno: solo falta elegir la categoria.
+// El formulario de un gasto nuevo ya relleno: la categoria la pone el formulario si ya se conoce el comercio.
 export const toPaymentDefaults = ({ amount, merchant, paidAt }: DetectedPayment): AddTransactionFormValues => ({
   type: 'EXPENSE',
   categoryId: '',

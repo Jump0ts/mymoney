@@ -57,6 +57,7 @@ export const AddTransaction = ({ groupId, date, paymentId, onDone }: AddTransact
       submitError={submitError}
       onSubmit={handleSubmit}
       recentCategoryIds={recentCategoryIds(recent?.transactions ?? [])}
+      suggestCategory
       favorite={{
         isSaved: (values) => isSavedFavorite(favorites, values),
         onSave: (values) =>
