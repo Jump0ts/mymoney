@@ -60,10 +60,10 @@ export const billStatus = ({ nextPayment, nextAmount, payFromId }: CreditCard, a
 };
 
 // La cuenta de un movimiento en el que no se ha elegido ninguna. La misma regla que el servidor (defaultAccountId): uno
-// anterior al saldo que se escribio ya esta contado en el.
-export const defaultAccountId = (accounts: Account[], occurredAt: Date): string | null => {
-  const main = accounts.find(({ isMain }) => isMain);
-  return main && formatDateKey(occurredAt) >= main.balanceDate ? main.id : null;
+// anterior al saldo que se escribio ya esta contado en el. `isPayment`: viene de un pago detectado en el movil.
+export const defaultAccountId = (accounts: Account[], occurredAt: Date, isPayment = false): string | null => {
+  const account = (isPayment && accounts.find((candidate) => candidate.isPayment)) || accounts.find(({ isMain }) => isMain);
+  return account && formatDateKey(occurredAt) >= account.balanceDate ? account.id : null;
 };
 
 // "Fijos (BBVA)": dos cuentas pueden tener un apartado con el mismo nombre.

@@ -20,6 +20,7 @@ const account = (over: Partial<Account> = {}): Account => ({
   color: '#3E7A1E',
   parentId: null,
   isMain: true,
+  isPayment: false,
   balance: 830.1,
   balanceDate: '2026-12-10',
   goalAmount: null,
@@ -110,6 +111,15 @@ describe('defaultAccountId', () => {
     expect(defaultAccountId(accounts, new Date(2026, 11, 10, 9))).toBe('bbva');
     expect(defaultAccountId(accounts, new Date(2026, 11, 9, 23))).toBeNull();
     expect(defaultAccountId([], new Date())).toBeNull();
+  });
+
+  it('un pago del movil va a la elegida para ellos; sin ninguna, a la principal', () => {
+    const now = new Date(2026, 11, 20);
+    const visa = account({ id: 'visa', isMain: false, isPayment: true, balanceDate: '2026-12-15' });
+    expect(defaultAccountId([account(), visa], now, true)).toBe('visa');
+    expect(defaultAccountId([account(), visa], now)).toBe('bbva');
+    expect(defaultAccountId([account(), visa], new Date(2026, 11, 12), true)).toBeNull();
+    expect(defaultAccountId([account()], now, true)).toBe('bbva');
   });
 });
 

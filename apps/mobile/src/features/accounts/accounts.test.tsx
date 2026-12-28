@@ -22,7 +22,7 @@ jest.mock('@/lib/haptics', () => ({ confirmHaptic: jest.fn() }));
 jest.mock('@/utils/alert', () => ({ confirmAsync: jest.fn(), notify: jest.fn() }));
 jest.mock('@/features/desktop/sidePanel.store', () => ({ openForm: jest.fn() }));
 
-const base = { color: '#3E7A1E', balanceDate: '2026-12-01', goalAmount: null, goalDate: null, card: null };
+const base = { color: '#3E7A1E', balanceDate: '2026-12-01', goalAmount: null, goalDate: null, card: null, isPayment: false };
 const bbva: Account = { ...base, id: 'bbva', name: 'BBVA', parentId: null, isMain: true, balance: 830 };
 const ing: Account = { ...base, id: 'ing', name: 'ING', parentId: null, isMain: false, balance: 50 };
 const pot: Account = { ...base, id: 'fijos', name: 'Fijos', parentId: 'bbva', isMain: false, balance: 420, goalAmount: 840 };

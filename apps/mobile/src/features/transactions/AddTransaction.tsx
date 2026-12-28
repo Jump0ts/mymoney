@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+import { defaultAccountId } from '@/features/accounts/accounts.utils';
+import { useAccounts } from '@/features/accounts/useAccounts';
 import { useCategories } from '@/features/categories/useCategories';
 import { isSavedFavorite, toFavoriteInput } from '@/features/favorites/favorites.utils';
 import { FavoritesRow } from '@/features/favorites/FavoritesRow';
@@ -29,6 +31,7 @@ export const AddTransaction = ({ groupId, date, paymentId, onDone }: AddTransact
   const { data: categories = [] } = useCategories();
   const { data: recent } = useTransactions({ page: 1 });
   const { data: favorites = [] } = useFavorites();
+  const { data: { accounts } = { accounts: [] } } = useAccounts();
   const payment = usePaymentsStore((s) => s.payments.find((p) => p.id === paymentId));
   const dismissPayment = usePaymentsStore((s) => s.dismiss);
   const saveFavorite = useSaveFavorite();
@@ -36,7 +39,10 @@ export const AddTransaction = ({ groupId, date, paymentId, onDone }: AddTransact
 
   const handleSubmit = (values: AddTransactionFormValues) => {
     setSubmitError(null);
-    createTransaction.mutate(toCreateInput(values), {
+    // Sin cuenta elegida, el servidor pondria la principal: un pago va a la suya, si la hay.
+    const usesPaymentAccount = paymentId && values.accountId === undefined && accounts.some(({ isPayment }) => isPayment);
+    const accountId = usesPaymentAccount ? defaultAccountId(accounts, values.occurredAt, true) : values.accountId;
+    createTransaction.mutate(toCreateInput({ ...values, accountId }), {
       onSuccess: () => {
         confirmHaptic();
         if (paymentId) {
@@ -53,6 +59,7 @@ export const AddTransaction = ({ groupId, date, paymentId, onDone }: AddTransact
   return (
     <TransactionForm
       defaultValues={payment ? toPaymentDefaults(payment) : toNewExpenseDefaults(groupId, date)}
+      isPayment={Boolean(paymentId)}
       isSubmitting={createTransaction.isPending}
       submitError={submitError}
       onSubmit={handleSubmit}
