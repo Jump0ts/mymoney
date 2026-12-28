@@ -39,7 +39,11 @@ export const AddTransaction = ({ groupId, date, paymentId, onDone }: AddTransact
     createTransaction.mutate(toCreateInput(values), {
       onSuccess: () => {
         confirmHaptic();
-        if (paymentId) dismissPayment(paymentId);
+        if (paymentId) {
+          dismissPayment(paymentId).catch(() =>
+            notify('Gasto guardado', 'El pago sigue en Resumen porque no se pudo quitar: descártalo allí.'),
+          );
+        }
         onDone();
       },
       onError: (err) => setSubmitError(errorMessage(err)),

@@ -19,11 +19,11 @@ enum RecurringFrequency {
 }
 
 model User {
-  id                  String        @id @default(cuid())
+  id                  String           @id @default(cuid())
   name                String
-  email               String        @unique
+  email               String           @unique
   passwordHash        String
-  createdAt           DateTime      @default(now())
+  createdAt           DateTime         @default(now())
   categories          Category[]
   transactions        Transaction[]
   budgetGroups        BudgetGroup[]
@@ -35,8 +35,10 @@ model User {
   recurrings          Recurring[]
   pushDevices         PushDevice[]
   // Avisos antes de un cobro: a que hora (de Espana) y si el importe se queda fuera, porque se ve con el movil bloqueado.
-  reminderHour        Int           @default(10)
-  reminderHideAmounts Boolean       @default(false)
+  reminderHour        Int              @default(10)
+  reminderHideAmounts Boolean          @default(false)
+  paymentKey          PaymentKey?
+  payments            PendingPayment[]
 }
 
 model Category {
@@ -241,4 +243,28 @@ model PushDevice {
   createdAt DateTime @default(now())
 
   @@index([userId])
+}
+
+// Clave con la que un atajo del iPhone propone pagos. Solo sirve para eso: no abre sesion ni lee nada. Se guarda su
+// hash, asi que solo se puede ver al crearla. Una por usuario: crear otra anula la anterior.
+model PaymentKey {
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String    @id
+  keyHash    String    @unique
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+}
+
+// Pago con tarjeta que ha llegado de un atajo y espera a que el usuario lo apunte o lo descarte. No es un movimiento:
+// no cuenta en ningun total. Privado de cada usuario.
+model PendingPayment {
+  id       String   @id @default(cuid())
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId   String
+  amount   Decimal  @db.Decimal(12, 2)
+  // Vacio si el atajo no lo dice.
+  merchant String   @default("")
+  paidAt   DateTime @default(now())
+
+  @@index([userId, paidAt])
 }

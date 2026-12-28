@@ -13,6 +13,7 @@ import { APPEARANCE_OPTIONS } from '@/features/appearance/appearance.constants';
 import { useAppearanceStore } from '@/features/appearance/appearance.store';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { LockSetting } from '@/features/lock/LockSetting';
+import { IphonePaymentSetting } from '@/features/payments/IphonePaymentSetting';
 import { PaymentSetting } from '@/features/payments/PaymentSetting';
 import { ReminderSetting } from '@/features/reminders/ReminderSetting';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
@@ -100,6 +101,8 @@ const SettingsScreen = () => {
         <LockSetting />
 
         <PaymentSetting />
+
+        <IphonePaymentSetting />
 
         <Button label="Cerrar sesión" variant="secondary" onPress={() => void handleLogout()} />
       </View>
