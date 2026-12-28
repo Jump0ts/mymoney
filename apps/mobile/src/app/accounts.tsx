@@ -8,7 +8,8 @@ import { Skeleton } from '@/components/Skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { DESKTOP_COLUMNS } from '@/constants/desktop';
 import { AccountCard } from '@/features/accounts/AccountCard';
-import { accountTotals, withPots } from '@/features/accounts/accounts.utils';
+import { accountTotals, isBankAccount, withPots } from '@/features/accounts/accounts.utils';
+import { CreditCardCard } from '@/features/accounts/CreditCardCard';
 import { TransferList } from '@/features/accounts/TransferList';
 import { useAccounts } from '@/features/accounts/useAccounts';
 import { openForm } from '@/features/desktop/sidePanel.store';
@@ -54,6 +55,11 @@ const AccountsScreen = () => {
                   {formatMoney(totals.available)} disponibles y {formatMoney(totals.inPots)} en apartados
                 </ThemedText>
               )}
+              {totals.owed > 0 && (
+                <ThemedText type="small" style={{ color: theme.heroTextSecondary }}>
+                  Debes {formatMoney(totals.owed)} en tarjetas
+                </ThemedText>
+              )}
             </View>
           )}
           {accounts.length > 1 && (
@@ -66,6 +72,13 @@ const AccountsScreen = () => {
               onPress={() => openForm({ pathname: '/account-form' })}
             />
           )}
+          {accounts.some(isBankAccount) && (
+            <Button
+              label="Añadir tarjeta de crédito"
+              variant="secondary"
+              onPress={() => openForm({ pathname: '/account-form', params: { card: 'true' } })}
+            />
+          )}
         </View>
 
         {hasAccounts && (
@@ -73,6 +86,10 @@ const AccountsScreen = () => {
             {withPots(accounts).map((group) => (
               <AccountCard key={group.account.id} {...group} />
             ))}
+            {accounts.map(
+              (account) =>
+                account.card && <CreditCardCard key={account.id} account={account} card={account.card} accounts={accounts} />,
+            )}
             {transfers.length > 0 && (
               <>
                 <ThemedText type="smallBold" accessibilityRole="header">

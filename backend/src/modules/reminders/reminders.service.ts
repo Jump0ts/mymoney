@@ -60,6 +60,10 @@ const withFunds = async (userId: string, items: Recurring[]): Promise<DueCharge[
       charges.push(charge);
       continue;
     }
+    if (account.payDay) {
+      charges.push({ ...charge, funds: { account: account.name, missing: 0, card: true } });
+      continue;
+    }
     const left = balances.get(source.id)!.minus(item.amount);
     balances.set(source.id, Prisma.Decimal.max(left, 0));
     charges.push({ ...charge, funds: { account: account.name, pot: pot?.name, missing: Math.max(0, -left.toNumber()) } });

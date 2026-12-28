@@ -5,7 +5,8 @@ import { asyncHandler } from "../../utils/asyncHandler.js";
 import { todayIn } from "../../utils/day.js";
 import { badRequest, notFound } from "../../utils/errors.js";
 import { MAX_ACCOUNTS, createAccountSchema, transferSchema, updateAccountSchema } from "./accounts.schema.js";
-import { findAccount, listAccounts, transferMoney, withBalances } from "./accounts.service.js";
+import { assertBankAccount, findAccount, listAccounts, transferMoney, withBalances } from "./accounts.service.js";
+import { firstPayment } from "./accounts.utils.js";
 
 export const accountsRouter = Router();
 accountsRouter.use(requireAuth);
@@ -22,18 +23,27 @@ accountsRouter.get(
 accountsRouter.post(
   "/",
   asyncHandler(async (req, res) => {
-    const { balance, parentId, ...body } = createAccountSchema.parse(req.body);
+    const { balance, parentId, card, ...body } = createAccountSchema.parse(req.body);
     const userId = req.auth!.userId;
     if (!parentId && (body.goalAmount || body.goalDate)) throw badRequest(GOAL_ONLY_POT);
     if (parentId && balance < 0) throw badRequest("Un apartado no puede empezar en negativo");
 
+    if (parentId && card) throw badRequest("Una tarjeta no va dentro de una cuenta");
+
     const id = await withBalances(userId, async (db, balances) => {
       if (balances.size >= MAX_ACCOUNTS) throw badRequest(`Como mucho ${MAX_ACCOUNTS} cuentas y apartados`);
-      if (parentId && (await findAccount(db, userId, parentId)).parentId) {
-        throw badRequest("Un apartado va dentro de una cuenta, no de otro apartado");
-      }
+      if (parentId) await assertBankAccount(db, userId, parentId);
+      if (card) await assertBankAccount(db, userId, card.payFromId);
       const account = await db.account.create({
-        data: { ...body, userId, parentId, balanceDate: todayIn(), openingBalance: parentId ? 0 : balance },
+        data: {
+          ...body,
+          ...card,
+          ...(card && { nextPayment: firstPayment(card.payDay, todayIn()) }),
+          userId,
+          parentId,
+          balanceDate: todayIn(),
+          openingBalance: parentId ? 0 : balance,
+        },
       });
       // Lo que ya tiene el apartado estaba contado en el saldo de su cuenta: sale de ella.
       if (parentId && balance > 0) await transferMoney(db, balances, { userId, fromId: parentId, toId: account.id, amount: balance });
@@ -66,16 +76,20 @@ accountsRouter.delete(
 accountsRouter.patch(
   "/:id",
   asyncHandler(async (req, res) => {
-    const { balance, isMain, ...body } = updateAccountSchema.parse(req.body);
+    const { balance, isMain, card, ...body } = updateAccountSchema.parse(req.body);
     const userId = req.auth!.userId;
     await withBalances(userId, async (db, balances) => {
       const account = await findAccount(db, userId, req.params.id);
       if (!account.parentId && (body.goalAmount || body.goalDate)) throw badRequest(GOAL_ONLY_POT);
-      if (account.parentId && isMain) throw badRequest("La principal tiene que ser una cuenta, no un apartado");
+      if ((account.parentId || account.payDay) && isMain) throw badRequest("La principal tiene que ser una cuenta");
+      if (card && !account.payDay) throw badRequest("Una cuenta no se convierte en tarjeta: crea la tarjeta aparte");
+      if (card) await assertBankAccount(db, userId, card.payFromId);
       await db.account.update({
         where: { id: account.id },
         data: {
           ...body,
+          ...card,
+          ...(card && card.payDay !== account.payDay && { nextPayment: firstPayment(card.payDay, todayIn()) }),
           // Cuadrar: se mueve el saldo de partida lo que falte, sin inventar un gasto ni un ingreso.
           ...(balance !== undefined && {
             openingBalance: account.openingBalance.plus(balance).minus(balances.get(account.id)!),

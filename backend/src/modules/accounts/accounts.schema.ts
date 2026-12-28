@@ -18,11 +18,16 @@ const accountFields = z.object({
   goalDate: daySchema.nullable().optional(),
 });
 
+const dayOfMonthSchema = z.number().int().min(1).max(31);
+
+// Tarjeta de credito. El dia 31 es el ultimo del mes.
+const cardSchema = z.object({ payDay: dayOfMonthSchema, closingDay: dayOfMonthSchema, payFromId: z.string().min(1) });
+
 // Con parentId es un apartado de esa cuenta, y su saldo inicial sale de ella.
-export const createAccountSchema = accountFields.extend({ parentId: z.string().min(1).optional() });
+export const createAccountSchema = accountFields.extend({ parentId: z.string().min(1).optional(), card: cardSchema.optional() });
 
 // `balance` cuadra el saldo con el real; `isMain` la hace principal (dejar de serlo es elegir otra).
-export const updateAccountSchema = accountFields.partial().extend({ isMain: z.literal(true).optional() });
+export const updateAccountSchema = accountFields.partial().extend({ isMain: z.literal(true).optional(), card: cardSchema.optional() });
 
 export const transferSchema = z
   .object({ fromId: z.string().min(1), toId: z.string().min(1), amount: positiveAmountSchema })

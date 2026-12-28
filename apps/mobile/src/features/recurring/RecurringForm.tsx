@@ -61,6 +61,9 @@ export const RecurringForm = ({ item, isSubmitting, submitError, onSubmit, onDel
   const accounts = useAccounts().data?.accounts ?? [];
   const roots = accounts.filter(({ parentId }) => !parentId);
   const pots = accounts.filter(({ parentId }) => parentId);
+  const accountId = useWatch({ control, name: 'accountId' });
+  // Lo que va a una tarjeta sale de la cuenta con el recibo: no hay que sacarlo de un apartado.
+  const onCard = roots.some(({ id, card }) => id === accountId && card);
   const income = type === 'INCOME';
   const dateLabel = income ? 'Próximo ingreso' : 'Próximo cargo';
   const [viewed, setViewed] = useState(() => parseMonthKey(toRecurringFormValues(item).nextDate));
@@ -205,14 +208,17 @@ export const RecurringForm = ({ item, isSubmitting, submitError, onSubmit, onDel
                 accessibilityLabel="Cuenta"
                 categories={roots}
                 value={field.value ?? roots.find(({ isMain }) => isMain)?.id ?? ''}
-                onChange={field.onChange}
+                onChange={(id) => {
+                  field.onChange(id);
+                  if (roots.some((root) => root.id === id && root.card)) setValue('potId', null);
+                }}
               />
             )}
           />
         </Field>
       )}
 
-      {!income && pots.length > 0 && (
+      {!income && !onCard && pots.length > 0 && (
         <Field label="Apartado del que sale el dinero">
           <Controller
             control={control}

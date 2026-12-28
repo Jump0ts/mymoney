@@ -143,6 +143,20 @@ describe('RecurringForm', () => {
     expect(onSubmit.mock.calls[1][0]).toMatchObject({ accountId: 'ing', potId: null });
   });
 
+  it('con tarjeta no hay apartado del que sacar el dinero', async () => {
+    mockAccounts = [bbva, { ...ing, id: 'visa', name: 'Visa', card: {} }, pot];
+    const { onSubmit } = setup();
+    fireEvent.changeText(screen.getByLabelText('Nombre'), 'Netflix');
+    fireEvent.changeText(screen.getByLabelText('Importe en euros'), '13');
+    fireEvent.press(screen.getByLabelText('Suscripciones'));
+    fireEvent.press(screen.getByLabelText('Fijos (BBVA)'));
+    fireEvent.press(screen.getByLabelText('Visa'));
+    expect(screen.queryByLabelText('Fijos (BBVA)')).toBeNull();
+    fireEvent.press(screen.getByLabelText('Añadir recurrente'));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ accountId: 'visa', potId: null });
+  });
+
   it('sin lineas en el presupuesto no pregunta por ellas', () => {
     setup();
     expect(screen.queryByTestId('budget-link-toggle')).toBeNull();

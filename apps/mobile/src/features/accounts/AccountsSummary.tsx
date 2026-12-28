@@ -5,7 +5,7 @@ import { Card } from '@/components/Card';
 import { SectionHeader } from '@/components/SectionHeader';
 import { ThemedText } from '@/components/themed-text';
 import { formatMoney } from '@/utils/format';
-import { withPots } from './accounts.utils';
+import { billStatus, withPots } from './accounts.utils';
 import { styles } from './AccountsSummary.styles';
 import { useAccounts } from './useAccounts';
 
@@ -35,6 +35,20 @@ export const AccountsSummary = () => {
           </ThemedText>
         </View>
       ))}
+      {data.accounts.map(
+        ({ id, name, balance, card }) =>
+          card && (
+            <View key={id} style={styles.row} accessible>
+              <View style={styles.name}>
+                <ThemedText numberOfLines={1}>{name}</ThemedText>
+                <ThemedText type="caption" themeColor="textSecondary">
+                  {billStatus(card, data.accounts).text}
+                </ThemedText>
+              </View>
+              <ThemedText style={styles.amount}>{formatMoney(balance)}</ThemedText>
+            </View>
+          ),
+      )}
     </Card>
   );
 };

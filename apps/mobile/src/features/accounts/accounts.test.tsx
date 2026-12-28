@@ -7,6 +7,7 @@ import { confirmAsync } from '@/utils/alert';
 import { AccountCard } from './AccountCard';
 import type { Account, AccountsData } from './accounts.types';
 import { withPots } from './accounts.utils';
+import { CreditCardCard } from './CreditCardCard';
 import { AccountsSummary } from './AccountsSummary';
 import { EditAccount } from './EditAccount';
 import { TransferForm } from './TransferForm';
@@ -21,7 +22,7 @@ jest.mock('@/lib/haptics', () => ({ confirmHaptic: jest.fn() }));
 jest.mock('@/utils/alert', () => ({ confirmAsync: jest.fn(), notify: jest.fn() }));
 jest.mock('@/features/desktop/sidePanel.store', () => ({ openForm: jest.fn() }));
 
-const base = { color: '#3E7A1E', balanceDate: '2026-12-01', goalAmount: null, goalDate: null };
+const base = { color: '#3E7A1E', balanceDate: '2026-12-01', goalAmount: null, goalDate: null, card: null };
 const bbva: Account = { ...base, id: 'bbva', name: 'BBVA', parentId: null, isMain: true, balance: 830 };
 const ing: Account = { ...base, id: 'ing', name: 'ING', parentId: null, isMain: false, balance: 50 };
 const pot: Account = { ...base, id: 'fijos', name: 'Fijos', parentId: 'bbva', isMain: false, balance: 420, goalAmount: 840 };
@@ -104,6 +105,49 @@ describe('EditAccount', () => {
     fireEvent.press(screen.getByLabelText('Borrar apartado'));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(sent()[0]).toEqual(['/api/accounts/fijos', { method: 'DELETE' }]);
+  });
+});
+
+describe('tarjeta', () => {
+  const card = { payDay: 5, closingDay: 31, payFromId: 'ing', nextPayment: formatDateKey(new Date()), nextAmount: 70 };
+  const visa: Account = { ...base, id: 'visa', name: 'Visa', parentId: null, isMain: false, balance: -77, card };
+  const withCard = { ...data, accounts: [...data.accounts, visa] };
+
+  it('se crea con sus dias, y se cobra de la principal si no se elige otra', async () => {
+    const onDone = jest.fn();
+    show(<EditAccount card="true" onDone={onDone} />);
+    fireEvent.changeText(screen.getByLabelText('Nombre'), 'Visa');
+    fireEvent.changeText(screen.getByLabelText('Cuánto debes ahora, en euros'), '50');
+    fireEvent.changeText(screen.getByLabelText('Día en que te cobran el recibo'), '3');
+    expect(screen.queryByLabelText('Visa')).toBeNull();
+    expect(screen.queryByLabelText('Usar como cuenta principal')).toBeNull();
+    fireEvent.press(screen.getByLabelText('Añadir tarjeta'));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(sent()[0][1]?.body).toMatchObject({
+      name: 'Visa',
+      balance: -50,
+      card: { payDay: 3, closingDay: 31, payFromId: 'bbva' },
+    });
+  });
+
+  it('un dia imposible no se manda', async () => {
+    show(<EditAccount id="visa" onDone={jest.fn()} />, withCard);
+    fireEvent.changeText(screen.getByLabelText('Último día que entra en el recibo'), '40');
+    fireEvent.press(screen.getByLabelText('Guardar cambios'));
+    expect(await screen.findByText('Escribe un día del 1 al 31')).toBeTruthy();
+    expect(sent()).toEqual([]);
+  });
+
+  it('dice el recibo y lo que falta, y deja adelantar un pago', () => {
+    show(<CreditCardCard account={visa} card={card} accounts={withCard.accounts} />);
+    expect(screen.getByLabelText(/^Tarjeta Visa, -77,00.*Recibo hoy: 70,00.* de ING, En ING faltan 20,00/)).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Adelantar un pago de Visa'));
+    expect(openForm).toHaveBeenCalledWith({ pathname: '/transfer-form', params: { fromId: 'ing', toId: 'visa' } });
+  });
+
+  it('sale en Resumen con su recibo', () => {
+    show(<AccountsSummary />, withCard);
+    expect(screen.getByText(/^Recibo hoy: 70,00/)).toBeTruthy();
   });
 });
 
