@@ -9,6 +9,7 @@ import { useAuthStore } from '@/features/auth/auth.store';
 import { styles } from '@/features/recurring/RecurringNotices.styles';
 import { useOnAppActive } from '@/hooks/useOnAppActive';
 import { useTheme } from '@/hooks/use-theme';
+import { notify } from '@/utils/alert';
 import { formatDateKey } from '@/utils/date';
 import { formatDayLabel, formatMoney } from '@/utils/format';
 import { usePaymentsStore } from './payments.store';
@@ -19,7 +20,7 @@ const timeFormatter = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute
 
 const paidLabel = (paidAt: Date) => `${formatDayLabel(formatDateKey(paidAt))}, ${timeFormatter.format(paidAt)}`;
 
-// Pagos con tarjeta que el telefono ha visto y aun no estan apuntados. Nada se apunta sin que el usuario lo confirme.
+// Pagos con tarjeta que ha visto este telefono o ha mandado un atajo del iPhone, y aun no estan apuntados. Nada se apunta sin que el usuario lo confirme.
 export const PaymentNotices = () => {
   const theme = useTheme();
   const userId = useAuthStore((s) => s.user?.id);
@@ -57,7 +58,9 @@ export const PaymentNotices = () => {
                 accessibilityLabel={`Descartar ${name}, ${formatMoney(payment.amount)}`}
                 hitSlop={0}
                 onPress={() => {
-                  dismiss(payment.id);
+                  dismiss(payment.id).catch(() =>
+                    notify('No se pudo descartar', 'Comprueba la conexión e inténtalo de nuevo.'),
+                  );
                   AccessibilityInfo.announceForAccessibility('Pago descartado');
                 }}
                 style={[styles.action, { borderColor: theme.border }]}>
