@@ -147,6 +147,31 @@ describe("GET /api/transactions (saldo de lo filtrado)", () => {
   });
 });
 
+describe("GET /api/transactions (búsqueda)", () => {
+  it("encuentra por descripción o por categoría, en cualquier fecha y sin mezclar usuarios", async () => {
+    const { token, expenseCategory, incomeCategory } = await setup();
+    const other = await setup();
+    const add = (as: string, categoryId: string, type: string, description: string, occurredAt: string) =>
+      request(app)
+        .post("/api/transactions")
+        .set("Authorization", `Bearer ${as}`)
+        .send({ categoryId, type, amount: 10, description, occurredAt });
+    await add(token, expenseCategory.id, "EXPENSE", "Seguro del coche", "2024-03-01");
+    await add(token, expenseCategory.id, "EXPENSE", "Pan", "2026-01-01");
+    await add(token, incomeCategory.id, "INCOME", "Paga", "2026-01-01");
+    await add(other.token, other.expenseCategory.id, "EXPENSE", "Seguro ajeno", "2026-01-01");
+
+    const search = async (query: object) =>
+      (
+        await request(app).get("/api/transactions").query(query).set("Authorization", `Bearer ${token}`)
+      ).body.transactions.map((t: { description: string }) => t.description);
+
+    expect(await search({ search: "SEGURO" })).toEqual(["Seguro del coche"]);
+    expect(await search({ search: expenseCategory.name.toLowerCase() })).toEqual(["Pan", "Seguro del coche"]);
+    expect(await search({ search: expenseCategory.name, from: "2026-01-01" })).toEqual(["Pan"]);
+  });
+});
+
 describe("PATCH /api/transactions/:id", () => {
   it("actualiza el importe y la descripción de un movimiento propio", async () => {
     const { token, expenseCategory } = await setup();

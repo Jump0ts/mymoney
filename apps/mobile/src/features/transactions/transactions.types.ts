@@ -2,6 +2,9 @@ import type { Category } from '@/features/categories/categories.types';
 
 export type TransactionType = 'INCOME' | 'EXPENSE';
 
+// Donde se busca: en el mes elegido o en todos los movimientos.
+export type SearchScope = 'MONTH' | 'ALL';
+
 export interface Transaction {
   id: string;
   type: TransactionType;
