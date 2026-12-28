@@ -1,6 +1,6 @@
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { Button } from '@/components/Button';
@@ -22,6 +22,7 @@ import { FREQUENCY_OPTIONS, POST_OPTIONS } from './recurring.constants';
 import { recurringSchema, type RecurringFormValues } from './recurring.schema';
 import type { Recurring, RecurringInput } from './recurring.types';
 import { toRecurringFormValues, toRecurringInput } from './recurring.utils';
+import { RecurringLinePicker } from './RecurringLinePicker';
 import { styles } from './RecurringForm.styles';
 
 // Hasta donde se puede poner el proximo cargo: uno anual que se acaba de pagar es dentro de un ano.
@@ -42,11 +43,13 @@ export const RecurringForm = ({ item, isSubmitting, submitError, onSubmit, onDel
   const {
     control,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = useForm<RecurringFormValues>({
     resolver: yupResolver(recurringSchema),
     defaultValues: toRecurringFormValues(item),
   });
+  const frequency = useWatch({ control, name: 'frequency' });
   const [viewed, setViewed] = useState(() => parseMonthKey(toRecurringFormValues(item).nextDate));
 
   return (
@@ -79,7 +82,11 @@ export const RecurringForm = ({ item, isSubmitting, submitError, onSubmit, onDel
               accessibilityLabel="Cada cuánto"
               options={FREQUENCY_OPTIONS}
               value={field.value}
-              onChange={field.onChange}
+              onChange={(next) => {
+                field.onChange(next);
+                // A uno semanal solo le vale una linea variable: la elegida puede no serlo.
+                if (next === 'WEEKLY' && next !== field.value) setValue('budgetItemId', null);
+              }}
             />
           )}
         />
@@ -142,6 +149,14 @@ export const RecurringForm = ({ item, isSubmitting, submitError, onSubmit, onDel
         />
         <FieldError message={errors.categoryId?.message} />
       </Field>
+
+      <Controller
+        control={control}
+        name="budgetItemId"
+        render={({ field }) => (
+          <RecurringLinePicker value={field.value} frequency={frequency} onChange={field.onChange} />
+        )}
+      />
 
       <Controller
         control={control}

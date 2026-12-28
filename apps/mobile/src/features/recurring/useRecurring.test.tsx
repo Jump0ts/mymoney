@@ -24,6 +24,7 @@ const input: RecurringInput = {
   frequency: 'MONTHLY',
   nextDate: '2026-12-23',
   autoPost: true,
+  budgetItemId: null,
 };
 const charge = { id: 'r1', nextDate: '2026-12-22' };
 

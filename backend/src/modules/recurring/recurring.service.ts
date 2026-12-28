@@ -1,6 +1,8 @@
-import type { Recurring } from "@prisma/client";
+import type { Prisma, Recurring } from "@prisma/client";
 import { prisma } from "../../prisma.js";
 import { todayIn } from "../../utils/day.js";
+import { openMonth } from "../budgets/budgets.service.js";
+import { monthOf, setEntryPaid } from "../transactions/transactions.utils.js";
 import { nextChargeDate } from "./recurring.utils.js";
 
 const HOUR = 60 * 60 * 1000;
@@ -12,11 +14,34 @@ interface AdvanceOptions {
   onlyAuto?: boolean;
 }
 
+// Linea del presupuesto que paga este cargo en su mes. `covered`: ya tiene el gasto (lo apunto el usuario), asi que
+// crear otro lo contaria dos veces. Si el gasto puede ser de otro cargo (uno semanal cobra varias veces al mes, o dos
+// recurrentes comparten la linea) no se da por hecho: se apunta sin enlazar, para no perder ninguno.
+const findLine = async (db: Prisma.TransactionClient, recurring: Recurring) => {
+  if (!recurring.budgetItemId) return null;
+  const where = { userId: recurring.userId, itemId: recurring.budgetItemId, ...monthOf(recurring.nextDate) };
+  const found = await db.budgetEntry.findFirst({ where, select: { id: true } });
+  if (!found) return null;
+  // Bloqueada, como al enlazar a mano: un pago desde Presupuesto a la vez espera o ya se ve aqui.
+  await db.$queryRaw`SELECT "id" FROM "BudgetEntry" WHERE "id" = ${found.id} FOR UPDATE`;
+  const entry = await db.budgetEntry.findUnique({ where: found, include: { _count: { select: { transactions: true } } } });
+  if (!entry || entry.amount.lte(0)) return null;
+  const taken = !entry.envelope && entry._count.transactions > 0;
+  if (taken) {
+    const sharing = await db.recurring.count({ where: { budgetItemId: recurring.budgetItemId } });
+    if (recurring.frequency === "WEEKLY" || sharing > 1) return null;
+  }
+  return { id: entry.id, envelope: entry.envelope, covered: taken };
+};
+
 // Pasa un recurrente a su siguiente fecha y, si toca, apunta el cargo. La fecha solo avanza si sigue siendo la que se
 // leyo, y en la misma transaccion que el movimiento: dos peticiones (o dos servidores) a la vez nunca apuntan el mismo
-// cargo dos veces. Devuelve el recurrente ya avanzado, o null si otro se adelanto.
-export const advanceRecurring = (recurring: Recurring, { post, onlyAuto }: AdvanceOptions) =>
-  prisma.$transaction(async (db) => {
+// cargo dos veces. Devuelve el recurrente ya avanzado y si se ha apuntado, o null si otro se adelanto.
+export const advanceRecurring = async (recurring: Recurring, { post, onlyAuto }: AdvanceOptions) => {
+  // El mes se genera aunque aun no se haya abierto en Presupuesto: su linea tiene que existir para pagarla.
+  if (post && recurring.budgetItemId) await openMonth(recurring.userId, monthOf(recurring.nextDate));
+
+  return prisma.$transaction(async (db) => {
     const { count } = await db.recurring.updateMany({
       where: {
         id: recurring.id,
@@ -31,7 +56,9 @@ export const advanceRecurring = (recurring: Recurring, { post, onlyAuto }: Advan
 
     // Releido con la fila ya bloqueada: si el importe se acaba de cambiar, se apunta el nuevo.
     const updated = await db.recurring.findUniqueOrThrow({ where: { id: recurring.id } });
-    if (post) {
+    const line = post ? await findLine(db, { ...updated, nextDate: recurring.nextDate }) : null;
+    const posted = post && !line?.covered;
+    if (posted) {
       await db.transaction.create({
         data: {
           userId: updated.userId,
@@ -41,11 +68,14 @@ export const advanceRecurring = (recurring: Recurring, { post, onlyAuto }: Advan
           description: updated.name,
           // A mediodia, como los que apunta la app: es el mismo dia en la hora local y en UTC.
           occurredAt: new Date(recurring.nextDate.getTime() + 12 * HOUR),
+          budgetEntryId: line?.id,
         },
       });
+      if (line && !line.envelope) await setEntryPaid(db, line.id, true);
     }
-    return updated;
+    return { recurring: updated, posted };
   });
+};
 
 // Apunta todos los cargos ya vencidos de un recurrente automatico (varios, si el servidor estuvo parado).
 export const postDue = async (recurring: Recurring, today: Date = todayIn()): Promise<Recurring> => {
@@ -53,7 +83,7 @@ export const postDue = async (recurring: Recurring, today: Date = todayIn()): Pr
   while (current.autoPost && current.nextDate <= today) {
     const next = await advanceRecurring(current, { post: true, onlyAuto: true });
     if (!next) break;
-    current = next;
+    current = next.recurring;
   }
   return current;
 };

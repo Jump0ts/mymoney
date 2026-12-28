@@ -11,6 +11,7 @@ it('muestra fecha, frecuencia y si hay que confirmarlo, y se abre al tocarlo', (
     frequency: 'MONTHLY' as const,
     nextDate: '2099-01-01',
     autoPost: false,
+    budgetItemId: null,
   };
   const onPress = jest.fn();
   render(<RecurringRow item={item} categoryName="Salud" onPress={onPress} />);

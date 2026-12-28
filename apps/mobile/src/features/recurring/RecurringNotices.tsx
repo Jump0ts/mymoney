@@ -27,8 +27,12 @@ export const RecurringNotices = ({ limit }: { limit?: number }) => {
 
   const handleConfirm = (item: Recurring) =>
     confirmCharge.mutate(item, {
-      onSuccess: () => {
+      onSuccess: ({ posted }) => {
         confirmHaptic();
+        if (!posted) {
+          notify('Ya estaba pagado', `${item.name} ya tiene su gasto en el presupuesto de ese mes: no se ha apuntado otro.`);
+          return;
+        }
         // El aviso desaparece al apuntarlo: el lector de pantalla no tendria otra senal.
         AccessibilityInfo.announceForAccessibility(`${item.name} apuntado`);
       },

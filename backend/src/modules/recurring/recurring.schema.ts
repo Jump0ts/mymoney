@@ -12,6 +12,8 @@ const recurringFields = z.object({
   nextDate: daySchema,
   // true: el movimiento se crea solo al llegar el dia; false: espera a que el usuario lo confirme.
   autoPost: z.boolean(),
+  // Linea de la plantilla del presupuesto que paga cada cargo; null la quita.
+  budgetItemId: z.string().min(1).nullable().optional(),
 });
 
 export const createRecurringSchema = recurringFields;

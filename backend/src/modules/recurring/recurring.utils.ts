@@ -13,7 +13,7 @@ export const nextChargeDate = (date: Date, frequency: RecurringFrequency, anchor
   return new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), day));
 };
 
-export const toRecurringResponse = ({ id, categoryId, name, amount, frequency, nextDate, autoPost }: Recurring) => ({
+export const toRecurringResponse = ({ id, categoryId, name, amount, frequency, nextDate, autoPost, budgetItemId }: Recurring) => ({
   id,
   categoryId,
   name,
@@ -21,4 +21,5 @@ export const toRecurringResponse = ({ id, categoryId, name, amount, frequency, n
   frequency,
   nextDate: dayKey(nextDate),
   autoPost,
+  budgetItemId,
 });

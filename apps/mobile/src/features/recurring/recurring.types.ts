@@ -11,6 +11,8 @@ export interface Recurring {
   nextDate: string;
   // true: su movimiento se crea solo al llegar el dia; false: hay que confirmarlo.
   autoPost: boolean;
+  // Linea de la plantilla del presupuesto que paga cada cargo.
+  budgetItemId: string | null;
 }
 
 export type RecurringInput = Omit<Recurring, 'id' | 'amount'> & { amount: number };

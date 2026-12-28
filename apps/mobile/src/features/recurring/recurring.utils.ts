@@ -1,4 +1,5 @@
 import { parseAmountInput } from '@/features/budgets/budgets.utils';
+import type { BudgetMonthResponse } from '@/features/budgets/budgets.types';
 import { formatDateKey } from '@/utils/date';
 import { formatMonthLabel, toAmountText } from '@/utils/format';
 import type { RecurringFormValues } from './recurring.schema';
@@ -46,6 +47,18 @@ export const isWaiting = (item: Recurring, today: Date = new Date()): boolean =>
 export const recurringNotices = (items: Recurring[], today: Date = new Date()): Recurring[] =>
   items.filter((item) => daysUntil(item.nextDate, today) <= 1);
 
+// Lineas del presupuesto que puede pagar un recurrente: gastos que se repiten cada mes. Uno semanal cobra varias veces al
+// mes, asi que solo le vale un sobre.
+export const linkableGroups = (month: BudgetMonthResponse | undefined, frequency: RecurringFrequency) =>
+  (month?.groups ?? [])
+    .map((group) => ({
+      ...group,
+      entries: group.entries.filter(
+        (entry) => entry.itemId && Number(entry.amount) > 0 && (entry.envelope || frequency !== 'WEEKLY'),
+      ),
+    }))
+    .filter((group) => group.entries.length > 0);
+
 export const toRecurringInput = (values: RecurringFormValues): RecurringInput => ({
   ...values,
   name: values.name.trim(),
@@ -69,5 +82,14 @@ export const toRecurringFormValues = (item: Recurring | undefined, today: Date =
         frequency: item.frequency,
         nextDate: item.nextDate,
         autoPost: item.autoPost,
+        budgetItemId: item.budgetItemId,
       }
-    : { name: '', amount: '', categoryId: '', frequency: 'MONTHLY', nextDate: formatDateKey(today), autoPost: true };
+    : {
+        name: '',
+        amount: '',
+        categoryId: '',
+        frequency: 'MONTHLY',
+        nextDate: formatDateKey(today),
+        autoPost: true,
+        budgetItemId: null,
+      };
