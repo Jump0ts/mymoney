@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ANALYSIS_KEY } from '@/features/analysis/useAnalysis';
+import { BUDGETS_KEY } from '@/features/budgets/useBudgets';
 import { apiRequest } from '@/lib/api';
 import { saveCsv } from '@/lib/saveCsv';
 import type {
@@ -10,9 +12,12 @@ import type {
   TransactionsExport,
 } from './transactions.types';
 
+const TRANSACTIONS_KEY = ['transactions'] as const;
+const SUMMARY_KEY = ['summary'] as const;
+
 export const useTransactions = (filters: TransactionFilters) =>
   useQuery({
-    queryKey: ['transactions', filters],
+    queryKey: [...TRANSACTIONS_KEY, filters],
     queryFn: () =>
       apiRequest<TransactionsPage>('/api/transactions', {
         query: {
@@ -28,7 +33,7 @@ export const useTransactions = (filters: TransactionFilters) =>
 
 export const useSummary = (range?: { from?: string; to?: string }) =>
   useQuery({
-    queryKey: ['summary', range],
+    queryKey: [...SUMMARY_KEY, range],
     queryFn: () => apiRequest<Summary>('/api/transactions/summary', { query: range }),
   });
 
@@ -40,7 +45,7 @@ export const useCachedTransaction = (id: string | undefined): Transaction | unde
   if (!id) return undefined;
 
   return queryClient
-    .getQueriesData<TransactionsPage>({ queryKey: ['transactions'] })
+    .getQueriesData<TransactionsPage>({ queryKey: TRANSACTIONS_KEY })
     .flatMap(([, data]) => data?.transactions ?? [])
     .find((t) => t.id === id);
 };
@@ -58,11 +63,11 @@ export interface TransactionInput {
 }
 
 export const invalidateTransactions = (queryClient: ReturnType<typeof useQueryClient>) => {
-  queryClient.invalidateQueries({ queryKey: ['transactions'] });
-  queryClient.invalidateQueries({ queryKey: ['summary'] });
-  queryClient.invalidateQueries({ queryKey: ['analysis'] });
+  queryClient.invalidateQueries({ queryKey: TRANSACTIONS_KEY });
+  queryClient.invalidateQueries({ queryKey: SUMMARY_KEY });
+  queryClient.invalidateQueries({ queryKey: ANALYSIS_KEY });
   // Enlazar o desenlazar cambia lo pagado en el presupuesto.
-  queryClient.invalidateQueries({ queryKey: ['budgets'] });
+  queryClient.invalidateQueries({ queryKey: BUDGETS_KEY });
 };
 
 export const useCreateTransaction = () => {

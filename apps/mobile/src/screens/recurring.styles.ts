@@ -1,26 +1,16 @@
 import { StyleSheet } from 'react-native';
-import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { HERO_CARD } from '@/constants/layout';
+import { Spacing } from '@/constants/theme';
 
 export const styles = StyleSheet.create({
-  container: { flex: 1 },
-  safeArea: { flex: 1 },
-  content: {
-    padding: Spacing.four,
-    gap: Spacing.three,
-    maxWidth: MaxContentWidth,
-    width: '100%',
-    alignSelf: 'center',
-  },
   sections: { gap: Spacing.three },
   hero: {
+    ...HERO_CARD,
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.three,
-    padding: Spacing.four - 2,
-    borderRadius: Radius.large + 4,
   },
   heroItem: { flexGrow: 1, flexBasis: 120 },
-  heroAmount: { fontSize: 28, lineHeight: 34, letterSpacing: -0.56 },
   listHeader: { flexDirection: 'row', justifyContent: 'space-between' },
   list: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three },
   separator: { height: StyleSheet.hairlineWidth },

@@ -10,7 +10,8 @@ import { Input } from '@/components/Input';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { hexToHsv, hsvToHex, normalizeHex, type Hsv } from '@/utils/color';
-import { customColorSchema } from './colors.schema';
+import { FALLBACK_COLOR } from './colors.constants';
+import { customColorSchema, INVALID_COLOR } from './colors.schema';
 import { styles } from './ColorPanel.styles';
 
 interface ColorPanelProps {
@@ -26,7 +27,7 @@ interface ColorPanelProps {
 // Es un borrador: no cambia nada hasta pulsar "Usar este color".
 export const ColorPanel = ({ initialColor, onApply, onCancel, noteFor }: ColorPanelProps) => {
   const theme = useTheme();
-  const start = normalizeHex(initialColor) ?? '#6C5CE7';
+  const start = normalizeHex(initialColor) ?? FALLBACK_COLOR;
   const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(start));
   const [hexText, setHexText] = useState(start);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +52,7 @@ export const ColorPanel = ({ initialColor, onApply, onCancel, noteFor }: ColorPa
     try {
       customColorSchema.validateSync({ hex: hexText });
     } catch (err) {
-      setError(err instanceof ValidationError ? err.message : 'Escribe un color como #1A2B3C');
+      setError(err instanceof ValidationError ? err.message : INVALID_COLOR);
       return;
     }
     onApply(normalizeHex(hexText) as string);

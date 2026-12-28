@@ -5,11 +5,14 @@ import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { CategoryIcon } from '@/components/CategoryIcon';
+import { IconButton } from '@/components/IconButton';
 import { ThemedText } from '@/components/themed-text';
+import { WHITE } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { thresholdHaptic } from '@/lib/haptics';
 import { formatMoney } from '@/utils/format';
 import type { Transaction } from './transactions.types';
+import { isRefund } from './transactions.utils';
 import { DELETE_ACTION_WIDTH, styles } from './TransactionRow.styles';
 
 interface TransactionRowProps {
@@ -28,12 +31,11 @@ const isWeb = Platform.OS === 'web';
 export const TransactionRow = memo(({ transaction, onEdit, onDelete, isFirst, isLast }: TransactionRowProps) => {
   const theme = useTheme();
   const swipeable = useRef<SwipeableMethods>(null);
-  // Un reembolso es un gasto de importe negativo: lo que te devuelven por un gasto. Se ve en positivo y en el color
-  // de los ingresos, pero sigue siendo de su categoria de gasto.
-  const isRefund = transaction.type === 'EXPENSE' && Number(transaction.amount) < 0;
-  const isExpense = transaction.type === 'EXPENSE' && !isRefund;
+  // Un reembolso se ve en positivo y en el color de los ingresos, pero sigue siendo de su categoria de gasto.
+  const refund = isRefund(transaction);
+  const isExpense = transaction.type === 'EXPENSE' && !refund;
   const label = transaction.description || transaction.category.name;
-  const amount = formatMoney(isRefund ? String(Math.abs(Number(transaction.amount))) : transaction.amount);
+  const amount = formatMoney(refund ? Math.abs(Number(transaction.amount)) : transaction.amount);
 
   const canDelete = Boolean(onDelete);
   const remove = () => {
@@ -57,8 +59,8 @@ export const TransactionRow = memo(({ transaction, onEdit, onDelete, isFirst, is
             : () => (
                 // El rojo va solo en el panel de la accion: como fondo del contenedor asomaba por las esquinas redondeadas.
                 <View style={[styles.deleteAction, { backgroundColor: theme.danger }]}>
-                  <Feather name="trash-2" size={18} color="#FFFFFF" />
-                  <ThemedText style={styles.deleteLabel}>Borrar</ThemedText>
+                  <Feather name="trash-2" size={18} color={WHITE} />
+                  <ThemedText type="caption" style={styles.deleteLabel}>Borrar</ThemedText>
                 </View>
               )
         }>
@@ -66,7 +68,7 @@ export const TransactionRow = memo(({ transaction, onEdit, onDelete, isFirst, is
           {!isFirst && <View style={[styles.separator, { backgroundColor: theme.border }]} />}
           <AnimatedPressable
             accessibilityRole="button"
-            accessibilityLabel={`${label}, ${isExpense ? 'gasto' : isRefund ? 'reembolso' : 'ingreso'} de ${amount}`}
+            accessibilityLabel={`${label}, ${isExpense ? 'gasto' : refund ? 'reembolso' : 'ingreso'} de ${amount}`}
             accessibilityHint="Toca para editar"
             accessibilityActions={canDelete ? [{ name: 'delete', label: 'Borrar' }] : undefined}
             onAccessibilityAction={(event) => event.nativeEvent.actionName === 'delete' && onDelete?.(transaction)}
@@ -76,17 +78,17 @@ export const TransactionRow = memo(({ transaction, onEdit, onDelete, isFirst, is
             <CategoryIcon category={transaction.category} />
             <View style={styles.rowInfo}>
               <ThemedText numberOfLines={1}>{label}</ThemedText>
-              <ThemedText themeColor="textSecondary" numberOfLines={1} style={styles.meta}>
+              <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
                 {transaction.category.name}
               </ThemedText>
               {transaction.budgetEntry && (
                 <View
                   testID="transaction-row-budget"
                   accessible
-                  accessibilityLabel={`${isRefund ? 'Reembolso de' : 'Cubre'} ${transaction.budgetEntry.name} del presupuesto, grupo ${transaction.budgetEntry.group.name}`}
+                  accessibilityLabel={`${refund ? 'Reembolso de' : 'Cubre'} ${transaction.budgetEntry.name} del presupuesto, grupo ${transaction.budgetEntry.group.name}`}
                   style={styles.budgetMeta}>
                   <Feather name="link" size={12} color={theme.textSecondary} />
-                  <ThemedText themeColor="textSecondary" numberOfLines={1} style={[styles.meta, styles.budgetText]}>
+                  <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1} style={styles.budgetText}>
                     {transaction.budgetEntry.name} · {transaction.budgetEntry.group.name}
                   </ThemedText>
                 </View>
@@ -97,16 +99,17 @@ export const TransactionRow = memo(({ transaction, onEdit, onDelete, isFirst, is
               {amount}
             </ThemedText>
           </AnimatedPressable>
-          {/* Hermano de la fila, no hijo: en la web un boton no puede ir dentro de otro. */}
+          {/* En la web no hay gesto que descubrir: el boton se queda a la vista. Hermano de la fila, no hijo: un boton no
+              puede ir dentro de otro. */}
           {isWeb && onDelete && (
-            <AnimatedPressable
-              accessibilityRole="button"
-              accessibilityLabel={`Borrar ${label}`}
+            <IconButton
+              icon="trash-2"
+              size={16}
+              color="textSecondary"
+              label={`Borrar ${label}`}
               testID="transaction-row-delete"
-              style={styles.webDelete}
-              onPress={() => onDelete(transaction)}>
-              <Feather name="trash-2" size={16} color={theme.textSecondary} />
-            </AnimatedPressable>
+              onPress={() => onDelete(transaction)}
+            />
           )}
         </View>
       </ReanimatedSwipeable>

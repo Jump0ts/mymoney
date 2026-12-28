@@ -1,7 +1,6 @@
-import { Feather } from '@expo/vector-icons';
 import { AccessibilityInfo, View } from 'react-native';
 
-import { AnimatedPressable } from '@/components/AnimatedPressable';
+import { IconButton } from '@/components/IconButton';
 import { styles } from './BudgetMoveButtons.styles';
 
 interface BudgetMoveButtonsProps {
@@ -11,7 +10,6 @@ interface BudgetMoveButtonsProps {
   canMoveUp: boolean;
   canMoveDown: boolean;
   onMove: (delta: -1 | 1) => void;
-  color: string;
   // Posicion actual (desde 0) y total: con ellos se anuncia la nueva posicion a los lectores de pantalla.
   position?: number;
   total?: number;
@@ -24,7 +22,6 @@ export const BudgetMoveButtons = ({
   canMoveUp,
   canMoveDown,
   onMove,
-  color,
   position,
   total,
 }: BudgetMoveButtonsProps) => {
@@ -37,27 +34,27 @@ export const BudgetMoveButtons = ({
   };
 
   return (
-  <View style={styles.container}>
-    <AnimatedPressable
-      testID={`${testIDPrefix}-up`}
-      accessibilityRole="button"
-      accessibilityLabel={`Subir ${label}`}
-      accessibilityState={{ disabled: !canMoveUp }}
-      disabled={!canMoveUp}
-      onPress={() => move(-1)}
-      style={[styles.button, !canMoveUp && styles.disabled]}>
-      <Feather name="chevron-up" size={20} color={color} />
-    </AnimatedPressable>
-    <AnimatedPressable
-      testID={`${testIDPrefix}-down`}
-      accessibilityRole="button"
-      accessibilityLabel={`Bajar ${label}`}
-      accessibilityState={{ disabled: !canMoveDown }}
-      disabled={!canMoveDown}
-      onPress={() => move(1)}
-      style={[styles.button, !canMoveDown && styles.disabled]}>
-      <Feather name="chevron-down" size={20} color={color} />
-    </AnimatedPressable>
-  </View>
+    <View style={styles.container}>
+      <IconButton
+        icon="chevron-up"
+        size={20}
+        color="textSecondary"
+        label={`Subir ${label}`}
+        testID={`${testIDPrefix}-up`}
+        disabled={!canMoveUp}
+        style={!canMoveUp && styles.disabled}
+        onPress={() => move(-1)}
+      />
+      <IconButton
+        icon="chevron-down"
+        size={20}
+        color="textSecondary"
+        label={`Bajar ${label}`}
+        testID={`${testIDPrefix}-down`}
+        disabled={!canMoveDown}
+        style={!canMoveDown && styles.disabled}
+        onPress={() => move(1)}
+      />
+    </View>
   );
 };

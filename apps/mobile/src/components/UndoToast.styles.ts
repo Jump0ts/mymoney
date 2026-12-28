@@ -1,4 +1,5 @@
 import { StyleSheet } from 'react-native';
+import { TOUCH_TARGET } from '@/constants/layout';
 import { FontFamily, Radius, Spacing } from '@/constants/theme';
 
 export const styles = StyleSheet.create({
@@ -18,6 +19,6 @@ export const styles = StyleSheet.create({
   },
   toastDesktop: { maxWidth: 480, marginHorizontal: 'auto' },
   message: { flexShrink: 1 },
-  action: { minHeight: 44, paddingHorizontal: Spacing.three, justifyContent: 'center' },
+  action: { minHeight: TOUCH_TARGET, paddingHorizontal: Spacing.three, justifyContent: 'center' },
   actionLabel: { fontSize: 15, lineHeight: 20, fontFamily: FontFamily.semibold },
 });

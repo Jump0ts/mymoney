@@ -8,8 +8,10 @@ export const DESKTOP_MIN_WIDTH = 1000;
 export const SIDEBAR_WIDTH = 220;
 export const SIDE_PANEL_WIDTH = 400;
 
+export const DESKTOP_CONTENT_WIDTH = 1200;
+
 // Se suma al `content` de cada pantalla: aprovecha el ancho en vez de quedarse en la columna del movil.
-export const DESKTOP_CONTENT: ViewStyle = { maxWidth: 1200, padding: Spacing.five };
+export const DESKTOP_CONTENT: ViewStyle = { maxWidth: DESKTOP_CONTENT_WIDTH, padding: Spacing.five };
 
 export const DESKTOP_HEADER: ViewStyle = {
   flexDirection: 'row',

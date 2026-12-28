@@ -1,5 +1,5 @@
 // Gasto de Movimientos enlazado a una linea del presupuesto.
-export interface LinkedExpense {
+interface LinkedExpense {
   id: string;
   amount: string;
   occurredAt: string;

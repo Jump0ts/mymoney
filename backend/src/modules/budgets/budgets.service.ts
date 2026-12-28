@@ -1,10 +1,23 @@
-import { Prisma } from "@prisma/client";
+import { type BudgetItem, Prisma } from "@prisma/client";
 import { prisma } from "../../prisma.js";
 import { badRequest, notFound } from "../../utils/errors.js";
 import { compareYearMonth, isTooFarAhead, MAX_MONTHS_AHEAD } from "./budgets.utils.js";
 import type { YearMonth } from "./budgets.types.js";
 
 type Db = Prisma.TransactionClient;
+
+// El orden en que se ven los grupos y las lineas.
+export const BY_POSITION = [{ position: "asc" }, { createdAt: "asc" }] satisfies Prisma.BudgetGroupOrderByWithRelationInput[];
+
+// Lo que una linea de un mes copia de su linea de la plantilla.
+export const entryFromItem = ({ id, groupId, name, amount, envelope, position }: BudgetItem) => ({
+  itemId: id,
+  groupId,
+  name,
+  amount,
+  envelope,
+  position,
+});
 
 export const findOwnedGroup = async (userId: string, groupId: string) => {
   const group = await prisma.budgetGroup.findFirst({ where: { id: groupId, userId } });
@@ -70,7 +83,7 @@ export const openMonth = async (userId: string, target: YearMonth): Promise<bool
   const previous = await findPreviousMonth(userId, target);
   const items = await prisma.budgetItem.findMany({
     where: { userId },
-    orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+    orderBy: BY_POSITION,
   });
 
   try {
@@ -80,12 +93,7 @@ export const openMonth = async (userId: string, target: YearMonth): Promise<bool
         data: items.map((item) => ({
           userId,
           ...target,
-          groupId: item.groupId,
-          itemId: item.id,
-          name: item.name,
-          amount: item.amount,
-          envelope: item.envelope,
-          position: item.position,
+          ...entryFromItem(item),
         })),
         skipDuplicates: true,
       }),

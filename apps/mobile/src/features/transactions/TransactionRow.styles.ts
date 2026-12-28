@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { FontFamily, Radius, Spacing, TABULAR_NUMS } from '@/constants/theme';
+import { FontFamily, Radius, Spacing, TABULAR_NUMS, WHITE } from '@/constants/theme';
 
 export const DELETE_ACTION_WIDTH = 96;
 
@@ -29,15 +29,12 @@ export const styles = StyleSheet.create({
   rowInfo: { flex: 1, minWidth: 0, gap: 1 },
   budgetMeta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   budgetText: { flexShrink: 1, minWidth: 0 },
-  meta: { fontSize: 13, lineHeight: 18, fontFamily: FontFamily.regular },
   amount: { fontSize: 15, lineHeight: 20, fontFamily: FontFamily.semibold, ...TABULAR_NUMS },
-  // En la web no hay gesto tactil que descubrir: el boton de borrar se queda a la vista.
-  webDelete: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   deleteAction: {
     width: DELETE_ACTION_WIDTH,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
   },
-  deleteLabel: { color: '#FFFFFF', fontSize: 13, lineHeight: 18, fontFamily: FontFamily.semibold },
+  deleteLabel: { color: WHITE, fontFamily: FontFamily.semibold },
 });

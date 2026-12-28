@@ -8,11 +8,9 @@ import { TransactionForm } from './TransactionForm';
 import type { AddTransactionFormValues } from './transactions.schema';
 import { recentCategoryIds, toCreateInput, toNewExpenseDefaults } from './transactions.utils';
 import { useCreateTransaction, useTransactions } from './useTransactions';
-import { ApiError } from '@/lib/api';
+import { errorMessage } from '@/lib/api';
 import { confirmHaptic } from '@/lib/haptics';
 import { notify } from '@/utils/alert';
-
-const messageOf = (err: Error) => (err instanceof ApiError ? err.message : 'Error inesperado');
 
 interface AddTransactionProps {
   // Desde Presupuesto se llega con el grupo ya elegido y, si el mes no es el actual, con un dia de ese mes.
@@ -37,7 +35,7 @@ export const AddTransaction = ({ groupId, date, onDone }: AddTransactionProps) =
         confirmHaptic();
         onDone();
       },
-      onError: (err) => setSubmitError(messageOf(err)),
+      onError: (err) => setSubmitError(errorMessage(err)),
     });
   };
 
@@ -53,7 +51,7 @@ export const AddTransaction = ({ groupId, date, onDone }: AddTransactionProps) =
         onSave: (values) =>
           saveFavorite.mutate(toFavoriteInput(values), {
             onSuccess: confirmHaptic,
-            onError: (err) => notify('No se pudo guardar el favorito', messageOf(err)),
+            onError: (err) => notify('No se pudo guardar el favorito', errorMessage(err)),
           }),
       }}
       header={
@@ -74,7 +72,7 @@ export const AddTransaction = ({ groupId, date, onDone }: AddTransactionProps) =
             }
             onRemove={(favorite) =>
               removeFavorite.mutate(favorite.id, {
-                onError: (err) => notify('No se pudo quitar el favorito', messageOf(err)),
+                onError: (err) => notify('No se pudo quitar el favorito', errorMessage(err)),
               })
             }
           />

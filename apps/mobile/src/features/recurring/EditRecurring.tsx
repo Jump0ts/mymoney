@@ -1,13 +1,12 @@
 import { useState } from 'react';
 
+import { FormSheet } from '@/components/FormSheet';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import type { RecurringInput } from './recurring.types';
 import { RecurringForm } from './RecurringForm';
 import { withoutSameDate } from './recurring.utils';
 import { useDeleteRecurring, useRecurring, useSaveRecurring } from './useRecurring';
-import { styles } from '@/screens/recurring.styles';
-import { ApiError } from '@/lib/api';
+import { errorMessage } from '@/lib/api';
 import { confirmHaptic } from '@/lib/haptics';
 import { confirmAsync } from '@/utils/alert';
 
@@ -24,13 +23,11 @@ export const EditRecurring = ({ id, onDone }: { id?: string; onDone: () => void 
 
   if (id && !item) {
     return (
-      <ThemedView style={styles.container}>
-        {!isLoading && <ThemedText style={styles.content}>No encontramos ese gasto recurrente.</ThemedText>}
-      </ThemedView>
+      <FormSheet>{!isLoading && <ThemedText>No encontramos ese gasto recurrente.</ThemedText>}</FormSheet>
     );
   }
 
-  const onError = (err: Error) => setSubmitError(err instanceof ApiError ? err.message : 'Error inesperado');
+  const onError = (err: Error) => setSubmitError(errorMessage(err));
 
   const handleSubmit = (input: RecurringInput) => {
     setSubmitError(null);
