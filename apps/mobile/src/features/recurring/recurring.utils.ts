@@ -1,15 +1,17 @@
 import { parseAmountInput } from '@/features/budgets/budgets.utils';
 import type { BudgetMonthResponse } from '@/features/budgets/budgets.types';
-import { formatDateKey } from '@/utils/date';
+import { formatDateKey, formatMonthKey, toYearMonth } from '@/utils/date';
 import { formatMonthLabel, toAmountText } from '@/utils/format';
 import type { RecurringFormValues } from './recurring.schema';
 import type { Recurring, RecurringChanges, RecurringFrequency, RecurringInput } from './recurring.types';
 
 const CHARGES_PER_YEAR: Record<RecurringFrequency, number> = { WEEKLY: 52, MONTHLY: 12, YEARLY: 1 };
 
-// Lo que cuestan todos juntos: lo anual repartido entre doce meses y lo semanal, por 52 semanas.
+// Lo que cuestan todos los gastos juntos (los ingresos no restan): lo anual repartido entre doce meses y lo semanal, por 52 semanas.
 export const recurringTotals = (items: Recurring[]) => {
-  const yearly = items.reduce((sum, item) => sum + Number(item.amount) * CHARGES_PER_YEAR[item.frequency], 0);
+  const yearly = items
+    .filter((item) => item.type === 'EXPENSE')
+    .reduce((sum, item) => sum + Number(item.amount) * CHARGES_PER_YEAR[item.frequency], 0);
   return { monthly: yearly / 12, yearly };
 };
 
@@ -43,9 +45,31 @@ export const whenLabel = (dateKey: string, today: Date = new Date()): string => 
 export const isWaiting = (item: Recurring, today: Date = new Date()): boolean =>
   !item.autoPost && daysUntil(item.nextDate, today) <= 0;
 
-// De lo que hay que avisar: lo que espera confirmacion y lo que se cobra hoy o mañana. Llegan ya ordenados por fecha.
+// Lo que queda por cobrarse y por recibir de los recurrentes hasta fin de mes. Un cargo de un mes anterior que espera
+// confirmacion no cuenta (se apuntara en su mes), pero el de este mes, si.
+export const pendingThisMonth = (items: Recurring[], today: Date = new Date()) => {
+  const month = formatMonthKey(toYearMonth(today));
+  const lastDay = formatDateKey(new Date(today.getFullYear(), today.getMonth() + 1, 0, 12));
+  const charges = (item: Recurring) => {
+    if (item.nextDate > lastDay) return 0;
+    const inMonth = item.nextDate.startsWith(month);
+    if (item.frequency === 'WEEKLY') {
+      const weeks = Math.floor((dayNumber(lastDay) - dayNumber(item.nextDate)) / 7) + 1;
+      const before = inMonth ? 0 : Math.ceil((dayNumber(`${month}-01`) - dayNumber(item.nextDate)) / 7);
+      return weeks - before;
+    }
+    if (inMonth) return item.covered ? 0 : 1;
+    return item.frequency === 'MONTHLY' ? 1 : 0;
+  };
+  const sum = (type: Recurring['type']) =>
+    items.filter((item) => item.type === type).reduce((total, item) => total + charges(item) * Number(item.amount), 0);
+  return { expense: sum('EXPENSE'), income: sum('INCOME') };
+};
+
+// De lo que hay que avisar: lo que espera confirmacion y lo que se cobra hoy o mañana (si es automatico y ya esta pagado,
+// no hay nada que decir). Llegan ya ordenados por fecha.
 export const recurringNotices = (items: Recurring[], today: Date = new Date()): Recurring[] =>
-  items.filter((item) => daysUntil(item.nextDate, today) <= 1);
+  items.filter((item) => daysUntil(item.nextDate, today) <= 1 && !(item.autoPost && item.covered));
 
 // Lineas del presupuesto que puede pagar un recurrente: gastos que se repiten cada mes. Uno semanal cobra varias veces al
 // mes, asi que solo le vale un sobre.
@@ -59,7 +83,8 @@ export const linkableGroups = (month: BudgetMonthResponse | undefined, frequency
     }))
     .filter((group) => group.entries.length > 0);
 
-export const toRecurringInput = (values: RecurringFormValues): RecurringInput => ({
+// El tipo no se manda: es el de la categoria.
+export const toRecurringInput = ({ type: _type, ...values }: RecurringFormValues): RecurringInput => ({
   ...values,
   name: values.name.trim(),
   // El formulario ya lo ha validado.
@@ -76,6 +101,7 @@ export const withoutSameDate = (input: RecurringInput, item: Recurring | undefin
 export const toRecurringFormValues = (item: Recurring | undefined, today: Date = new Date()): RecurringFormValues =>
   item
     ? {
+        type: item.type,
         name: item.name,
         amount: toAmountText(item.amount),
         categoryId: item.categoryId,
@@ -85,6 +111,7 @@ export const toRecurringFormValues = (item: Recurring | undefined, today: Date =
         budgetItemId: item.budgetItemId,
       }
     : {
+        type: 'EXPENSE',
         name: '',
         amount: '',
         categoryId: '',

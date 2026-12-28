@@ -3,7 +3,7 @@ import { prisma } from "../../prisma.js";
 import { todayIn } from "../../utils/day.js";
 import { openMonth } from "../budgets/budgets.service.js";
 import { monthOf, setEntryPaid } from "../transactions/transactions.utils.js";
-import { nextChargeDate } from "./recurring.utils.js";
+import { nextChargeDate, withType, type RecurringWithType } from "./recurring.utils.js";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -34,6 +34,27 @@ const findLine = async (db: Prisma.TransactionClient, recurring: Recurring) => {
   return { id: entry.id, envelope: entry.envelope, covered: taken };
 };
 
+// Los recurrentes cuyo proximo cargo ya tiene su gasto en el presupuesto: al llegar el dia no se apuntara otro. Misma
+// regla que findLine.
+export const coveredIds = async (items: Recurring[]): Promise<Set<string>> => {
+  const candidates = items.filter(
+    ({ budgetItemId, frequency }) =>
+      budgetItemId && frequency !== "WEEKLY" && items.filter((other) => other.budgetItemId === budgetItemId).length === 1,
+  );
+  if (candidates.length === 0) return new Set();
+  const paid = await prisma.budgetEntry.findMany({
+    where: {
+      OR: candidates.map((item) => ({ userId: item.userId, itemId: item.budgetItemId, ...monthOf(item.nextDate) })),
+      envelope: false,
+      amount: { gt: 0 },
+      transactions: { some: {} },
+    },
+    select: { itemId: true },
+  });
+  const paidItems = new Set(paid.map((entry) => entry.itemId));
+  return new Set(candidates.filter((item) => paidItems.has(item.budgetItemId)).map((item) => item.id));
+};
+
 // Pasa un recurrente a su siguiente fecha y, si toca, apunta el cargo. La fecha solo avanza si sigue siendo la que se
 // leyo, y en la misma transaccion que el movimiento: dos peticiones (o dos servidores) a la vez nunca apuntan el mismo
 // cargo dos veces. Devuelve el recurrente ya avanzado y si se ha apuntado, o null si otro se adelanto.
@@ -55,7 +76,7 @@ export const advanceRecurring = async (recurring: Recurring, { post, onlyAuto }:
     if (count === 0) return null;
 
     // Releido con la fila ya bloqueada: si el importe se acaba de cambiar, se apunta el nuevo.
-    const updated = await db.recurring.findUniqueOrThrow({ where: { id: recurring.id } });
+    const updated = await db.recurring.findUniqueOrThrow({ where: { id: recurring.id }, include: withType });
     const line = post ? await findLine(db, { ...updated, nextDate: recurring.nextDate }) : null;
     const posted = post && !line?.covered;
     if (posted) {
@@ -63,7 +84,7 @@ export const advanceRecurring = async (recurring: Recurring, { post, onlyAuto }:
         data: {
           userId: updated.userId,
           categoryId: updated.categoryId,
-          type: "EXPENSE",
+          type: updated.category.type,
           amount: updated.amount,
           description: updated.name,
           // A mediodia, como los que apunta la app: es el mismo dia en la hora local y en UTC.
@@ -78,7 +99,7 @@ export const advanceRecurring = async (recurring: Recurring, { post, onlyAuto }:
 };
 
 // Apunta todos los cargos ya vencidos de un recurrente automatico (varios, si el servidor estuvo parado).
-export const postDue = async (recurring: Recurring, today: Date = todayIn()): Promise<Recurring> => {
+export const postDue = async (recurring: RecurringWithType, today: Date = todayIn()): Promise<RecurringWithType> => {
   let current = recurring;
   while (current.autoPost && current.nextDate <= today) {
     const next = await advanceRecurring(current, { post: true, onlyAuto: true });
@@ -89,7 +110,7 @@ export const postDue = async (recurring: Recurring, today: Date = todayIn()): Pr
 };
 
 export const postAllDue = async (today: Date = todayIn()) => {
-  const due = await prisma.recurring.findMany({ where: { autoPost: true, nextDate: { lte: today } } });
+  const due = await prisma.recurring.findMany({ where: { autoPost: true, nextDate: { lte: today } }, include: withType });
   for (const recurring of due) {
     try {
       await postDue(recurring, today);

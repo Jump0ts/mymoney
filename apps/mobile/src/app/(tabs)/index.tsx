@@ -18,6 +18,8 @@ import { BalanceHero } from '@/features/transactions/BalanceHero';
 import { CategoryBars } from '@/features/transactions/CategoryBars';
 import { PaymentNotices } from '@/features/payments/PaymentNotices';
 import { RecurringNotices } from '@/features/recurring/RecurringNotices';
+import { pendingThisMonth } from '@/features/recurring/recurring.utils';
+import { useRecurring } from '@/features/recurring/useRecurring';
 import { openEditTransaction } from '@/features/transactions/openEditTransaction';
 import { TransactionRow } from '@/features/transactions/TransactionRow';
 import { TransactionRowSkeleton } from '@/features/transactions/TransactionRowSkeleton';
@@ -52,6 +54,7 @@ const DashboardScreen = () => {
 
   const { data: summary, isLoading } = useSummary(monthRange);
   const { data: previousSummary } = useSummary(getMonthRange(previous.year, previous.month));
+  const { data: recurring = [], isLoading: isRecurringLoading } = useRecurring();
   // Historico completo (sin filtro de mes) solo para el grafico de barras.
   const { data: history, isLoading: isHistoryLoading } = useSummary();
   const { data: recentPage, isLoading: isRecentLoading } = useTransactions({ ...monthRange, page: 1 });
@@ -77,6 +80,15 @@ const DashboardScreen = () => {
       year={selected.year}
       month={selected.month}
       onChange={(year, month) => setSelected({ year, month })}
+    />
+  );
+
+  const balanceHero = (
+    <BalanceHero
+      summary={summary}
+      selected={selected}
+      isLoading={isLoading || isRecurringLoading}
+      pending={pendingThisMonth(recurring)}
     />
   );
 
@@ -196,7 +208,7 @@ const DashboardScreen = () => {
             {monthPicker}
           </View>
           <View style={[DESKTOP_COLUMNS, styles.topRow]}>
-            <BalanceHero summary={summary} selected={selected} isLoading={isLoading} />
+            {balanceHero}
             {totalCards}
           </View>
           <RecurringNotices limit={2} />
@@ -217,7 +229,7 @@ const DashboardScreen = () => {
             </ThemedText>
             {monthPicker}
           </View>
-          <BalanceHero summary={summary} selected={selected} isLoading={isLoading} />
+          {balanceHero}
           <RecurringNotices limit={2} />
           <PaymentNotices />
           {totalCards}

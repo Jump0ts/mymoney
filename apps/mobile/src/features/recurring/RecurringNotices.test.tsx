@@ -11,6 +11,7 @@ const inDays = (days: number) => {
 };
 const item = (over: Partial<Recurring>): Recurring => ({
   id: 'r1',
+  type: 'EXPENSE',
   categoryId: 'c1',
   name: 'Netflix',
   amount: '12.99',
@@ -18,6 +19,7 @@ const item = (over: Partial<Recurring>): Recurring => ({
   nextDate: inDays(0),
   autoPost: false,
   budgetItemId: null,
+  covered: false,
   ...over,
 });
 
@@ -45,6 +47,17 @@ describe('RecurringNotices', () => {
     fireEvent.press(screen.getByLabelText('Apuntar Netflix'));
 
     expect(mockConfirm.mock.calls[0][0]).toMatchObject({ id: 'r1', nextDate: inDays(0) });
+  });
+
+  it('de un ingreso pregunta si ha llegado', () => {
+    mockItems = [
+      item({ type: 'INCOME', name: 'Nómina' }),
+      item({ id: 'r2', type: 'INCOME', name: 'Alquiler', autoPost: true, nextDate: inDays(1) }),
+    ];
+    render(<RecurringNotices />);
+
+    expect(screen.getByText('¿Has recibido Nómina?')).toBeTruthy();
+    expect(screen.getByText('Alquiler llega mañana')).toBeTruthy();
   });
 
   it('si la linea del presupuesto ya estaba pagada, avisa de que no se ha apuntado otro', () => {

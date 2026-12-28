@@ -18,7 +18,7 @@ import { categoriesOfType } from '@/features/categories/categories.utils';
 import { useCategories } from '@/features/categories/useCategories';
 import { parseMonthKey } from '@/utils/date';
 import { formatDate } from '@/utils/format';
-import { FREQUENCY_OPTIONS, POST_OPTIONS } from './recurring.constants';
+import { FREQUENCY_OPTIONS, POST_OPTIONS, TYPE_OPTIONS } from './recurring.constants';
 import { recurringSchema, type RecurringFormValues } from './recurring.schema';
 import type { Recurring, RecurringInput } from './recurring.types';
 import { toRecurringFormValues, toRecurringInput } from './recurring.utils';
@@ -50,20 +50,42 @@ export const RecurringForm = ({ item, isSubmitting, submitError, onSubmit, onDel
     defaultValues: toRecurringFormValues(item),
   });
   const frequency = useWatch({ control, name: 'frequency' });
+  const type = useWatch({ control, name: 'type' });
+  const income = type === 'INCOME';
+  const dateLabel = income ? 'Próximo ingreso' : 'Próximo cargo';
   const [viewed, setViewed] = useState(() => parseMonthKey(toRecurringFormValues(item).nextDate));
 
   return (
     <FormSheet contentContainerStyle={styles.content}>
+      <Controller
+        control={control}
+        name="type"
+        render={({ field }) => (
+          <SegmentedControl
+            accessibilityLabel="Tipo de recurrente"
+            options={TYPE_OPTIONS}
+            value={field.value}
+            onChange={(next) => {
+              if (next === field.value) return;
+              field.onChange(next);
+              // Cada tipo tiene sus categorias, y un ingreso no paga ninguna linea del presupuesto.
+              setValue('categoryId', '');
+              setValue('budgetItemId', null);
+            }}
+          />
+        )}
+      />
+
       <Field label="Nombre">
         <FormInput
           control={control}
           name="name"
           accessibilityLabel="Nombre"
-          placeholder="Netflix, gimnasio, seguro…"
+          placeholder={income ? 'Nómina, alquiler…' : 'Netflix, gimnasio, seguro…'}
         />
       </Field>
 
-      <Field label="Importe de cada cargo">
+      <Field label={income ? 'Importe de cada ingreso' : 'Importe de cada cargo'}>
         <FormInput
           control={control}
           name="amount"
@@ -96,10 +118,10 @@ export const RecurringForm = ({ item, isSubmitting, submitError, onSubmit, onDel
         control={control}
         name="nextDate"
         render={({ field }) => (
-          <Field label="Próximo cargo">
+          <Field label={dateLabel}>
             <AnimatedPressable
               accessibilityRole="button"
-              accessibilityLabel={`Próximo cargo: ${formatDate(`${field.value}T12:00:00`)}`}
+              accessibilityLabel={`${dateLabel}: ${formatDate(`${field.value}T12:00:00`)}`}
               accessibilityState={{ expanded: showCalendar }}
               testID="recurring-date-toggle"
               onPress={() => setShowCalendar(!showCalendar)}>
@@ -141,7 +163,7 @@ export const RecurringForm = ({ item, isSubmitting, submitError, onSubmit, onDel
           name="categoryId"
           render={({ field }) => (
             <CategoryChips
-              categories={categoriesOfType(categories, 'EXPENSE')}
+              categories={categoriesOfType(categories, type)}
               value={field.value}
               onChange={field.onChange}
             />
@@ -150,13 +172,15 @@ export const RecurringForm = ({ item, isSubmitting, submitError, onSubmit, onDel
         <FieldError message={errors.categoryId?.message} />
       </Field>
 
-      <Controller
-        control={control}
-        name="budgetItemId"
-        render={({ field }) => (
-          <RecurringLinePicker value={field.value} frequency={frequency} onChange={field.onChange} />
-        )}
-      />
+      {!income && (
+        <Controller
+          control={control}
+          name="budgetItemId"
+          render={({ field }) => (
+            <RecurringLinePicker value={field.value} frequency={frequency} onChange={field.onChange} />
+          )}
+        />
+      )}
 
       <Controller
         control={control}
@@ -171,8 +195,8 @@ export const RecurringForm = ({ item, isSubmitting, submitError, onSubmit, onDel
             />
             <ThemedText type="small" themeColor="textSecondary">
               {field.value
-                ? 'El gasto aparece en Movimientos sin que hagas nada.'
-                : 'Te preguntamos en Resumen si se ha cobrado, y lo apuntas con un toque.'}
+                ? `El ${income ? 'ingreso' : 'gasto'} aparece en Movimientos sin que hagas nada.`
+                : `Te preguntamos en Resumen si ${income ? 'ha llegado' : 'se ha cobrado'}, y lo apuntas con un toque.`}
             </ThemedText>
           </Field>
         )}

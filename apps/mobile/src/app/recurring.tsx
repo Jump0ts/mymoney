@@ -41,11 +41,11 @@ const RecurringScreen = () => {
 
       {isLoading && <Skeleton height={200} width="100%" />}
 
-      {isError && <LoadError message="No se pudieron cargar tus gastos recurrentes." onRetry={() => void refetch()} />}
+      {isError && <LoadError message="No se pudieron cargar tus recurrentes." onRetry={() => void refetch()} />}
 
       {!isLoading && !isError && items.length === 0 && (
         <ThemedText themeColor="textSecondary">
-          Añade tus suscripciones y recibos: verás cuánto suman al mes y se apuntarán en su día.
+          Añade tu nómina, tus suscripciones y tus recibos: se apuntarán en su día y verás cuánto suman tus gastos fijos.
         </ThemedText>
       )}
 
@@ -55,8 +55,8 @@ const RecurringScreen = () => {
             <View style={styles.sections}>
               <View style={[styles.hero, { backgroundColor: theme.hero }]}>
                 {[
-                  { label: 'Al mes', value: totals.monthly, color: theme.heroText },
-                  { label: 'Al año', value: totals.yearly, color: theme.accent },
+                  { label: 'Gastos al mes', value: totals.monthly, color: theme.heroText },
+                  { label: 'Gastos al año', value: totals.yearly, color: theme.accent },
                 ].map((total) => (
                   <View key={total.label} style={styles.heroItem} accessible>
                     <ThemedText type="small" style={{ color: theme.heroTextSecondary }}>
@@ -75,7 +75,7 @@ const RecurringScreen = () => {
             <View style={styles.sections}>
               <View style={styles.listHeader}>
                 <ThemedText type="smallBold" accessibilityRole="header">
-                  Próximos cargos
+                  Próximos
                 </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
                   {items.length === 1 ? '1 activo' : `${items.length} activos`}

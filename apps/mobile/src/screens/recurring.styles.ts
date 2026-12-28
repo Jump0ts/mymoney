@@ -10,7 +10,7 @@ export const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: Spacing.three,
   },
-  heroItem: { flexGrow: 1, flexBasis: 120 },
+  heroItem: { flexGrow: 1 },
   listHeader: { flexDirection: 'row', justifyContent: 'space-between' },
   list: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three },
   separator: { height: StyleSheet.hairlineWidth },

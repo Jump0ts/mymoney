@@ -67,7 +67,7 @@ const RootLayout = () => {
                   <Stack.Screen name="analysis" />
                   <Stack.Screen
                     name="recurring-form"
-                    options={{ presentation: 'modal', headerShown: true, title: 'Gasto recurrente' }}
+                    options={{ presentation: 'modal', headerShown: true, title: 'Recurrente' }}
                   />
                   <Stack.Screen
                     name="edit-transaction/[id]"
