@@ -40,6 +40,11 @@ export const listTransactionsQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+export const suggestedCategoryQuerySchema = z.object({
+  type: transactionTypeSchema,
+  description: z.string().trim().min(1).max(200),
+});
+
 export const summaryQuerySchema = z.object({
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),

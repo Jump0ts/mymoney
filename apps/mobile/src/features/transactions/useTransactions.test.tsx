@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { apiRequest } from '@/lib/api';
-import { useCreateTransaction, useDeleteTransaction, useUpdateTransaction } from './useTransactions';
+import { useCreateTransaction, useDeleteTransaction, useSuggestedCategory, useUpdateTransaction } from './useTransactions';
 import { createQueryWrapper } from '@/testing/queryWrapper';
 
 jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), apiRequest: jest.fn() }));
@@ -62,5 +62,31 @@ describe('movimientos y presupuesto', () => {
     });
 
     await waitFor(() => expect(invalidatedKeys(invalidate)).toContain('budgets'));
+  });
+});
+
+describe('useSuggestedCategory', () => {
+  const show = (initialProps: { text: string; enabled?: boolean }) =>
+    renderHook(({ text, enabled = true }: { text: string; enabled?: boolean }) => useSuggestedCategory('EXPENSE', text, enabled), {
+      wrapper: setup().wrapper,
+      initialProps,
+    });
+
+  it('pregunta por el texto ya escrito y no arrastra la respuesta de otro', async () => {
+    jest.mocked(apiRequest).mockImplementation(async (_path, options) => ({
+      categoryId: options?.query?.description === 'Bar' ? 'c1' : null,
+    }));
+    const { result, rerender } = show({ text: ' Bar ' });
+    await waitFor(() => expect(result.current).toBe('c1'));
+    rerender({ text: 'Bar Pepe' });
+    expect(result.current).toBeNull();
+    await waitFor(() => expect(apiRequest).toHaveBeenCalledTimes(2));
+    expect(result.current).toBeNull();
+  });
+
+  it('sin texto o sin pedirlo no pregunta', () => {
+    show({ text: '  ' });
+    show({ text: 'Bar', enabled: false });
+    expect(apiRequest).not.toHaveBeenCalled();
   });
 });

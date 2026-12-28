@@ -9,6 +9,7 @@ import {
   createTransactionSchema,
   exportQuerySchema,
   listTransactionsQuerySchema,
+  suggestedCategoryQuerySchema,
   summaryQuerySchema,
   updateTransactionSchema,
 } from "./transactions.schema.js";
@@ -82,6 +83,26 @@ transactionsRouter.get(
         totalPages: Math.ceil(total / query.pageSize),
       },
     });
+  }),
+);
+
+// Categoria del ultimo movimiento del usuario con esa misma descripcion (sin distinguir mayusculas), o null.
+transactionsRouter.get(
+  "/suggested-category",
+  asyncHandler(async (req, res) => {
+    const { type, description } = suggestedCategoryQuerySchema.parse(req.query);
+    const last = await prisma.transaction.findFirst({
+      where: {
+        userId: req.auth!.userId,
+        type,
+        category: { type },
+        // Prisma compara con ILIKE: sin escapar, un "%" o un "_" escritos valdrian por cualquier texto.
+        description: { equals: description.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" },
+      },
+      orderBy: [{ occurredAt: "desc" }, { createdAt: "desc" }],
+      select: { categoryId: true },
+    });
+    res.json({ categoryId: last?.categoryId ?? null });
   }),
 );
 

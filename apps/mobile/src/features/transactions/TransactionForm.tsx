@@ -1,6 +1,6 @@
 import { yupResolver } from '@hookform/resolvers/yup';
 import { Feather } from '@expo/vector-icons';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -28,6 +28,7 @@ import { BudgetLinkPicker } from './BudgetLinkPicker';
 import { addTransactionSchema, type AddTransactionFormValues } from './transactions.schema';
 import { pressAmountKey, shortlistCategories } from './transactions.utils';
 import { styles } from './TransactionForm.styles';
+import { useSuggestedCategory } from './useTransactions';
 
 type TransactionKind = 'EXPENSE' | 'INCOME' | 'REFUND';
 
@@ -59,6 +60,8 @@ interface TransactionFormProps {
   ownBudgetLineId?: string;
   // Categorias usadas hace poco, de mas a menos reciente: salen las primeras.
   recentCategoryIds?: string[];
+  // Elegir sola la categoria que se uso la ultima vez con la misma descripcion (al crear).
+  suggestCategory?: boolean;
   // Guardar lo escrito como favorito (al crear). `isSaved` dice si ya lo es.
   favorite?: {
     isSaved: (values: Partial<AddTransactionFormValues>) => boolean;
@@ -78,6 +81,7 @@ export const TransactionForm = ({
   linkedBudgetLabel,
   ownBudgetLineId,
   recentCategoryIds = NO_RECENTS,
+  suggestCategory = false,
   favorite,
   header,
 }: TransactionFormProps) => {
@@ -126,7 +130,18 @@ export const TransactionForm = ({
   const description = useWatch({ control, name: 'description' });
   const amount = useWatch({ control, name: 'amount' });
 
+  // La elegida a mano manda: a partir de ahi la descripcion ya no la cambia.
+  const [pickedCategory, setPickedCategory] = useState(false);
+  const suggestsCategory = suggestCategory && !pickedCategory;
+  const suggestedCategoryId = useSuggestedCategory(type, description ?? '', suggestsCategory);
+  useEffect(() => {
+    if (!suggestsCategory) return;
+    setValue('categoryId', suggestedCategoryId ?? '');
+    if (suggestedCategoryId) clearErrors('categoryId');
+  }, [suggestsCategory, suggestedCategoryId, type, setValue, clearErrors]);
+
   const typeCategories = useMemo(() => categoriesOfType(categories, type), [categories, type]);
+  const suggestedCategory = suggestsCategory && typeCategories.find(({ id }) => id === suggestedCategoryId);
   const visibleCategories = showAllCategories
     ? typeCategories
     : shortlistCategories(typeCategories, recentCategoryIds, categoryId, SHORTLIST_SIZE);
@@ -188,7 +203,10 @@ export const TransactionForm = ({
           if (option === kind) return;
           const nextType = option === 'INCOME' ? 'INCOME' : 'EXPENSE';
           // Las categorias de gasto sirven para un gasto y un reembolso; un ingreso tiene las suyas.
-          if (nextType !== type) setValue('categoryId', '');
+          if (nextType !== type) {
+            setValue('categoryId', '');
+            setPickedCategory(false);
+          }
           setValue('type', nextType);
           setValue('refund', option === 'REFUND');
           // La linea elegida ya no encaja (un gasto con las de gasto, un reembolso con las de reembolso) y un
@@ -241,6 +259,7 @@ export const TransactionForm = ({
           value={categoryId}
           onChange={(id) => {
             setValue('categoryId', id);
+            setPickedCategory(true);
             clearErrors('categoryId');
             setShowAllCategories(false);
           }}>
@@ -258,6 +277,11 @@ export const TransactionForm = ({
             </AnimatedPressable>
           )}
         </CategoryChips>
+        {suggestedCategory && (
+          <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
+            {suggestedCategory.name}, como la última vez con esta descripción.
+          </ThemedText>
+        )}
       </Field>
 
       <View style={styles.field}>
