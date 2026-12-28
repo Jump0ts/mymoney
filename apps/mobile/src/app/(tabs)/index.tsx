@@ -16,6 +16,7 @@ import { CONTENT_FADE_IN } from '@/constants/motion';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { BalanceHero } from '@/features/transactions/BalanceHero';
 import { CategoryBars } from '@/features/transactions/CategoryBars';
+import { PaymentNotices } from '@/features/payments/PaymentNotices';
 import { RecurringNotices } from '@/features/recurring/RecurringNotices';
 import { openEditTransaction } from '@/features/transactions/openEditTransaction';
 import { TransactionRow } from '@/features/transactions/TransactionRow';
@@ -199,6 +200,7 @@ const DashboardScreen = () => {
             {totalCards}
           </View>
           <RecurringNotices limit={2} />
+          <PaymentNotices />
           <View style={DESKTOP_COLUMNS}>
             {recentSection}
             <View style={styles.column}>
@@ -217,6 +219,7 @@ const DashboardScreen = () => {
           </View>
           <BalanceHero summary={summary} selected={selected} isLoading={isLoading} />
           <RecurringNotices limit={2} />
+          <PaymentNotices />
           {totalCards}
           {categoriesCard}
           {recentSection}

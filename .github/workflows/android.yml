@@ -1,0 +1,49 @@
+name: Android
+
+# Compila el codigo nativo propio (Kotlin): los tests de la app no lo ven.
+on:
+  pull_request:
+    paths:
+      - "apps/mobile/modules/**"
+      - "apps/mobile/app.config.ts"
+      - "apps/mobile/package.json"
+      - ".github/workflows/android.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  module:
+    name: Módulo de Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - run: npm ci
+        working-directory: .
+
+      - run: npx expo prebuild --platform android --no-install
+
+      - name: Compilar el modulo y unir los manifiestos
+        run: ./gradlew :payment-notifications:compileReleaseKotlin :app:processReleaseMainManifest --no-daemon
+        working-directory: apps/mobile/android
+
+      - name: El servicio queda declarado y protegido en la app
+        run: |
+          MANIFEST=$(find android/app/build/intermediates -name AndroidManifest.xml -path '*erged*manifest*' | head -1)
+          grep -A4 'com.mymoney.paymentnotifications.PaymentListenerService' "$MANIFEST" |
+            grep -q 'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE'

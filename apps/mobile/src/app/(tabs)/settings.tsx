@@ -13,6 +13,7 @@ import { APPEARANCE_OPTIONS } from '@/features/appearance/appearance.constants';
 import { useAppearanceStore } from '@/features/appearance/appearance.store';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { LockSetting } from '@/features/lock/LockSetting';
+import { PaymentSetting } from '@/features/payments/PaymentSetting';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useTheme } from '@/hooks/use-theme';
 import { styles } from '@/screens/tabs/settings.styles';
@@ -87,6 +88,8 @@ const SettingsScreen = () => {
         </Card>
 
         <LockSetting />
+
+        <PaymentSetting />
 
         <Button label="Cerrar sesión" variant="secondary" onPress={() => logout()} />
       </View>
