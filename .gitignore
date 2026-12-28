@@ -45,6 +45,8 @@ Thumbs.db
 .metro-health-check*
 ios/
 android/
+# Salvo el codigo nativo propio, que no se genera.
+!apps/mobile/modules/*/android/
 
 # TypeScript
 *.tsbuildinfo
