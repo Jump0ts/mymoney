@@ -19,6 +19,7 @@ const MAIN_ITEMS: NavItem[] = [
   { href: '/', label: 'Resumen', icon: 'home' },
   { href: '/transactions', label: 'Movimientos', icon: 'list' },
   { href: '/budgets', label: 'Presupuesto', icon: 'pie-chart' },
+  { href: '/accounts', label: 'Cuentas', icon: 'credit-card' },
   { href: '/recurring', label: 'Recurrentes', icon: 'repeat' },
   { href: '/analysis', label: 'Análisis', icon: 'bar-chart-2' },
   { href: '/categories', label: 'Categorías', icon: 'tag' },

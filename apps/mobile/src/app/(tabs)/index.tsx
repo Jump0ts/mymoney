@@ -13,6 +13,7 @@ import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/themed-text';
 import { DESKTOP_COLUMNS, DESKTOP_HEADER } from '@/constants/desktop';
 import { CONTENT_FADE_IN } from '@/constants/motion';
+import { AccountsSummary } from '@/features/accounts/AccountsSummary';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { BalanceHero } from '@/features/transactions/BalanceHero';
 import { CategoryBars } from '@/features/transactions/CategoryBars';
@@ -216,6 +217,7 @@ const DashboardScreen = () => {
           <View style={DESKTOP_COLUMNS}>
             {recentSection}
             <View style={styles.column}>
+              <AccountsSummary />
               {categoriesCard}
               {historyCard}
             </View>
@@ -233,6 +235,7 @@ const DashboardScreen = () => {
           <RecurringNotices limit={2} />
           <PaymentNotices />
           {totalCards}
+          <AccountsSummary />
           {categoriesCard}
           {recentSection}
           {historyCard}

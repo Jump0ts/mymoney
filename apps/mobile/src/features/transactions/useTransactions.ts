@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ACCOUNTS_KEY } from '@/features/accounts/useAccounts';
 import { ANALYSIS_KEY } from '@/features/analysis/useAnalysis';
 import { BUDGETS_KEY } from '@/features/budgets/useBudgets';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -78,6 +79,7 @@ export interface TransactionInput {
   budgetEntryId?: string | null;
   // Crea una linea puntual ya pagada en este grupo del presupuesto y la enlaza (no va junto a budgetEntryId).
   budgetGroupId?: string;
+  accountId?: string | null;
 }
 
 export const invalidateTransactions = (queryClient: ReturnType<typeof useQueryClient>) => {
@@ -85,6 +87,8 @@ export const invalidateTransactions = (queryClient: ReturnType<typeof useQueryCl
   queryClient.invalidateQueries({ queryKey: SUMMARY_KEY });
   queryClient.invalidateQueries({ queryKey: SUGGESTED_CATEGORY_KEY });
   queryClient.invalidateQueries({ queryKey: ANALYSIS_KEY });
+  // Cada movimiento cambia el saldo de su cuenta.
+  queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY });
   // Enlazar o desenlazar cambia lo pagado en el presupuesto.
   queryClient.invalidateQueries({ queryKey: BUDGETS_KEY });
 };

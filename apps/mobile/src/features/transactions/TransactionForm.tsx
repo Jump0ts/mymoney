@@ -17,6 +17,8 @@ import { Input } from '@/components/Input';
 import { MonthYearPicker } from '@/components/MonthYearPicker';
 import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl';
 import { ThemedText } from '@/components/themed-text';
+import { defaultAccountId } from '@/features/accounts/accounts.utils';
+import { useAccounts } from '@/features/accounts/useAccounts';
 import { CategoryChips } from '@/features/categories/CategoryChips';
 import { categoriesOfType } from '@/features/categories/categories.utils';
 import { useCategories } from '@/features/categories/useCategories';
@@ -126,6 +128,10 @@ export const TransactionForm = ({
   const occurredAt = useWatch({ control, name: 'occurredAt' });
   const budgetEntryId = useWatch({ control, name: 'budgetEntryId' });
   const budgetGroupId = useWatch({ control, name: 'budgetGroupId' });
+
+  const accountId = useWatch({ control, name: 'accountId' });
+  const accounts = useAccounts().data?.accounts.filter(({ parentId }) => !parentId) ?? [];
+  const shownAccountId = accountId === undefined ? defaultAccountId(accounts, occurredAt) : accountId;
 
   const description = useWatch({ control, name: 'description' });
   const amount = useWatch({ control, name: 'amount' });
@@ -354,6 +360,23 @@ export const TransactionForm = ({
           </View>
         )}
       </View>
+
+      {/* Con una sola cuenta no hay nada que elegir: va a ella. */}
+      {accounts.length > 1 && (
+        <Field label="Cuenta">
+          <CategoryChips
+            accessibilityLabel="Cuenta"
+            categories={[...accounts, { id: '', name: 'Ninguna', color: theme.textSecondary }]}
+            value={shownAccountId ?? ''}
+            onChange={(id) => setValue('accountId', id || null, { shouldDirty: true })}
+          />
+          {accountId === undefined && !shownAccountId && (
+            <ThemedText type="small" themeColor="textSecondary">
+              Es anterior al saldo que escribiste, así que ya está contado en él.
+            </ThemedText>
+          )}
+        </Field>
+      )}
 
       {type === 'EXPENSE' && (
         <Field label="Presupuesto">

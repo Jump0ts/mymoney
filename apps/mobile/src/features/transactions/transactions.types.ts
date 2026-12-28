@@ -13,6 +13,8 @@ export interface Transaction {
   description: string | null;
   occurredAt: string;
   category: Category;
+  // Cuenta de la que sale o a la que entra. Falta si el servidor aun no se ha actualizado.
+  accountId?: string | null;
   // Linea del presupuesto que este gasto cubre (solo los gastos pueden estar enlazados).
   // fromTransaction: la linea nacio con este gasto ("Descontar de" un grupo) y lo sigue (importe, nombre, mes).
   // envelope: la linea es un sobre (admite varios gastos).

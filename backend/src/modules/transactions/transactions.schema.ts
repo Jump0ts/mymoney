@@ -20,6 +20,8 @@ const transactionFields = z.object({
   // Grupo del presupuesto del que sale este gasto: crea una linea puntual ya pagada y enlazada en el mes del gasto.
   // No se combina con budgetEntryId (enlazar con una linea que ya existe).
   budgetGroupId: z.string().min(1).optional(),
+  // Sin ella, al crear, va a la cuenta principal; null es ninguna.
+  accountId: z.string().min(1).nullable().optional(),
 });
 
 export const createTransactionSchema = transactionFields.refine((t) => t.type !== "INCOME" || t.amount > 0, {

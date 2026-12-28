@@ -7,6 +7,7 @@ import { budgetsRouter } from "./modules/budgets/budgets.routes.js";
 import { categoriesRouter } from "./modules/categories/categories.routes.js";
 import { colorsRouter } from "./modules/colors/colors.routes.js";
 import { favoritesRouter } from "./modules/favorites/favorites.routes.js";
+import { accountsRouter } from "./modules/accounts/accounts.routes.js";
 import { analysisRouter } from "./modules/analysis/analysis.routes.js";
 import { paymentsRouter } from "./modules/payments/payments.routes.js";
 import { recurringRouter } from "./modules/recurring/recurring.routes.js";
@@ -38,6 +39,7 @@ export const createApp = () => {
   app.use("/api/payments", paymentsRouter);
   app.use("/api/recurring", recurringRouter);
   app.use("/api/reminders", remindersRouter);
+  app.use("/api/accounts", accountsRouter);
   app.use("/api/transactions", transactionsRouter);
 
   app.use(errorHandler);

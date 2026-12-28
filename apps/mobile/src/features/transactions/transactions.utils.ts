@@ -12,6 +12,7 @@ const baseInput = (values: AddTransactionFormValues): Omit<TransactionInput, 'bu
   amount: values.type === 'EXPENSE' && values.refund ? -values.amount : values.amount,
   description: values.description || undefined,
   occurredAt: values.occurredAt.toISOString(),
+  ...(values.accountId !== undefined && { accountId: values.accountId }),
 });
 
 // Un gasto se enlaza con una linea de gasto del presupuesto y un reembolso, con una de reembolso; un ingreso, con

@@ -1,0 +1,29 @@
+import { z } from "zod";
+import { MAX_AMOUNT, colorSchema, daySchema, positiveAmountSchema } from "../../utils/schemas.js";
+
+export const MAX_ACCOUNTS = 50;
+
+// Lo que dice el banco: puede ser 0 o estar en descubierto. En centimos exactos.
+const balanceSchema = z
+  .number()
+  .min(-MAX_AMOUNT)
+  .max(MAX_AMOUNT)
+  .transform((amount) => Math.round(amount * 100) / 100);
+
+const accountFields = z.object({
+  name: z.string().trim().min(1).max(40),
+  color: colorSchema.optional(),
+  balance: balanceSchema,
+  goalAmount: positiveAmountSchema.nullable().optional(),
+  goalDate: daySchema.nullable().optional(),
+});
+
+// Con parentId es un apartado de esa cuenta, y su saldo inicial sale de ella.
+export const createAccountSchema = accountFields.extend({ parentId: z.string().min(1).optional() });
+
+// `balance` cuadra el saldo con el real; `isMain` la hace principal (dejar de serlo es elegir otra).
+export const updateAccountSchema = accountFields.partial().extend({ isMain: z.literal(true).optional() });
+
+export const transferSchema = z
+  .object({ fromId: z.string().min(1), toId: z.string().min(1), amount: positiveAmountSchema })
+  .refine(({ fromId, toId }) => fromId !== toId, { message: "Elige dos sitios distintos", path: ["toId"] });

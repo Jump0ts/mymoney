@@ -64,6 +64,15 @@ const RootLayout = () => {
                   <Stack.Screen name="pay-entry" options={PAY_ENTRY_SCREEN_OPTIONS} />
                   <Stack.Screen name="categories" />
                   <Stack.Screen name="recurring" />
+                  <Stack.Screen name="accounts" />
+                  <Stack.Screen
+                    name="account-form"
+                    options={{ presentation: 'modal', headerShown: true, title: 'Cuenta' }}
+                  />
+                  <Stack.Screen
+                    name="transfer-form"
+                    options={{ presentation: 'modal', headerShown: true, title: 'Traspaso' }}
+                  />
                   <Stack.Screen name="analysis" />
                   <Stack.Screen
                     name="recurring-form"

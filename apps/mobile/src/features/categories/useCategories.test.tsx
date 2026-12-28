@@ -51,7 +51,7 @@ describe('useUpdateCategory', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     const keys = invalidate.mock.calls.map(([filters]) => (filters as { queryKey: string[] }).queryKey[0]);
-    expect(keys.sort()).toEqual(['analysis', 'budgets', 'categories', 'suggested-category', 'summary', 'transactions']);
+    expect(keys.sort()).toEqual(['accounts', 'analysis', 'budgets', 'categories', 'suggested-category', 'summary', 'transactions']);
   });
 
   it('si el servidor lo rechaza queda en error y no refresca nada', async () => {

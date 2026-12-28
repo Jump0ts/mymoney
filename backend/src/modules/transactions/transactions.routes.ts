@@ -15,6 +15,7 @@ import {
 } from "./transactions.schema.js";
 import { toCsv } from "./transactions.csv.js";
 import type { MonthlyBreakdownRow } from "./transactions.types.js";
+import { assertAccount, defaultAccountId } from "../accounts/accounts.service.js";
 import { ensureMonth, findOwnedGroup } from "../budgets/budgets.service.js";
 import {
   LINK_EXCLUSIVE,
@@ -213,6 +214,7 @@ transactionsRouter.post(
     if (!category) throw notFound("Categoría no encontrada");
     if ((budgetEntryId || budgetGroupId) && body.type !== "EXPENSE") throw badRequest(LINK_ONLY_EXPENSE);
     if (budgetEntryId && budgetGroupId) throw badRequest(LINK_EXCLUSIVE);
+    if (body.accountId) await assertAccount(userId, body.accountId);
 
     // Con grupo, el gasto crea su propia linea puntual: el mes se guarda antes (puede generarse desde la plantilla).
     const month = monthOf(body.occurredAt);
@@ -235,8 +237,9 @@ transactionsRouter.post(
       } else if (linkId) {
         linkedToEnvelope = (await assertLinkable(db, userId, linkId, body.amount)).envelope;
       }
+      const accountId = body.accountId !== undefined ? body.accountId : await defaultAccountId(db, userId, body.occurredAt);
       const created = await db.transaction.create({
-        data: { ...body, userId, budgetEntryId: linkId },
+        data: { ...body, userId, accountId, budgetEntryId: linkId },
         include: transactionInclude,
       });
       if (linkId && !budgetGroupId && !linkedToEnvelope) await setEntryPaid(db, linkId, true);
@@ -267,6 +270,7 @@ transactionsRouter.patch(
     if (budgetGroupId && requestedLink) throw badRequest(LINK_EXCLUSIVE);
     if (budgetGroupId && type !== "EXPENSE") throw badRequest(LINK_ONLY_EXPENSE);
     if (type === "INCOME" && amount <= 0) throw badRequest(INCOME_POSITIVE);
+    if (body.accountId) await assertAccount(userId, body.accountId);
 
     const category = await prisma.category.findFirst({
       where: { id: body.categoryId ?? existing.categoryId, userId },

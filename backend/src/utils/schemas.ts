@@ -19,3 +19,6 @@ export const positiveAmountSchema = z
   .max(MAX_AMOUNT)
   .transform((amount) => Math.round(amount * 100) / 100)
   .refine((amount) => amount > 0, { message: "El importe debe ser mayor que 0" });
+
+// Dia sin hora ("2026-12-31"), como lo guarda la base.
+export const daySchema = z.iso.date("Fecha inválida").transform((day) => new Date(`${day}T00:00:00.000Z`));

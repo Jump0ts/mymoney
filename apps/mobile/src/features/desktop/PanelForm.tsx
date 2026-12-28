@@ -1,3 +1,5 @@
+import { EditAccount } from '@/features/accounts/EditAccount';
+import { TransferForm } from '@/features/accounts/TransferForm';
 import { PayEntry } from '@/features/budgets/PayEntry';
 import { EditRecurring } from '@/features/recurring/EditRecurring';
 import { AddTransaction } from '@/features/transactions/AddTransaction';
@@ -12,6 +14,10 @@ export const PanelForm = ({ form, onDone }: { form: FormTarget; onDone: () => vo
       return <EditTransaction {...form.params} onDone={onDone} />;
     case '/recurring-form':
       return <EditRecurring {...form.params} onDone={onDone} />;
+    case '/account-form':
+      return <EditAccount {...form.params} onDone={onDone} />;
+    case '/transfer-form':
+      return <TransferForm {...form.params} onDone={onDone} />;
     case '/pay-entry':
       return <PayEntry params={form.params} onDone={onDone} />;
   }

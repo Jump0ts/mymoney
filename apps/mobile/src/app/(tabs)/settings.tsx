@@ -22,6 +22,7 @@ import { unsubscribePush } from '@/lib/push';
 import { styles } from '@/screens/tabs/settings.styles';
 
 const LINKS = [
+  { label: 'Cuentas', hint: 'Cuánto tienes en cada una y en sus apartados', icon: 'credit-card', href: '/accounts' },
   { label: 'Categorías', hint: 'Crear, editar y borrar tus categorías', icon: 'tag', href: '/categories' },
   { label: 'Recurrentes', hint: 'Nómina, suscripciones y recibos que se repiten', icon: 'repeat', href: '/recurring' },
   {
