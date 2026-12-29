@@ -1,10 +1,68 @@
 # Changelog
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
-and the project uses [Semantic Versioning](https://semver.org/). Versions before 1.0.0 are **betas**: they are built and tested by a single
-author as a personal tool, and interfaces and data models may still change.
+and the project uses [Semantic Versioning](https://semver.org/). It is a personal tool, built and tested by a single
+author. Versions before 1.0.0 were **betas**.
 
 ## [Unreleased]
+
+## [1.0.0] — 2026-12-29
+
+> First stable release: a new look (*Tinta y lima*), a desktop version of the web, recurring charges, accounts and credit cards, reminders before a charge, and payments made with the phone proposed as expenses.
+
+### Added
+
+**Accounts and cards**
+- **Accounts with a balance.** Every expense subtracts and every income adds. An account can hold **pots** (*apartados*) with an optional goal and date (*"64,29 € al mes para llegar en julio"*). Transfers between them are neither an expense nor an income and can be undone, and a balance can be corrected without inventing an expense. Accounts are optional: without them nothing else changes.
+- **Credit cards.** A purchase is an expense on the day you make it and adds to what you owe. On the bill's day the server records the transfer from the account, with what was bought up to the closing day; it is not counted as a second expense. Early payments are taken off the bill.
+
+**Recurring charges** (*Recurrentes*)
+- **Weekly, monthly or yearly expenses and incomes.** When the day comes the movement is recorded on its own, or the overview asks first, as you choose. If the server was down, the missing ones are recorded with their own date, and never twice.
+- **Linked to the budget and to accounts.** A recurring expense can pay its budget line, and can say which account it is charged to and which pot the money comes from: the overview then tells you how much to move, and records the transfer with one tap.
+- **Reminders before a charge**, 1, 2, 3 or 7 days ahead, as web push notifications, with your own text, the hour you choose and an option to hide amounts. On iPhone they need iOS 16.4 and the web app on the home screen. They stay off until the server has its keys (see *Upgrading*).
+
+**Payments made with the phone**
+- **Android:** payments with Google Wallet are read from its notifications and proposed in the overview. They stay on the phone until you confirm them. It needs an APK: it does not work in Expo Go.
+- **iPhone:** a Shortcuts automation sends each Apple Pay payment to the server with its own key, which can only propose payments (it opens no session and reads no data; only its hash is stored).
+- Nothing counts as an expense until you confirm it, and you can choose which account or card these payments go to.
+
+**Adding and finding movements**
+- **Quick entry**: a numeric keypad of its own, the categories used recently first, and **favourites** that record an expense with one tap.
+- **Automatic category**: a description used before brings the category of the last time, and says so.
+- **Search in the whole history**, also by category, with the total of everything found.
+
+**Everything else**
+- **Analysis**: the categories that grow the most against the previous three months, the average spending per weekday, and **export to CSV** (a month or a year, ready for a spreadsheet in Spanish).
+- **Desktop web** from 1000 px: a side menu, two-column screens, and a panel to add and edit without leaving the list.
+- **App lock** with fingerprint, Face ID or the phone's code (iOS and Android).
+- **Light, dark or system theme**, chosen in *Ajustes*, and **30 icons** for the categories.
+
+### Changed
+- **New look, *Tinta y lima***: paper, ink and a lime accent, the Geist typeface, and a new icon and splash screen. Four tabs and a central **+**; *Categorías* moves to *Ajustes*.
+- **Overview**: what you have left this month and how much you can spend per day, already discounting the recurring charges still to come; the change against last month; and bars per category instead of the donut.
+- **Movements** are grouped by day, with swipe to delete and an undo.
+- **Budget**: a single *Libre* figure (salary − paid − pending) replaces the planned and real remainders. It counts the real amounts, so a cheaper bill frees money.
+- API: `GET /api/transactions` also returns `balance`, the total of everything filtered.
+
+### Fixed
+- **Data of the previous account could still be seen** on the same device after signing out and into another one.
+- Identical requests at the same time (sign-up, a new category or group, favourites, colours) ended in a `500`, and could create two groups that receive what is left of the salary.
+- The email no longer distinguishes upper and lower case when signing in. A malformed body answers `400`, and the token of an account that no longer exists `401`, instead of `500`.
+- Web selectors tell screen readers which option is chosen.
+
+### Security
+- Security updates of transitive dependencies, among them `qs` in the API.
+- A CI step that looks for secrets and leftover files in the production image only took its last check into account; now any of them fails the build.
+
+### Upgrading
+- **Ten migrations**, applied by the deployment after its backup. They add tables and columns. Only one changes existing rows: emails become lower case, unless that would clash with another account, and if a user had several groups that receive what is left, only the oldest keeps doing so (none is deleted).
+- **The web and the API must be deployed together**, as the pipeline does. Reload any tab left open.
+- **Reminders** need `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` on the server ([`deploy/vps/README.md`](./deploy/vps/README.md), 3.11). Without them everything else works.
+- **Android** needs a new APK (native modules for the lock, files, sharing and payment detection).
+
+### Known limitations
+- Payment detection on Android and the iPhone automation have not been tried with real payments: neither Google nor Apple documents the exact text they provide, so the reader may need adjusting.
+- Only euros. The search distinguishes accents.
 
 ## [0.6.0] — 2026-12-14 — Beta
 
@@ -204,6 +262,7 @@ author as a personal tool, and interfaces and data models may still change.
 - Automatic payment detection (Android only), multiple accounts/wallets, and recurring expenses outside the budget.
 - Screenshots and a public demo.
 
+[1.0.0]: https://github.com/Jump0ts/mymoney/releases/tag/v1.0.0
 [0.6.0]: https://github.com/Jump0ts/mymoney/releases/tag/v0.6.0-beta
 [0.5.1]: https://github.com/Jump0ts/mymoney/releases/tag/v0.5.1-beta
 [0.5.0]: https://github.com/Jump0ts/mymoney/releases/tag/v0.5.0-beta

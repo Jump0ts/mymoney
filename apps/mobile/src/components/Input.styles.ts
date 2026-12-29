@@ -1,12 +1,14 @@
 import { StyleSheet } from 'react-native';
-import { Radius, Spacing } from '@/constants/theme';
+import { FontFamily, Radius, Spacing } from '@/constants/theme';
 
 export const styles = StyleSheet.create({
   input: {
     borderRadius: Radius.medium,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
+    minHeight: 48,
     paddingVertical: Spacing.three,
     paddingHorizontal: Spacing.three,
     fontSize: 16,
+    fontFamily: FontFamily.regular,
   },
 });

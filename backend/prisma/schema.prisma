@@ -12,19 +12,41 @@ enum TransactionType {
   EXPENSE
 }
 
+enum RecurringFrequency {
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
 model User {
-  id            String        @id @default(cuid())
-  name          String
-  email         String        @unique
-  passwordHash  String
-  createdAt     DateTime      @default(now())
-  categories    Category[]
-  transactions  Transaction[]
-  budgetGroups  BudgetGroup[]
-  budgetItems   BudgetItem[]
-  budgetMonths  BudgetMonth[]
-  budgetEntries BudgetEntry[]
-  savedColors   SavedColor[]
+  id                  String           @id @default(cuid())
+  name                String
+  email               String           @unique
+  passwordHash        String
+  createdAt           DateTime         @default(now())
+  categories          Category[]
+  transactions        Transaction[]
+  budgetGroups        BudgetGroup[]
+  budgetItems         BudgetItem[]
+  budgetMonths        BudgetMonth[]
+  budgetEntries       BudgetEntry[]
+  savedColors         SavedColor[]
+  favorites           Favorite[]
+  recurrings          Recurring[]
+  pushDevices         PushDevice[]
+  // Avisos antes de un cobro: a que hora (de Espana) y si el importe se queda fuera, porque se ve con el movil bloqueado.
+  reminderHour        Int              @default(10)
+  reminderHideAmounts Boolean          @default(false)
+  paymentKey          PaymentKey?
+  payments            PendingPayment[]
+  accounts            Account[]        @relation("owner")
+  transfers           Transfer[]
+  // De la que salen los movimientos que no dicen cuenta; sin elegir ninguna, la mas antigua.
+  mainAccount         Account?         @relation("main", fields: [mainAccountId], references: [id], onDelete: SetNull)
+  mainAccountId       String?          @unique
+  // A la que van los pagos detectados en el movil, que puede ser una tarjeta (null: la principal).
+  paymentAccount      Account?         @relation("payments", fields: [paymentAccountId], references: [id], onDelete: SetNull)
+  paymentAccountId    String?          @unique
 }
 
 model Category {
@@ -37,6 +59,8 @@ model Category {
   type         TransactionType
   createdAt    DateTime        @default(now())
   transactions Transaction[]
+  favorites    Favorite[]
+  recurrings   Recurring[]
 
   @@unique([userId, name, type])
   @@index([userId])
@@ -60,8 +84,12 @@ model Transaction {
   // y solo pierde el enlace.
   budgetEntry   BudgetEntry?    @relation(fields: [budgetEntryId], references: [id], onDelete: SetNull)
   budgetEntryId String?
+  // Cuenta de la que sale o a la que entra. Sin ella (los de antes de tener cuentas) no cambia ningun saldo.
+  account       Account?        @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  accountId     String?
 
   @@index([budgetEntryId])
+  @@index([accountId])
   @@index([userId, occurredAt])
   @@index([userId, categoryId])
   @@index([userId, type])
@@ -77,7 +105,8 @@ model BudgetGroup {
   name        String
   color       String        @default("#6C5CE7")
   limit       Decimal?      @db.Decimal(12, 2)
-  // Grupo que recibe lo que sobra del sueldo tras repartir el resto (como mucho uno por usuario).
+  // Grupo que recibe lo que sobra del sueldo tras repartir el resto (como mucho uno por usuario: lo asegura un indice
+  // unico parcial, BudgetGroup_userId_remainder_key, que Prisma no sabe declarar aqui y vive solo en su migracion).
   isRemainder Boolean       @default(false)
   position    Int           @default(0)
   createdAt   DateTime      @default(now())
@@ -91,19 +120,20 @@ model BudgetGroup {
 // Linea de la plantilla recurrente: de aqui salen las lineas de cada mes nuevo.
 // Un importe negativo es un reembolso (resta).
 model BudgetItem {
-  id        String        @id @default(cuid())
-  user      User          @relation(fields: [userId], references: [id])
-  userId    String
-  group     BudgetGroup   @relation(fields: [groupId], references: [id])
-  groupId   String
-  name      String
-  amount    Decimal       @db.Decimal(12, 2)
+  id         String        @id @default(cuid())
+  user       User          @relation(fields: [userId], references: [id])
+  userId     String
+  group      BudgetGroup   @relation(fields: [groupId], references: [id])
+  groupId    String
+  name       String
+  amount     Decimal       @db.Decimal(12, 2)
   // Sobre: gasto variable con un importe previsto del que se van descontando varios gastos a lo largo del mes
   // (supermercado, gasolina). Si es false, la linea se paga de una vez.
-  envelope  Boolean       @default(false)
-  position  Int           @default(0)
-  createdAt DateTime      @default(now())
-  entries   BudgetEntry[]
+  envelope   Boolean       @default(false)
+  position   Int           @default(0)
+  createdAt  DateTime      @default(now())
+  entries    BudgetEntry[]
+  recurrings Recurring[]
 
   @@index([userId])
   @@index([groupId])
@@ -124,28 +154,28 @@ model BudgetMonth {
 // Linea de un mes. itemId es null en las lineas puntuales (solo ese mes) y se
 // pone a null si se borra el item de la plantilla, para no tocar meses ya hechos.
 model BudgetEntry {
-  id              String       @id @default(cuid())
-  user            User         @relation(fields: [userId], references: [id])
+  id              String        @id @default(cuid())
+  user            User          @relation(fields: [userId], references: [id])
   userId          String
   year            Int
   month           Int
-  group           BudgetGroup  @relation(fields: [groupId], references: [id])
+  group           BudgetGroup   @relation(fields: [groupId], references: [id])
   groupId         String
-  item            BudgetItem?  @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  item            BudgetItem?   @relation(fields: [itemId], references: [id], onDelete: SetNull)
   itemId          String?
   name            String
-  amount          Decimal      @db.Decimal(12, 2)
+  amount          Decimal       @db.Decimal(12, 2)
   // Sobre (ver BudgetItem.envelope): admite varios gastos y nunca esta "pagada", lo gastado es la suma de sus gastos.
-  envelope        Boolean      @default(false)
-  paid            Boolean      @default(false)
-  position        Int          @default(0)
+  envelope        Boolean       @default(false)
+  paid            Boolean       @default(false)
+  position        Int           @default(0)
   // Editada a mano solo para este mes (nombre, importe o grupo distintos de la plantilla): los cambios de
   // plantilla posteriores no la pisan. Volver a editarla con "este y los siguientes" la devuelve a la plantilla.
-  edited          Boolean      @default(false)
+  edited          Boolean       @default(false)
   // Linea puntual creada a la vez que un gasto de Movimientos ("Descontar de" un grupo): si ese gasto se borra
   // o deja de cubrirla, la linea se borra con el, porque no existia antes que el.
-  fromTransaction Boolean      @default(false)
-  createdAt       DateTime     @default(now())
+  fromTransaction Boolean       @default(false)
+  createdAt       DateTime      @default(now())
   // Gastos de Movimientos enlazados a esta linea: su importe es el "real" de la linea. En una linea normal hay uno
   // como mucho y la marca como pagada; en un sobre hay los que sean y se suman.
   transactions    Transaction[]
@@ -164,4 +194,160 @@ model SavedColor {
   createdAt DateTime @default(now())
 
   @@unique([userId, hex])
+}
+
+// Movimiento que el usuario repite mucho ("Café, 1,80 €") y quiere apuntar de un toque. Es privado de cada usuario. No
+// lleva tipo: es el de su categoria. Si la categoria se borra, el favorito se va con ella.
+model Favorite {
+  id          String   @id @default(cuid())
+  user        User     @relation(fields: [userId], references: [id])
+  userId      String
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  categoryId  String
+  amount      Decimal  @db.Decimal(12, 2)
+  // Vacia y no null: asi la restriccion de abajo tambien impide repetir un favorito sin descripcion.
+  description String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, categoryId, amount, description])
+  @@index([categoryId])
+}
+
+// Gasto que se repite (una suscripcion, un recibo). Al llegar `nextDate` se crea su movimiento, solo (autoPost) o cuando
+// el usuario lo confirma, y la fecha pasa a la siguiente. Privado de cada usuario; su categoria es siempre de gasto.
+model Recurring {
+  id               String             @id @default(cuid())
+  user             User               @relation(fields: [userId], references: [id])
+  userId           String
+  category         Category           @relation(fields: [categoryId], references: [id])
+  categoryId       String
+  name             String
+  amount           Decimal            @db.Decimal(12, 2)
+  frequency        RecurringFrequency
+  nextDate         DateTime           @db.Date
+  // Dia del mes en que se cobra de verdad: uno del 31 pasa por el 28 de febrero y vuelve al 31 en marzo.
+  anchorDay        Int
+  autoPost         Boolean            @default(true)
+  // Linea de la plantilla del presupuesto que paga cada cargo; si se borra la linea, el recurrente sigue sin ella.
+  budgetItem       BudgetItem?        @relation(fields: [budgetItemId], references: [id], onDelete: SetNull)
+  budgetItemId     String?
+  // Cuenta en la que se cobra o entra (null: la principal) y apartado del que sale antes el dinero.
+  account          Account?           @relation("charges", fields: [accountId], references: [id], onDelete: SetNull)
+  accountId        String?
+  pot              Account?           @relation("covers", fields: [potId], references: [id], onDelete: SetNull)
+  potId            String?
+  transfers        Transfer[]
+  // Cuantos dias antes del cobro se avisa (null: no se avisa) y que recordar en el aviso.
+  remindDaysBefore Int?
+  reminderNote     String             @default("")
+  // Cobro del que ya se ha avisado: cada uno se avisa una sola vez.
+  remindedFor      DateTime?          @db.Date
+  createdAt        DateTime           @default(now())
+
+  @@index([userId, nextDate])
+  @@index([categoryId])
+  @@index([autoPost, nextDate])
+  @@index([budgetItemId])
+  @@index([accountId])
+  @@index([potId])
+}
+
+// Navegador o web instalada en el que un usuario ha activado los avisos. La direccion y las claves las da el navegador.
+model PushDevice {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// Clave con la que un atajo del iPhone propone pagos. Solo sirve para eso: no abre sesion ni lee nada. Se guarda su
+// hash, asi que solo se puede ver al crearla. Una por usuario: crear otra anula la anterior.
+model PaymentKey {
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String    @id
+  keyHash    String    @unique
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+}
+
+// Pago con tarjeta que ha llegado de un atajo y espera a que el usuario lo apunte o lo descarte. No es un movimiento:
+// no cuenta en ningun total. Privado de cada usuario.
+model PendingPayment {
+  id       String   @id @default(cuid())
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId   String
+  amount   Decimal  @db.Decimal(12, 2)
+  // Vacio si el atajo no lo dice.
+  merchant String   @default("")
+  paidAt   DateTime @default(now())
+
+  @@index([userId, paidAt])
+}
+
+// Cuenta del banco, o un apartado dentro de ella (parentId). Privada de cada usuario. Su saldo no se guarda: es
+// openingBalance mas sus movimientos y traspasos. El dinero de los apartados no esta en el saldo de su cuenta.
+model Account {
+  id             String        @id @default(cuid())
+  user           User          @relation("owner", fields: [userId], references: [id], onDelete: Cascade)
+  userId         String
+  mainOf         User?         @relation("main")
+  paymentsOf     User?         @relation("payments")
+  name           String
+  color          String        @default("#6C5CE7")
+  parent         Account?      @relation("pots", fields: [parentId], references: [id], onDelete: Cascade)
+  parentId       String?
+  pots           Account[]     @relation("pots")
+  openingBalance Decimal       @default(0) @db.Decimal(12, 2)
+  // Dia en que se escribio el saldo real: lo de antes ya va incluido, asi que un movimiento anterior no entra solo.
+  balanceDate    DateTime      @db.Date
+  // Solo en un apartado: lo que se quiere juntar y para cuando.
+  goalAmount     Decimal?      @db.Decimal(12, 2)
+  goalDate       DateTime?     @db.Date
+  // Solo en una tarjeta de credito (payDay la distingue): su saldo es lo que se debe, en negativo. Lo comprado hasta el dia
+  // de cierre se cobra de `payFrom` (null: la principal) el dia de pago.
+  payDay         Int?
+  closingDay     Int?
+  payFrom        Account?      @relation("cards", fields: [payFromId], references: [id], onDelete: SetNull)
+  payFromId      String?
+  cards          Account[]     @relation("cards")
+  nextPayment    DateTime?     @db.Date
+  createdAt      DateTime      @default(now())
+  transactions   Transaction[]
+  sent           Transfer[]    @relation("from")
+  received       Transfer[]    @relation("to")
+  charges        Recurring[]   @relation("charges")
+  covers         Recurring[]   @relation("covers")
+
+  @@index([userId])
+  @@index([parentId])
+  @@index([payFromId])
+  @@index([nextPayment])
+}
+
+// Dinero que pasa de una cuenta o apartado a otro: no es gasto ni ingreso. Si se borra uno de los dos, el traspaso se
+// queda (con ese lado vacio) para que el saldo del otro no cambie.
+model Transfer {
+  id          String     @id @default(cuid())
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  from        Account?   @relation("from", fields: [fromId], references: [id], onDelete: SetNull)
+  fromId      String?
+  to          Account?   @relation("to", fields: [toId], references: [id], onDelete: SetNull)
+  toId        String?
+  amount      Decimal    @db.Decimal(12, 2)
+  createdAt   DateTime   @default(now())
+  // Si prepara el dinero de un cobro recurrente, cual: deshacer el traspaso lo deja otra vez por preparar.
+  recurring   Recurring? @relation(fields: [recurringId], references: [id], onDelete: SetNull)
+  recurringId String?
+  chargeDate  DateTime?  @db.Date
+
+  @@index([userId, createdAt])
+  @@index([fromId])
+  @@index([toId])
+  @@index([recurringId])
 }

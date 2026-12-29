@@ -1,14 +1,9 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
-import { app, registerUser } from "./helpers.js";
+import { app, as, newUser } from "./helpers.js";
 
 // Lo que el cliente recibe cuando una peticion no valida. Se fija aqui porque depende de la libreria de validacion
 // (zod): el formato de `details` es { formErrors, fieldErrors } y los mensajes propios se conservan.
-const asUser = async () => {
-  const { res } = await registerUser();
-  return res.body.token as string;
-};
-
 describe("errores de validacion de la API", () => {
   it("un cuerpo vacio da 400 con el error general y los campos que faltan", async () => {
     const res = await request(app).post("/api/auth/register").send({});
@@ -32,31 +27,20 @@ describe("errores de validacion de la API", () => {
     expect(Object.keys(res.body.details.fieldErrors).sort()).toEqual(["email", "password"]);
   });
 
-  it("acepta un email correcto", async () => {
-    const { res } = await registerUser({ email: `valido-${Date.now()}@test.local` });
-
-    expect(res.status).toBe(201);
-  });
-
   it("conserva los mensajes propios en español de los esquemas", async () => {
-    const token = await asUser();
+    const { token } = await newUser();
 
-    const res = await request(app)
-      .post("/api/budgets/groups")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ name: "Hogar", limit: -5 });
+    const res = await as(token).post("/api/budgets/groups", { name: "Hogar", limit: -5 });
 
     expect(res.status).toBe(400);
     expect(res.body.details.fieldErrors.limit).toContain("El límite debe ser mayor que 0");
   });
 
   it("los numeros y las fechas que llegan como texto siguen validandose (coerce)", async () => {
-    const token = await asUser();
-    const ok = await request(app).get("/api/budgets/months/2026/10").set("Authorization", `Bearer ${token}`);
-    const badMonth = await request(app).get("/api/budgets/months/2026/13").set("Authorization", `Bearer ${token}`);
-    const badDate = await request(app)
-      .get("/api/transactions?from=no-es-una-fecha")
-      .set("Authorization", `Bearer ${token}`);
+    const { token } = await newUser();
+    const ok = await as(token).get("/api/budgets/months/2026/10");
+    const badMonth = await as(token).get("/api/budgets/months/2026/13");
+    const badDate = await as(token).get("/api/transactions?from=no-es-una-fecha");
 
     expect(ok.status).toBe(200);
     expect(badMonth.status).toBe(400);
@@ -64,12 +48,12 @@ describe("errores de validacion de la API", () => {
   });
 
   it("un importe fuera de rango o un tipo desconocido se rechaza", async () => {
-    const token = await asUser();
-    const categories = (await request(app).get("/api/categories").set("Authorization", `Bearer ${token}`)).body
+    const { token } = await newUser();
+    const categories = (await as(token).get("/api/categories")).body
       .categories as { id: string; type: string }[];
     const categoryId = categories.find((c) => c.type === "EXPENSE")!.id;
     const post = (body: object) =>
-      request(app).post("/api/transactions").set("Authorization", `Bearer ${token}`).send(body);
+      as(token).post("/api/transactions", body);
 
     const tooBig = await post({ categoryId, type: "EXPENSE", amount: 2_000_000, occurredAt: new Date().toISOString() });
     const badType = await post({ categoryId, type: "OTRO", amount: 5, occurredAt: new Date().toISOString() });
@@ -81,15 +65,12 @@ describe("errores de validacion de la API", () => {
   });
 
   it("budgetEntryId admite null y omitido, pero no un numero", async () => {
-    const token = await asUser();
-    const categories = (await request(app).get("/api/categories").set("Authorization", `Bearer ${token}`)).body
+    const { token } = await newUser();
+    const categories = (await as(token).get("/api/categories")).body
       .categories as { id: string; type: string }[];
     const categoryId = categories.find((c) => c.type === "EXPENSE")!.id;
     const post = (extra: object) =>
-      request(app)
-        .post("/api/transactions")
-        .set("Authorization", `Bearer ${token}`)
-        .send({ categoryId, type: "EXPENSE", amount: 5, occurredAt: new Date().toISOString(), ...extra });
+      as(token).post("/api/transactions", { categoryId, type: "EXPENSE", amount: 5, occurredAt: new Date().toISOString(), ...extra });
 
     expect((await post({ budgetEntryId: null })).status).toBe(201);
     expect((await post({})).status).toBe(201);

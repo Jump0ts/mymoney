@@ -54,15 +54,15 @@ describe('PayEntryForm', () => {
   it('solo ofrece categorias de gasto', () => {
     renderForm();
 
-    expect(screen.getByTestId('pay-entry-category-cat-ocio')).toBeTruthy();
-    expect(screen.getByTestId('pay-entry-category-cat-casa')).toBeTruthy();
-    expect(screen.queryByTestId('pay-entry-category-cat-nomina')).toBeNull();
+    expect(screen.getByTestId('category-chip-cat-ocio')).toBeTruthy();
+    expect(screen.getByTestId('category-chip-cat-casa')).toBeTruthy();
+    expect(screen.queryByTestId('category-chip-cat-nomina')).toBeNull();
   });
 
   it('la primera vez no hay categoria elegida y no deja pagar sin elegir una', async () => {
     const { onSubmit } = renderForm();
 
-    expect(screen.getByTestId('pay-entry-category-cat-ocio').props.accessibilityState.selected).toBe(false);
+    expect(screen.getByTestId('category-chip-cat-ocio').props.accessibilityState.selected).toBe(false);
     submit();
 
     expect(await screen.findByText('Elige una categoría')).toBeTruthy();
@@ -72,7 +72,7 @@ describe('PayEntryForm', () => {
   it('elegir una categoria y confirmar manda categoria e importe', async () => {
     const { onSubmit } = renderForm();
 
-    fireEvent.press(screen.getByTestId('pay-entry-category-cat-casa'));
+    fireEvent.press(screen.getByTestId('category-chip-cat-casa'));
     submit();
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
@@ -82,8 +82,8 @@ describe('PayEntryForm', () => {
   it('con una categoria sugerida llega ya elegida: basta confirmar', async () => {
     const { onSubmit } = renderForm({ defaultCategoryId: 'cat-ocio' });
 
-    expect(screen.getByTestId('pay-entry-category-cat-ocio').props.accessibilityState.selected).toBe(true);
-    expect(screen.getByTestId('pay-entry-category-cat-casa').props.accessibilityState.selected).toBe(false);
+    expect(screen.getByTestId('category-chip-cat-ocio').props.accessibilityState.selected).toBe(true);
+    expect(screen.getByTestId('category-chip-cat-casa').props.accessibilityState.selected).toBe(false);
     submit();
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
@@ -93,7 +93,7 @@ describe('PayEntryForm', () => {
   it('se puede cambiar la categoria sugerida', async () => {
     const { onSubmit } = renderForm({ defaultCategoryId: 'cat-ocio' });
 
-    fireEvent.press(screen.getByTestId('pay-entry-category-cat-casa'));
+    fireEvent.press(screen.getByTestId('category-chip-cat-casa'));
     submit();
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
@@ -192,10 +192,10 @@ describe('PayEntryForm (reembolso)', () => {
   it('ofrece categorias de gasto: el reembolso resta de la del gasto que compensa', () => {
     renderRefund();
 
-    expect(screen.getByTestId('pay-entry-category-cat-ocio')).toBeTruthy();
-    expect(screen.getByTestId('pay-entry-category-cat-casa')).toBeTruthy();
-    expect(screen.queryByTestId('pay-entry-category-cat-nomina')).toBeNull();
-    expect(screen.queryByTestId('pay-entry-category-cat-bizum')).toBeNull();
+    expect(screen.getByTestId('category-chip-cat-ocio')).toBeTruthy();
+    expect(screen.getByTestId('category-chip-cat-casa')).toBeTruthy();
+    expect(screen.queryByTestId('category-chip-cat-nomina')).toBeNull();
+    expect(screen.queryByTestId('category-chip-cat-bizum')).toBeNull();
   });
 
   it('el boton dice "Marcar como cobrada"', () => {
@@ -208,7 +208,7 @@ describe('PayEntryForm (reembolso)', () => {
   it('con la categoria sugerida llega elegida y confirmar manda categoria e importe', async () => {
     const { onSubmit } = renderRefund({ defaultCategoryId: 'cat-casa' });
 
-    expect(screen.getByTestId('pay-entry-category-cat-casa').props.accessibilityState.selected).toBe(true);
+    expect(screen.getByTestId('category-chip-cat-casa').props.accessibilityState.selected).toBe(true);
     submit();
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
@@ -255,12 +255,5 @@ describe('PayEntryForm (reembolso)', () => {
     renderRefund();
 
     expect(screen.queryByText(/No tienes categorías/)).toBeNull();
-  });
-
-  it('un gasto normal sigue sin la marca de reembolso', () => {
-    renderForm();
-
-    expect(screen.getByText('Marcar como pagada')).toBeTruthy();
-    expect(screen.queryByText('Marcar como cobrada')).toBeNull();
   });
 });

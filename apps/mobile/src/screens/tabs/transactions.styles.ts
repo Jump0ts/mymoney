@@ -1,34 +1,30 @@
 import { Platform, StyleSheet } from 'react-native';
-import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { DESKTOP_CONTENT_WIDTH } from '@/constants/desktop';
+import { CONTENT_COLUMN, FILL, ICON_BUTTON, TOUCH_TARGET } from '@/constants/layout';
+import { FontFamily, Radius, Spacing, TABULAR_NUMS } from '@/constants/theme';
 
 export const styles = StyleSheet.create({
-  container: { flex: 1 },
-  safeArea: { flex: 1 },
+  container: FILL,
+  safeArea: FILL,
+  // Escritorio: mismo ancho y margenes que DESKTOP_CONTENT, sin tocar los verticales de cada bloque.
+  wide: { maxWidth: DESKTOP_CONTENT_WIDTH, paddingHorizontal: Spacing.five },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    // El alto de sus botones: en escritorio, buscar en todo el historial quita el mes y la pantalla no debe saltar.
+    minHeight: TOUCH_TARGET + Spacing.three,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
-    maxWidth: MaxContentWidth,
-    width: '100%',
-    alignSelf: 'center',
+    ...CONTENT_COLUMN,
   },
-  title: { fontSize: 28, lineHeight: 34 },
-  addButton: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  headerActions: { flexDirection: 'row', gap: Spacing.two },
+  headerButton: { borderRadius: Radius.pill },
   filters: {
     gap: Spacing.two,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
-    maxWidth: MaxContentWidth,
-    width: '100%',
-    alignSelf: 'center',
+    ...CONTENT_COLUMN,
   },
   // En web, el boton de calendario no puede formar parte del grupo centrado junto al
   // selector de mes: al centrar [selector + boton] como un unico bloque, el mes deja de
@@ -40,72 +36,45 @@ export const styles = StyleSheet.create({
     default: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.three },
   }),
   dayToggle: {
-    width: 44,
-    height: 44,
+    ...ICON_BUTTON,
     borderRadius: Radius.medium,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
     ...Platform.select({ web: { position: 'absolute', right: 0 } }),
   },
   // Version para pantallas estrechas (ver monthRowStyles): el selector de mes y el boton van en una fila normal.
   monthRowNarrow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.two },
   dayToggleNarrow: {
-    width: 44,
-    height: 44,
+    ...ICON_BUTTON,
     borderRadius: Radius.medium,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
+  searchRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
+  searchField: { flexGrow: 1, flexBasis: 280 },
+  typeField: { flexGrow: 1, flexBasis: 300, maxWidth: 400 },
+  scopeDesktop: { maxWidth: 400 },
+  filterPanel: { gap: Spacing.two },
   dayPickerPanel: { gap: Spacing.two, alignItems: 'center' },
-  textButton: { minHeight: 44, justifyContent: 'center' },
-  chipScrollWrap: {
-    position: 'relative',
-    justifyContent: 'center',
-    paddingHorizontal: Platform.select({ web: 32, default: 0 }),
-  },
-  chipRow: { gap: Spacing.two, paddingVertical: Spacing.one },
-  // La CategoryPill visible es pequena; esto solo agranda la zona pulsable
-  // alrededor a 44px de alto sin cambiar el tamano visual del chip.
-  chipTouchArea: { minHeight: 44, justifyContent: 'center' },
-  chipArrow: {
-    position: 'absolute',
-    top: '50%',
-    marginTop: -14,
-    width: 28,
-    height: 28,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1,
-  },
-  chipArrowLeft: { left: 0 },
-  chipArrowRight: { right: 0 },
-  listFlex: { flex: 1 },
+  // Cuatro filas y media: la que asoma cortada dice que hay mas categorias debajo.
+  categoryScroll: { maxHeight: 232 },
+  // Dos filas y media: con el panel abierto en una ventana justa, la lista sigue teniendo sitio.
+  categoryScrollDesktop: { maxHeight: 118 },
+  listFlex: FILL,
+  // Sin gap: las filas de un dia se tocan para formar una sola superficie; la separacion la ponen las cabeceras.
   list: {
     padding: Spacing.four,
-    gap: Spacing.two,
-    maxWidth: MaxContentWidth,
-    width: '100%',
-    alignSelf: 'center',
+    paddingBottom: Spacing.six + Spacing.five,
+    ...CONTENT_COLUMN,
   },
   empty: { textAlign: 'center', marginTop: Spacing.five },
-  pagination: {
+  dayHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.three,
-    paddingVertical: Spacing.three,
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.one,
+    paddingBottom: Spacing.two,
+    paddingTop: Spacing.four,
   },
-  paginationButton: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.medium,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  dayHeaderFirst: { paddingTop: 0 },
+  dayTotal: { fontSize: 13, lineHeight: 18, fontFamily: FontFamily.medium, ...TABULAR_NUMS },
 });
 
 // Por debajo de este ancho de ventana no cabe el selector de mes centrado con el boton de calendario flotando a su

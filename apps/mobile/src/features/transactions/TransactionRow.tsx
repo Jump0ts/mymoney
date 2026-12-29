@@ -1,102 +1,119 @@
 import { Feather } from '@expo/vector-icons';
-import { memo } from 'react';
-import { View } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import { memo, useRef } from 'react';
+import { Platform, View } from 'react-native';
+import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
-import { Duration, EASE_OUT_CSS } from '@/constants/motion';
-import { Card } from '@/components/Card';
-import { CategoryPill } from '@/components/CategoryPill';
+import { CategoryIcon } from '@/components/CategoryIcon';
+import { IconButton } from '@/components/IconButton';
 import { ThemedText } from '@/components/themed-text';
+import { WHITE } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDate, formatMoney } from '@/utils/format';
+import { thresholdHaptic } from '@/lib/haptics';
+import { formatMoney } from '@/utils/format';
 import type { Transaction } from './transactions.types';
-import { styles } from './TransactionRow.styles';
+import { isRefund } from './transactions.utils';
+import { DELETE_ACTION_WIDTH, styles } from './TransactionRow.styles';
 
 interface TransactionRowProps {
   transaction: Transaction;
   onEdit: (transaction: Transaction) => void;
-  onDelete: (transaction: Transaction) => void;
-  isDeleting?: boolean;
+  // Sin onDelete la fila solo edita (la lista corta del Resumen): ni gesto ni boton de borrar.
+  onDelete?: (transaction: Transaction) => void;
+  isFirst?: boolean;
+  isLast?: boolean;
 }
 
-// Fundido normal (no entering/exiting) porque la fila vive dentro de un
-// FlatList virtualizado: una animacion ligada al montaje/desmontaje se
-// dispararia tambien al reciclarse las filas al hacer scroll, no solo al
-// borrar de verdad. Aqui el fundido lo dispara un cambio de prop en un
-// componente que sigue montado, asi que el scroll no lo afecta.
-const fadeStyle = {
-  opacity: 1,
-  transitionProperty: 'opacity' as const,
-  transitionDuration: Duration.content,
-  transitionTimingFunction: EASE_OUT_CSS,
-};
-const noTransitionDuration = { transitionDuration: 0 };
-const fadedOutStyle = { opacity: 0 };
+const isWeb = Platform.OS === 'web';
 
-export const TransactionRow = memo(({ transaction, onEdit, onDelete, isDeleting }: TransactionRowProps) => {
+// Fila de la lista de movimientos. Tocar edita; deslizar a la izquierda borra (con "Deshacer" en la pantalla). El
+// borrado tambien esta como accion de accesibilidad y, en la web, como boton visible.
+export const TransactionRow = memo(({ transaction, onEdit, onDelete, isFirst, isLast }: TransactionRowProps) => {
   const theme = useTheme();
-  // Un reembolso es un gasto de importe negativo: lo que te devuelven por un gasto. Se ve en positivo y en el color
-  // de los ingresos, pero sigue siendo de su categoria de gasto.
-  const isRefund = transaction.type === 'EXPENSE' && Number(transaction.amount) < 0;
-  const isExpense = transaction.type === 'EXPENSE' && !isRefund;
-  const reduceMotion = useReducedMotion();
+  const swipeable = useRef<SwipeableMethods>(null);
+  // Un reembolso se ve en positivo y en el color de los ingresos, pero sigue siendo de su categoria de gasto.
+  const refund = isRefund(transaction);
+  const isExpense = transaction.type === 'EXPENSE' && !refund;
   const label = transaction.description || transaction.category.name;
+  const amount = formatMoney(refund ? Math.abs(Number(transaction.amount)) : transaction.amount);
+
+  const canDelete = Boolean(onDelete);
+  const remove = () => {
+    swipeable.current?.reset();
+    onDelete?.(transaction);
+  };
+
   return (
-    <Animated.View
-      testID="transaction-row-fade"
-      style={[fadeStyle, reduceMotion && noTransitionDuration, isDeleting && fadedOutStyle]}>
-      <Card style={styles.row}>
-        <View style={styles.rowInfo}>
-          <ThemedText type="default" numberOfLines={1}>
-            {label}
-          </ThemedText>
-          <View style={styles.rowMeta}>
-            <CategoryPill category={transaction.category} />
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.date}>
-              {formatDate(transaction.occurredAt)}
-            </ThemedText>
-          </View>
-          {transaction.budgetEntry && (
-            <View
-              testID="transaction-row-budget"
-              accessible
-              accessibilityLabel={`${isRefund ? 'Reembolso de' : 'Cubre'} ${transaction.budgetEntry.name} del presupuesto, grupo ${transaction.budgetEntry.group.name}`}
-              style={styles.budgetMeta}>
-              <Feather name="link" size={12} color={theme.textSecondary} />
-              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.budgetText}>
-                {transaction.budgetEntry.name} · {transaction.budgetEntry.group.name}
+    <View style={[styles.clip, isFirst && styles.first, isLast && styles.last]}>
+      <ReanimatedSwipeable
+        ref={swipeable}
+        friction={1.5}
+        rightThreshold={DELETE_ACTION_WIDTH}
+        overshootRight={false}
+        enabled={!isWeb && canDelete}
+        onSwipeableWillOpen={thresholdHaptic}
+        onSwipeableOpen={remove}
+        renderRightActions={
+          isWeb || !canDelete
+            ? undefined
+            : () => (
+                // El rojo va solo en el panel de la accion: como fondo del contenedor asomaba por las esquinas redondeadas.
+                <View style={[styles.deleteAction, { backgroundColor: theme.danger }]}>
+                  <Feather name="trash-2" size={18} color={WHITE} />
+                  <ThemedText type="caption" style={styles.deleteLabel}>Borrar</ThemedText>
+                </View>
+              )
+        }>
+        <View style={[styles.row, { backgroundColor: theme.backgroundElement }]}>
+          {!isFirst && <View style={[styles.separator, { backgroundColor: theme.border }]} />}
+          <AnimatedPressable
+            accessibilityRole="button"
+            accessibilityLabel={`${label}, ${isExpense ? 'gasto' : refund ? 'reembolso' : 'ingreso'} de ${amount}`}
+            accessibilityHint="Toca para editar"
+            accessibilityActions={canDelete ? [{ name: 'delete', label: 'Borrar' }] : undefined}
+            onAccessibilityAction={(event) => event.nativeEvent.actionName === 'delete' && onDelete?.(transaction)}
+            testID="transaction-row"
+            onPress={() => onEdit(transaction)}
+            style={styles.main}>
+            <CategoryIcon category={transaction.category} />
+            <View style={styles.rowInfo}>
+              <ThemedText numberOfLines={1}>{label}</ThemedText>
+              <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
+                {transaction.category.name}
               </ThemedText>
+              {transaction.budgetEntry && (
+                <View
+                  testID="transaction-row-budget"
+                  accessible
+                  accessibilityLabel={`${refund ? 'Reembolso de' : 'Cubre'} ${transaction.budgetEntry.name} del presupuesto, grupo ${transaction.budgetEntry.group.name}`}
+                  style={styles.budgetMeta}>
+                  <Feather name="link" size={12} color={theme.textSecondary} />
+                  <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1} style={styles.budgetText}>
+                    {transaction.budgetEntry.name} · {transaction.budgetEntry.group.name}
+                  </ThemedText>
+                </View>
+              )}
             </View>
+            <ThemedText themeColor={isExpense ? 'text' : 'income'} style={styles.amount}>
+              {isExpense ? '−' : '+'}
+              {amount}
+            </ThemedText>
+          </AnimatedPressable>
+          {/* En la web no hay gesto que descubrir: el boton se queda a la vista. Hermano de la fila, no hijo: un boton no
+              puede ir dentro de otro. */}
+          {isWeb && onDelete && (
+            <IconButton
+              icon="trash-2"
+              size={16}
+              color="textSecondary"
+              label={`Borrar ${label}`}
+              testID="transaction-row-delete"
+              onPress={() => onDelete(transaction)}
+            />
           )}
         </View>
-        <ThemedText
-          type="smallBold"
-          themeColor={isExpense ? 'expense' : 'income'}
-          accessibilityLabel={isRefund ? `Reembolso de ${formatMoney(String(Math.abs(Number(transaction.amount))))}` : undefined}>
-          {isExpense ? '-' : '+'}
-          {formatMoney(isRefund ? String(Math.abs(Number(transaction.amount))) : transaction.amount)}
-        </ThemedText>
-        <View style={styles.actions}>
-          <AnimatedPressable
-            accessibilityRole="button"
-            accessibilityLabel={`Editar ${label}`}
-            testID="transaction-row-edit"
-            style={styles.actionButton}
-            onPress={() => onEdit(transaction)}>
-            <Feather name="edit-2" size={16} color={theme.textSecondary} />
-          </AnimatedPressable>
-          <AnimatedPressable
-            accessibilityRole="button"
-            accessibilityLabel={`Borrar ${label}`}
-            testID="transaction-row-delete"
-            style={styles.actionButton}
-            onPress={() => onDelete(transaction)}>
-            <Feather name="trash-2" size={16} color={theme.danger} />
-          </AnimatedPressable>
-        </View>
-      </Card>
-    </Animated.View>
+      </ReanimatedSwipeable>
+    </View>
   );
 });
 TransactionRow.displayName = 'TransactionRow';

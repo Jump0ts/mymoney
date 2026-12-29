@@ -11,6 +11,9 @@ const envSchema = z.object({
     .enum(["true", "false"])
     .default("true")
     .transform((value) => value === "true"),
+  // Claves de los avisos (npx web-push generate-vapid-keys). Sin las dos, la app no ofrece activarlos.
+  VAPID_PUBLIC_KEY: z.string().default(""),
+  VAPID_PRIVATE_KEY: z.string().default(""),
   CORS_ORIGINS: z
     .string()
     .default("")

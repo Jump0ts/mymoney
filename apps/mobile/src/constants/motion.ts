@@ -1,4 +1,4 @@
-import { Easing, FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
+import { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 
 // Vocabulario de movimiento de toda la app: curvas y duraciones en un solo sitio, para que cambiar el tacto sea un
 // cambio, no una busqueda. Los valores son los de la skill animate-expo de Emil Kowalski.
@@ -35,3 +35,6 @@ export const Duration = {
 export const CONTENT_FADE_IN = FadeIn.duration(Duration.content).easing(EASE_OUT);
 export const ROW_EXIT = FadeOut.duration(Duration.content).easing(EASE_OUT);
 export const ROW_REFLOW = LinearTransition.duration(Duration.reflow).easing(EASE_IN_OUT);
+// El aviso con "Deshacer" sube un poco al aparecer (viene de abajo, donde esta la accion) y solo se funde al irse.
+export const TOAST_IN = FadeInDown.duration(Duration.content).easing(EASE_OUT);
+export const TOAST_OUT = FadeOut.duration(Duration.content).easing(EASE_OUT);

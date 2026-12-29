@@ -6,6 +6,12 @@ import { authRouter } from "./modules/auth/auth.routes.js";
 import { budgetsRouter } from "./modules/budgets/budgets.routes.js";
 import { categoriesRouter } from "./modules/categories/categories.routes.js";
 import { colorsRouter } from "./modules/colors/colors.routes.js";
+import { favoritesRouter } from "./modules/favorites/favorites.routes.js";
+import { accountsRouter } from "./modules/accounts/accounts.routes.js";
+import { analysisRouter } from "./modules/analysis/analysis.routes.js";
+import { paymentsRouter } from "./modules/payments/payments.routes.js";
+import { recurringRouter } from "./modules/recurring/recurring.routes.js";
+import { remindersRouter } from "./modules/reminders/reminders.routes.js";
 import { transactionsRouter } from "./modules/transactions/transactions.routes.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 
@@ -28,6 +34,12 @@ export const createApp = () => {
   app.use("/api/budgets", budgetsRouter);
   app.use("/api/categories", categoriesRouter);
   app.use("/api/colors", colorsRouter);
+  app.use("/api/favorites", favoritesRouter);
+  app.use("/api/analysis", analysisRouter);
+  app.use("/api/payments", paymentsRouter);
+  app.use("/api/recurring", recurringRouter);
+  app.use("/api/reminders", remindersRouter);
+  app.use("/api/accounts", accountsRouter);
   app.use("/api/transactions", transactionsRouter);
 
   app.use(errorHandler);

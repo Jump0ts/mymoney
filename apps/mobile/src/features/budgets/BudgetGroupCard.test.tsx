@@ -37,18 +37,24 @@ describe('BudgetGroupCard', () => {
   it('suma lo previsto y lo pagado del grupo', () => {
     render(<BudgetGroupCard group={group([entry('a', '100.00', false), entry('b', '50.00', true)])} onTogglePaid={jest.fn()} />);
 
-    expect(screen.getByLabelText(/^Previsto: 150,00/)).toBeTruthy();
-    expect(screen.getByLabelText(/^Pagado: 50,00/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Pagado 50,00.*de 150,00.*previstos$/)).toBeTruthy();
   });
 
-  it('usa un color de texto legible sobre el color del grupo', () => {
+  it('al editar muestra solo lo previsto, que es lo que se cambia', () => {
+    render(<BudgetGroupCard group={group([entry('a', '100.00', false), entry('b', '50.00', true)])} onTogglePaid={jest.fn()} editMode />);
+
+    expect(screen.getByText(/^Previsto 150,00/)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Pagado/)).toBeNull();
+  });
+
+  it('marca el grupo con un punto de su color, ajustado si se perderia sobre la tarjeta', () => {
     const { rerender } = render(<BudgetGroupCard group={group([])} onTogglePaid={jest.fn()} />);
-    const colorOf = () => StyleSheet.flatten(screen.getByText('Hogar').props.style).color;
+    const colorOf = () => StyleSheet.flatten(screen.getByTestId('budget-group-dot-g1').props.style).backgroundColor;
 
-    expect(colorOf()).toBe('#FFFFFF');
+    expect(colorOf()).toBe('#4F5DFF');
 
-    rerender(<BudgetGroupCard group={{ ...group([]), color: '#F5A623' }} onTogglePaid={jest.fn()} />);
-    expect(colorOf()).toBe('#000000');
+    rerender(<BudgetGroupCard group={{ ...group([]), color: '#FFFFFF' }} onTogglePaid={jest.fn()} />);
+    expect(colorOf()).not.toBe('#FFFFFF');
   });
 
   it('indica que no hay lineas si el grupo esta vacio este mes', () => {

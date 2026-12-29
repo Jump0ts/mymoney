@@ -28,8 +28,8 @@ const config: ExpoConfig = {
   android: {
     package: `com.mymoney.app${bundleSuffix[APP_ENV] ?? ''}`,
     adaptiveIcon: {
-      // Mismo color que la marca del PWA (Colors.light.primary): un fondo liso, sin capa de imagen.
-      backgroundColor: '#4F5DFF',
+      // Mismo color que la marca del PWA (Colors.light.hero): un fondo liso, sin capa de imagen.
+      backgroundColor: '#16161A',
       foregroundImage: './assets/images/android-icon-foreground.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },
@@ -40,10 +40,11 @@ const config: ExpoConfig = {
   },
   plugins: [
     'expo-router',
+    ['expo-local-authentication', { faceIDPermission: 'MyMoney usa Face ID para desbloquear la app.' }],
     [
       'expo-splash-screen',
       {
-        backgroundColor: '#4F5DFF',
+        backgroundColor: '#16161A',
         image: './assets/images/splash-icon.png',
         imageWidth: 120,
       },

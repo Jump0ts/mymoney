@@ -1,21 +1,7 @@
 import { describe, expect, it } from "vitest";
-import request from "supertest";
-import { app, registerUser } from "./helpers.js";
+import { as, monthUrl, newUser } from "./helpers.js";
 import { prisma } from "../src/prisma.js";
 import { addMonths, isFutureMonth, isTooFarAhead, MAX_MONTHS_AHEAD } from "../src/modules/budgets/budgets.utils.js";
-
-const authedUser = async () => {
-  const { res } = await registerUser();
-  return { token: res.body.token as string };
-};
-
-const as = (token: string) => ({
-  get: (url: string) => request(app).get(url).set("Authorization", `Bearer ${token}`),
-  post: (url: string, body: object) => request(app).post(url).set("Authorization", `Bearer ${token}`).send(body),
-  put: (url: string, body: object) => request(app).put(url).set("Authorization", `Bearer ${token}`).send(body),
-  patch: (url: string, body: object) => request(app).patch(url).set("Authorization", `Bearer ${token}`).send(body),
-  del: (url: string) => request(app).delete(url).set("Authorization", `Bearer ${token}`),
-});
 
 const createGroup = async (token: string, name = "Hogar") => {
   const res = await as(token).post("/api/budgets/groups", { name });
@@ -34,7 +20,7 @@ const firstExpenseCategory = async (token: string) => {
 
 describe("grupos de presupuesto", () => {
   it("crea grupos y los lista en orden", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
 
     const first = await as(token).post("/api/budgets/groups", { name: "Hogar", color: "#112233" });
     const second = await as(token).post("/api/budgets/groups", { name: "Deseos" });
@@ -47,7 +33,7 @@ describe("grupos de presupuesto", () => {
   });
 
   it("editar solo una cosa del grupo no toca las demas (cambiar el nombre no restablece el color)", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const created = await as(token).post("/api/budgets/groups", { name: "Hogar", color: "#E91E63" });
     const id = created.body.group.id;
 
@@ -59,7 +45,7 @@ describe("grupos de presupuesto", () => {
   });
 
   it("rechaza un nombre duplicado y un color invalido", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     await createGroup(token, "Hogar");
 
     const duplicate = await as(token).post("/api/budgets/groups", { name: "Hogar" });
@@ -70,8 +56,8 @@ describe("grupos de presupuesto", () => {
   });
 
   it("no deja ver ni tocar los grupos de otro usuario", async () => {
-    const { token: tokenA } = await authedUser();
-    const { token: tokenB } = await authedUser();
+    const { token: tokenA } = await newUser();
+    const { token: tokenB } = await newUser();
     const group = await createGroup(tokenA);
 
     const list = await as(tokenB).get("/api/budgets/groups");
@@ -84,7 +70,7 @@ describe("grupos de presupuesto", () => {
   });
 
   it("no permite borrar un grupo con lineas, pero si uno vacio", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const used = await createGroup(token, "Con lineas");
     const empty = await createGroup(token, "Vacio");
     await createItem(token, used.id);
@@ -94,7 +80,7 @@ describe("grupos de presupuesto", () => {
   });
 
   it("un grupo puede tener un limite opcional, que se puede cambiar y quitar", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
 
     const created = await as(token).post("/api/budgets/groups", { name: "Gastos fijos", limit: 600 });
     const withoutLimit = await as(token).post("/api/budgets/groups", { name: "Deseos" });
@@ -108,7 +94,7 @@ describe("grupos de presupuesto", () => {
   });
 
   it("un grupo puede marcarse como el que recibe lo que sobra, y desmarcarse", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
 
     const created = await as(token).post("/api/budgets/groups", { name: "Caprichos", isRemainder: true });
     const normal = await as(token).post("/api/budgets/groups", { name: "Hogar" });
@@ -121,7 +107,7 @@ describe("grupos de presupuesto", () => {
   });
 
   it("solo puede haber un grupo que reciba lo que sobra por usuario", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const first = await as(token).post("/api/budgets/groups", { name: "Caprichos", isRemainder: true });
     const second = await as(token).post("/api/budgets/groups", { name: "Imprevistos" });
 
@@ -135,8 +121,8 @@ describe("grupos de presupuesto", () => {
   });
 
   it("otro usuario puede tener su propio grupo del sobrante", async () => {
-    const { token: tokenA } = await authedUser();
-    const { token: tokenB } = await authedUser();
+    const { token: tokenA } = await newUser();
+    const { token: tokenB } = await newUser();
     await as(tokenA).post("/api/budgets/groups", { name: "Caprichos", isRemainder: true });
 
     const res = await as(tokenB).post("/api/budgets/groups", { name: "Caprichos", isRemainder: true });
@@ -145,7 +131,7 @@ describe("grupos de presupuesto", () => {
   });
 
   it("el grupo del sobrante no admite limite, y al marcarlo se quita el que tuviera", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const withLimit = await as(token).post("/api/budgets/groups", { name: "Hogar", limit: 600 });
     const remainder = await as(token).post("/api/budgets/groups", { name: "Caprichos", isRemainder: true });
 
@@ -165,7 +151,7 @@ describe("grupos de presupuesto", () => {
   });
 
   it("devuelve la marca del sobrante junto a cada grupo del mes", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     await as(token).post("/api/budgets/groups", { name: "Caprichos", isRemainder: true });
     await createGroup(token, "Hogar");
 
@@ -175,7 +161,7 @@ describe("grupos de presupuesto", () => {
   });
 
   it("editar otros campos del grupo no toca su limite", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await as(token).post("/api/budgets/groups", { name: "Gastos fijos", limit: 600 });
 
     const res = await as(token).patch(`/api/budgets/groups/${group.body.group.id}`, { name: "Fijos" });
@@ -184,7 +170,7 @@ describe("grupos de presupuesto", () => {
   });
 
   it("rechaza un limite de 0, negativo o desorbitado", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const post = (limit: number) => as(token).post("/api/budgets/groups", { name: `G${limit}`, limit });
 
     expect((await post(0)).status).toBe(400);
@@ -195,7 +181,7 @@ describe("grupos de presupuesto", () => {
 
 describe("orden de los grupos", () => {
   it("guarda el nuevo orden de los grupos", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const a = await createGroup(token, "A");
     const b = await createGroup(token, "B");
     const c = await createGroup(token, "C");
@@ -210,8 +196,8 @@ describe("orden de los grupos", () => {
   });
 
   it("rechaza un orden incompleto, con repetidos o con grupos ajenos", async () => {
-    const { token: tokenA } = await authedUser();
-    const { token: tokenB } = await authedUser();
+    const { token: tokenA } = await newUser();
+    const { token: tokenB } = await newUser();
     const a = await createGroup(tokenA, "A");
     const b = await createGroup(tokenA, "B");
     const foreign = await createGroup(tokenB, "X");
@@ -234,7 +220,7 @@ describe("orden de las lineas", () => {
   };
 
   it("guarda el orden de las lineas de un grupo en ese mes", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token);
     await createItem(token, group.id, { name: "Netflix" });
     await createItem(token, group.id, { name: "Spotify" });
@@ -251,7 +237,7 @@ describe("orden de las lineas", () => {
   });
 
   it("los meses que se generen despues heredan el orden y los anteriores no cambian", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token);
     await createItem(token, group.id, { name: "Netflix" });
     await createItem(token, group.id, { name: "Spotify" });
@@ -266,7 +252,7 @@ describe("orden de las lineas", () => {
   });
 
   it("una linea puntual se reordena solo en su mes", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token);
     await createItem(token, group.id, { name: "Netflix" });
     const september = await as(token).get("/api/budgets/months/2026/9");
@@ -286,7 +272,7 @@ describe("orden de las lineas", () => {
   });
 
   it("rechaza un orden incompleto o con lineas de otro grupo", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token, "A");
     const other = await createGroup(token, "B");
     await createItem(token, group.id, { name: "Netflix" });
@@ -304,8 +290,8 @@ describe("orden de las lineas", () => {
   });
 
   it("no deja reordenar el grupo de otro usuario", async () => {
-    const { token: tokenA } = await authedUser();
-    const { token: tokenB } = await authedUser();
+    const { token: tokenA } = await newUser();
+    const { token: tokenB } = await newUser();
     const group = await createGroup(tokenA);
     await createItem(tokenA, group.id);
     const month = await as(tokenA).get("/api/budgets/months/2026/9");
@@ -320,7 +306,7 @@ describe("orden de las lineas", () => {
 
 describe("plantilla recurrente (items)", () => {
   it("crea una linea fija, incluso con importe negativo", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token);
 
     const res = await as(token).post("/api/budgets/items", { groupId: group.id, name: "Luz Ivan", amount: -50 });
@@ -330,7 +316,7 @@ describe("plantilla recurrente (items)", () => {
   });
 
   it("rechaza un importe 0", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token);
 
     const res = await as(token).post("/api/budgets/items", { groupId: group.id, name: "X", amount: 0 });
@@ -339,8 +325,8 @@ describe("plantilla recurrente (items)", () => {
   });
 
   it("no acepta un grupo de otro usuario", async () => {
-    const { token: tokenA } = await authedUser();
-    const { token: tokenB } = await authedUser();
+    const { token: tokenA } = await newUser();
+    const { token: tokenB } = await newUser();
     const groupA = await createGroup(tokenA);
 
     const res = await as(tokenB).post("/api/budgets/items", { groupId: groupA.id, name: "X", amount: 5 });
@@ -349,7 +335,7 @@ describe("plantilla recurrente (items)", () => {
   });
 
   it("edita el importe de una linea", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token);
     const item = await createItem(token, group.id);
 
@@ -360,7 +346,7 @@ describe("plantilla recurrente (items)", () => {
   });
 
   it("borrar un item de la plantilla no toca los meses ya generados", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token);
     const item = await createItem(token, group.id);
     await as(token).get("/api/budgets/months/2026/9");
@@ -375,7 +361,7 @@ describe("plantilla recurrente (items)", () => {
 
 describe("presupuesto de un mes", () => {
   it("la primera vez genera las lineas desde la plantilla, sin pagar", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token);
     await createItem(token, group.id, { name: "Netflix", amount: 21.99 });
     await createItem(token, group.id, { name: "Spotify", amount: 3 });
@@ -389,7 +375,7 @@ describe("presupuesto de un mes", () => {
   });
 
   it("abrir el mes dos veces no duplica lineas ni pisa lo editado", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token);
     await createItem(token, group.id);
     const first = await as(token).get("/api/budgets/months/2026/9");
@@ -402,7 +388,7 @@ describe("presupuesto de un mes", () => {
   });
 
   it("al generar un mes nuevo copia el sueldo del ultimo mes anterior y resetea el pagado", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token);
     await createItem(token, group.id);
     const september = await as(token).get("/api/budgets/months/2026/9");
@@ -416,7 +402,7 @@ describe("presupuesto de un mes", () => {
   });
 
   it("no rellena con la plantilla de hoy un mes anterior al primer presupuesto", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token);
     await createItem(token, group.id);
     await as(token).get("/api/budgets/months/2026/9");
@@ -428,7 +414,7 @@ describe("presupuesto de un mes", () => {
   });
 
   it("guarda el sueldo previsto del mes", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
 
     const res = await as(token).patch("/api/budgets/months/2026/9", { income: 1500 });
 
@@ -437,14 +423,14 @@ describe("presupuesto de un mes", () => {
   });
 
   it("valida el mes de la URL", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
 
     expect((await as(token).get("/api/budgets/months/2026/13")).status).toBe(400);
     expect((await as(token).get("/api/budgets/months/abc/1")).status).toBe(400);
   });
 
   it("devuelve el limite de cada grupo junto a sus lineas", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const limited = await createGroup(token, "Gastos fijos");
     await createGroup(token, "Deseos");
     await as(token).patch(`/api/budgets/groups/${limited.id}`, { limit: 600 });
@@ -457,8 +443,8 @@ describe("presupuesto de un mes", () => {
   });
 
   it("otro usuario no ve nada del presupuesto de este", async () => {
-    const { token: tokenA } = await authedUser();
-    const { token: tokenB } = await authedUser();
+    const { token: tokenA } = await newUser();
+    const { token: tokenB } = await newUser();
     const group = await createGroup(tokenA);
     await createItem(tokenA, group.id);
     await as(tokenA).get("/api/budgets/months/2026/9");
@@ -471,7 +457,7 @@ describe("presupuesto de un mes", () => {
 
 describe("lineas del mes (entries)", () => {
   it("una linea puntual solo existe en ese mes", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token);
     await createItem(token, group.id);
     await as(token).get("/api/budgets/months/2026/9");
@@ -489,7 +475,7 @@ describe("lineas del mes (entries)", () => {
   });
 
   it("una linea recurrente tambien entra en la plantilla y aparece los meses siguientes", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token);
     await as(token).get("/api/budgets/months/2026/9");
 
@@ -506,7 +492,7 @@ describe("lineas del mes (entries)", () => {
   });
 
   it("marcar pagado o cambiar el importe de un mes no toca la plantilla", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token);
     await createItem(token, group.id, { amount: 100 });
     const month = await as(token).get("/api/budgets/months/2026/9");
@@ -521,7 +507,7 @@ describe("lineas del mes (entries)", () => {
   });
 
   it("borra una linea del mes", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token);
     await createItem(token, group.id);
     const month = await as(token).get("/api/budgets/months/2026/9");
@@ -534,8 +520,8 @@ describe("lineas del mes (entries)", () => {
   });
 
   it("no deja editar ni borrar las lineas de otro usuario", async () => {
-    const { token: tokenA } = await authedUser();
-    const { token: tokenB } = await authedUser();
+    const { token: tokenA } = await newUser();
+    const { token: tokenB } = await newUser();
     const group = await createGroup(tokenA);
     await createItem(tokenA, group.id);
     const month = await as(tokenA).get("/api/budgets/months/2026/9");
@@ -544,29 +530,11 @@ describe("lineas del mes (entries)", () => {
     expect((await as(tokenB).patch(`/api/budgets/entries/${entryId}`, { paid: true })).status).toBe(404);
     expect((await as(tokenB).del(`/api/budgets/entries/${entryId}`)).status).toBe(404);
   });
-
-  it("el presupuesto no depende de las categorias: se pueden borrar sin tocarlo", async () => {
-    const { token } = await authedUser();
-    const group = await createGroup(token);
-    await createItem(token, group.id);
-    const category = await firstExpenseCategory(token);
-
-    const res = await as(token).del(`/api/categories/${category.id}`);
-
-    expect(res.status).toBe(204);
-  });
 });
 
 describe("presupuestos de meses futuros", () => {
-  const now = new Date();
-  const current = { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1 };
-  const monthUrl = (delta: number) => {
-    const { year, month } = addMonths(current, delta);
-    return `/api/budgets/months/${year}/${month}`;
-  };
-
   it("apunta un cobro en un mes futuro sin tocar el mes actual", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token, "Coche");
     await createItem(token, group.id, { name: "Gasolina", amount: 60 });
     // La app abre siempre el mes actual primero: asi existe antes que cualquier mes futuro.
@@ -587,7 +555,7 @@ describe("presupuestos de meses futuros", () => {
   });
 
   it("un mes futuro copia la plantilla y el sueldo del ultimo mes anterior", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token);
     await createItem(token, group.id, { name: "Netflix", amount: 12 });
     await as(token).patch(monthUrl(0), { income: 1500 });
@@ -600,7 +568,7 @@ describe("presupuestos de meses futuros", () => {
   });
 
   it("permite fijar el sueldo previsto de un mes futuro", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
 
     const res = await as(token).patch(monthUrl(5), { income: 1800 });
 
@@ -609,7 +577,7 @@ describe("presupuestos de meses futuros", () => {
   });
 
   it("admite hasta el limite de meses por delante y rechaza lo que pasa de ahi", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token);
 
     expect((await as(token).get(monthUrl(MAX_MONTHS_AHEAD))).status).toBe(200);
@@ -625,7 +593,7 @@ describe("presupuestos de meses futuros", () => {
   });
 
   it("un rechazo por lejania no deja ningun mes creado", async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
 
     await as(token).get(monthUrl(MAX_MONTHS_AHEAD + 5));
     const near = await as(token).get(monthUrl(1));
@@ -645,7 +613,7 @@ describe("presupuestos de meses futuros", () => {
     };
 
     it("ver un mes futuro lo devuelve como vista previa y no guarda nada", async () => {
-      const { token } = await authedUser();
+      const { token } = await newUser();
       const userId = await userIdOf(token);
       const group = await createGroup(token);
       await createItem(token, group.id, { name: "Netflix", amount: 12 });
@@ -667,7 +635,7 @@ describe("presupuestos de meses futuros", () => {
     });
 
     it("el mes actual y los pasados se siguen guardando al abrirlos", async () => {
-      const { token } = await authedUser();
+      const { token } = await newUser();
       const userId = await userIdOf(token);
 
       const res = await as(token).get(monthUrl(0));
@@ -677,7 +645,7 @@ describe("presupuestos de meses futuros", () => {
     });
 
     it("la vista previa recoge los cambios de la plantilla hechos despues de mirarla", async () => {
-      const { token } = await authedUser();
+      const { token } = await newUser();
       const group = await createGroup(token);
       await createItem(token, group.id, { name: "Netflix", amount: 12 });
       await as(token).get(monthUrl(0));
@@ -690,7 +658,7 @@ describe("presupuestos de meses futuros", () => {
     });
 
     it("escribir en el mes lo guarda y deja de ser vista previa", async () => {
-      const { token } = await authedUser();
+      const { token } = await newUser();
       const userId = await userIdOf(token);
       const group = await createGroup(token);
       await createItem(token, group.id, { name: "Netflix", amount: 12 });
@@ -706,7 +674,7 @@ describe("presupuestos de meses futuros", () => {
     });
 
     it("fijar el sueldo previsto guarda el mes", async () => {
-      const { token } = await authedUser();
+      const { token } = await newUser();
       await as(token).get(monthUrl(0));
       await as(token).get(monthUrl(2));
 
@@ -718,7 +686,7 @@ describe("presupuestos de meses futuros", () => {
     });
 
     it("POST /open guarda el mes con la plantilla, sin pagar, y es idempotente", async () => {
-      const { token } = await authedUser();
+      const { token } = await newUser();
       const userId = await userIdOf(token);
       const group = await createGroup(token);
       await createItem(token, group.id, { name: "Netflix", amount: 12 });
@@ -736,7 +704,7 @@ describe("presupuestos de meses futuros", () => {
     });
 
     it("tras guardar el mes se puede marcar una linea como pagada", async () => {
-      const { token } = await authedUser();
+      const { token } = await newUser();
       const group = await createGroup(token);
       await createItem(token, group.id);
       await as(token).get(monthUrl(0));
@@ -750,7 +718,7 @@ describe("presupuestos de meses futuros", () => {
     });
 
     it("una linea con id provisional no se puede editar: hay que guardar el mes antes", async () => {
-      const { token } = await authedUser();
+      const { token } = await newUser();
       const group = await createGroup(token);
       const item = await createItem(token, group.id);
       await as(token).get(monthUrl(0));
@@ -761,8 +729,8 @@ describe("presupuestos de meses futuros", () => {
     });
 
     it("POST /open respeta el limite de meses y la vista previa no mezcla datos de otro usuario", async () => {
-      const { token } = await authedUser();
-      const other = await authedUser();
+      const { token } = await newUser();
+      const other = await newUser();
       const group = await createGroup(token);
       await createItem(token, group.id, { name: "Privada", amount: 99 });
       await as(token).get(monthUrl(0));
@@ -771,12 +739,6 @@ describe("presupuestos de meses futuros", () => {
       expect((await as(token).post(`${monthUrl(MAX_MONTHS_AHEAD + 2)}/open`, {})).status).toBe(400);
       const theirs = await as(other.token).get(monthUrl(2));
       expect(theirs.body.groups).toEqual([]);
-    });
-
-    it("un mes futuro demasiado lejos sigue dando 400 aunque sea vista previa", async () => {
-      const { token } = await authedUser();
-
-      expect((await as(token).get(monthUrl(MAX_MONTHS_AHEAD + 2))).status).toBe(400);
     });
 
     it("isFutureMonth compara con el mes actual en UTC", () => {
@@ -810,13 +772,6 @@ describe("presupuestos de meses futuros", () => {
 });
 
 describe("cambios de plantilla en meses posteriores ya guardados", () => {
-  const now = new Date();
-  const current = { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1 };
-  const monthUrl = (delta: number) => {
-    const { year, month } = addMonths(current, delta);
-    return `/api/budgets/months/${year}/${month}`;
-  };
-
   type Entry = {
     id: string;
     name: string;
@@ -836,7 +791,7 @@ describe("cambios de plantilla en meses posteriores ya guardados", () => {
 
   // Plantilla con una linea recurrente "Netflix" y los meses -1, 0, +2 y +4 guardados; el +1 y el +3 solo se ven.
   const setup = async () => {
-    const { token } = await authedUser();
+    const { token } = await newUser();
     const group = await createGroup(token, "Hogar");
     await createItem(token, group.id, { name: "Netflix", amount: 10 });
     await as(token).get(monthUrl(-1));

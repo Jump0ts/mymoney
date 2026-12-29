@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { AnimatedPressable } from './AnimatedPressable';
 
 const getScale = (node: ReturnType<typeof screen.getByTestId>) => {
-  const flatStyle = Object.assign({}, ...[node.props.style].flat().filter(Boolean));
+  const flatStyle = StyleSheet.flatten(node.props.style);
   return flatStyle.transform?.[0]?.scale;
 };
 

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Dimensions } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { FadeInLeft, FadeInRight, FadeOutLeft, FadeOutRight } from 'react-native-reanimated';
 import { MonthYearPicker } from './MonthYearPicker';
 import { EASE_OUT } from '@/constants/motion';
@@ -97,7 +97,7 @@ describe('MonthYearPicker', () => {
       Dimensions.set({ window: { ...original, fontScale } });
       const { unmount } = render(<MonthYearPicker year={2026} month={6} onChange={jest.fn()} />);
       const wrap = screen.getByTestId('month-year-label-wrap');
-      const height = Object.assign({}, ...[wrap.props.style].flat().filter(Boolean)).height;
+      const height = StyleSheet.flatten(wrap.props.style).height;
       unmount();
       return height;
     };
@@ -119,24 +119,6 @@ describe('MonthYearPicker', () => {
     expect(screen.getByLabelText('Mes siguiente')).toBeTruthy();
   });
 
-  it('anima el label desde la derecha al avanzar de mes', () => {
-    const { rerender } = render(<MonthYearPicker year={2026} month={6} onChange={jest.fn()} />);
-
-    rerender(<MonthYearPicker year={2026} month={7} onChange={jest.fn()} />);
-
-    const label = screen.getByTestId('month-year-label');
-    expect(label.props.entering.constructor).toBe(FadeInRight.duration(200).constructor);
-  });
-
-  it('anima el label desde la izquierda al retroceder de mes', () => {
-    const { rerender } = render(<MonthYearPicker year={2026} month={6} onChange={jest.fn()} />);
-
-    rerender(<MonthYearPicker year={2026} month={5} onChange={jest.fn()} />);
-
-    const label = screen.getByTestId('month-year-label');
-    expect(label.props.entering.constructor).toBe(FadeInLeft.duration(200).constructor);
-  });
-
   it('la entrada y la salida del label usan la curva de salida, no la lineal por defecto', () => {
     render(<MonthYearPicker year={2026} month={6} onChange={jest.fn()} />);
 
@@ -145,49 +127,22 @@ describe('MonthYearPicker', () => {
     expect(label.props.exiting.easingV).toBe(EASE_OUT);
   });
 
-  it('al retroceder, la salida del label va hacia el mismo lado que la entrada (derecha)', () => {
-    const { rerender } = render(<MonthYearPicker year={2026} month={6} onChange={jest.fn()} />);
+  // Entra por el lado hacia el que se navega y sale por el contrario: al avanzar, de derecha a izquierda.
+  it.each([
+    ['avanzar', [[2026, 6], [2026, 7]], 'avanza'],
+    ['retroceder', [[2026, 6], [2026, 5]], 'retrocede'],
+    ['volver a pintar el mismo mes tras retroceder', [[2026, 6], [2026, 5], [2026, 5]], 'retrocede'],
+    ['retroceder y luego avanzar', [[2026, 6], [2026, 5], [2026, 6]], 'avanza'],
+    ['cruzar de enero a diciembre del año anterior', [[2026, 1], [2025, 12]], 'retrocede'],
+  ])('direccion del label al %s', (_name, months, direction) => {
+    // Un onChange nuevo en cada paso obliga a volver a pintar aunque el mes no cambie.
+    const picker = ([year, month]: number[]) => <MonthYearPicker year={year} month={month} onChange={jest.fn()} />;
+    const { rerender } = render(picker(months[0]));
+    for (const month of months.slice(1)) rerender(picker(month));
 
-    rerender(<MonthYearPicker year={2026} month={5} onChange={jest.fn()} />);
-
-    const label = screen.getByTestId('month-year-label');
-    expect(label.props.exiting.constructor).toBe(FadeOutRight.duration(200).constructor);
-  });
-
-  it('al avanzar, la salida va hacia la izquierda', () => {
-    const { rerender } = render(<MonthYearPicker year={2026} month={6} onChange={jest.fn()} />);
-
-    rerender(<MonthYearPicker year={2026} month={7} onChange={jest.fn()} />);
-
-    const label = screen.getByTestId('month-year-label');
-    expect(label.props.exiting.constructor).toBe(FadeOutLeft.duration(200).constructor);
-  });
-
-  it('la direccion se mantiene al volver a pintar sin cambiar de mes (no vuelve a "avanzar" por su cuenta)', () => {
-    const { rerender } = render(<MonthYearPicker year={2026} month={6} onChange={jest.fn()} />);
-    rerender(<MonthYearPicker year={2026} month={5} onChange={jest.fn()} />);
-
-    rerender(<MonthYearPicker year={2026} month={5} onChange={jest.fn()} maxMonthsAhead={2} />);
-
-    const label = screen.getByTestId('month-year-label');
-    expect(label.props.entering.constructor).toBe(FadeInLeft.duration(200).constructor);
-    expect(label.props.exiting.constructor).toBe(FadeOutRight.duration(200).constructor);
-  });
-
-  it('cada cambio decide su propia direccion: retroceder y luego avanzar', () => {
-    const { rerender } = render(<MonthYearPicker year={2026} month={6} onChange={jest.fn()} />);
-    rerender(<MonthYearPicker year={2026} month={5} onChange={jest.fn()} />);
-
-    rerender(<MonthYearPicker year={2026} month={6} onChange={jest.fn()} />);
-
-    expect(screen.getByTestId('month-year-label').props.entering.constructor).toBe(FadeInRight.duration(200).constructor);
-  });
-
-  it('cruzar de año tambien cuenta como retroceder (enero de 2026 a diciembre de 2025)', () => {
-    const { rerender } = render(<MonthYearPicker year={2026} month={1} onChange={jest.fn()} />);
-
-    rerender(<MonthYearPicker year={2025} month={12} onChange={jest.fn()} />);
-
-    expect(screen.getByTestId('month-year-label').props.entering.constructor).toBe(FadeInLeft.duration(200).constructor);
+    const { entering, exiting } = screen.getByTestId('month-year-label').props;
+    const [enter, exit] = direction === 'avanza' ? [FadeInRight, FadeOutLeft] : [FadeInLeft, FadeOutRight];
+    expect(entering.constructor).toBe(enter.duration(200).constructor);
+    expect(exiting.constructor).toBe(exit.duration(200).constructor);
   });
 });

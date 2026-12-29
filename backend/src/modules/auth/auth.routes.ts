@@ -46,7 +46,11 @@ authRouter.post(
   asyncHandler(async (req, res) => {
     const body = loginSchema.parse(req.body);
 
-    const user = await prisma.user.findUnique({ where: { email: body.email } });
+    // Las cuentas se guardan en minusculas. Se busca antes el email tal cual por si queda alguna antigua con mayusculas
+    // que no se pudo pasar a minusculas porque ya existia otra igual.
+    const user =
+      (await prisma.user.findUnique({ where: { email: body.email } })) ??
+      (await prisma.user.findUnique({ where: { email: body.email.toLowerCase() } }));
     if (!user || !(await verifyPassword(body.password, user.passwordHash))) {
       throw unauthorized("Email o contraseña incorrectos");
     }
@@ -64,7 +68,8 @@ authRouter.get(
   "/me",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const user = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.userId } });
+    const user = await prisma.user.findUnique({ where: { id: req.auth!.userId } });
+    if (!user) throw unauthorized();
     res.json({
       user: { id: user.id, name: user.name, email: user.email },
     });

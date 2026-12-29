@@ -12,9 +12,10 @@ import type {
 } from './budgets.types';
 import type { TransactionInput } from '@/features/transactions/useTransactions';
 import { compareYearMonth, formatDateKey, getCurrentYearMonth, parseDateKey, type YearMonth } from '@/utils/date';
+import { toAmountText } from '@/utils/format';
 
 // Evita arrastrar errores de coma flotante (0.1 + 0.2) a lo que se muestra.
-const roundMoney = (value: number) => Math.round(value * 100) / 100;
+export const roundMoney = (value: number) => Math.round(value * 100) / 100;
 
 // Una linea esta enlazada si tiene algun gasto de Movimientos asociado.
 export const isEntryLinked = (entry: BudgetEntry): boolean => entry.transactions.length > 0;
@@ -50,16 +51,18 @@ export const getGroupTotals = (entries: BudgetEntry[]): BudgetTotals => ({
   paid: roundMoney(entries.reduce((sum, entry) => sum + getEntryActual(entry), 0)),
 });
 
+// Lo que falta por pagar de una linea. Lo ya pagado no deja nada pendiente aunque costara menos de lo previsto, y un
+// sobre pasado tampoco: lo de mas ya esta gastado, no resta de lo pendiente de otras lineas.
+const getEntryPending = (entry: BudgetEntry): number => {
+  if (entry.envelope) return Math.max(getEnvelopeStatus(entry).remaining, 0);
+  return entry.paid || isEntryLinked(entry) ? 0 : Number(entry.amount);
+};
+
 export const getMonthTotals = (groups: BudgetGroup[], income: number): BudgetMonthTotals => {
-  const planned = roundMoney(groups.reduce((sum, group) => sum + getGroupTotals(group.entries).planned, 0));
-  const paid = roundMoney(groups.reduce((sum, group) => sum + getGroupTotals(group.entries).paid, 0));
-  return {
-    income,
-    planned,
-    paid,
-    remainingPlanned: roundMoney(income - planned),
-    remainingReal: roundMoney(income - paid),
-  };
+  const entries = groups.flatMap((group) => group.entries);
+  const { paid } = getGroupTotals(entries);
+  const pending = roundMoney(entries.reduce((sum, entry) => sum + getEntryPending(entry), 0));
+  return { income, paid, pending, free: roundMoney(income - paid - pending) };
 };
 
 // Lo que un grupo aparta del sueldo: su limite, aunque aun no tenga lineas que lo llenen, o lo que suman sus
@@ -106,12 +109,12 @@ export const parseAmountInput = (text: string): number | null => {
 };
 
 export const getLineType = (entry: BudgetEntry): BudgetLineType => {
-  if (Number(entry.amount) < 0) return 'REFUND';
+  if (isRefundEntry(entry)) return 'REFUND';
   return entry.envelope ? 'ENVELOPE' : 'EXPENSE';
 };
 
 // Importe sin signo para el campo de texto del formulario ("21,99").
-export const formatAmountForInput = (amount: string): string => String(Math.abs(Number(amount))).replace('.', ',');
+export const formatAmountForInput = (amount: string): string => toAmountText(Math.abs(Number(amount)));
 
 export const toLinePayload = (values: { name: string; lineType: BudgetLineType; amount: string }): BudgetLinePayload => {
   const magnitude = parseAmountInput(values.amount) ?? 0;

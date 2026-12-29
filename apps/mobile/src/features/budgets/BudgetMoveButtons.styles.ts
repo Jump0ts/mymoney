@@ -2,7 +2,6 @@ import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
   container: { flexDirection: 'row', alignItems: 'center' },
-  // 44px: tamano minimo comodo de una zona pulsable.
-  button: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  // Mas apagado que el resto de botones: hay dos por fila y al editar no deben competir con el contenido.
   disabled: { opacity: 0.3 },
 });

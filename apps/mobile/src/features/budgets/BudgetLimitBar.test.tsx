@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import type { BudgetEntry, BudgetGroup } from './budgets.types';
 import { BudgetLimitBar } from './BudgetLimitBar';
 
@@ -61,7 +62,7 @@ describe('BudgetLimitBar', () => {
     render(<BudgetLimitBar group={group('600.00', ['350.00', '100.00'])} />);
 
     expect(screen.getByText(/Límite.*600,00/)).toBeTruthy();
-    expect(screen.getByText(/Quedan.*150,00/)).toBeTruthy();
+    expect(screen.getByText(/Quedan.*150,00.*por repartir/)).toBeTruthy();
   });
 
   it('avisa cuando te pasas del limite', () => {
@@ -98,7 +99,7 @@ describe('BudgetLimitBar', () => {
 
 describe('BudgetLimitBar - relleno', () => {
   const fillStyle = () =>
-    Object.assign({}, ...[screen.getByTestId('budget-limit-fill-g1').props.style].flat(Infinity).filter(Boolean));
+    StyleSheet.flatten(screen.getByTestId('budget-limit-fill-g1').props.style);
 
   it('se llena en proporcion a lo gastado del limite', () => {
     render(<BudgetLimitBar group={group('200.00', ['50.00'])} remainderAvailable={0} />);

@@ -4,19 +4,21 @@ import { Radius, Spacing } from '@/constants/theme';
 export const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    borderRadius: Radius.medium,
-    padding: Spacing.half,
+    borderRadius: Radius.pill,
+    padding: 3,
     position: 'relative',
   },
   pill: {
     position: 'absolute',
-    top: Spacing.half,
-    bottom: Spacing.half,
-    borderRadius: Radius.medium,
+    top: 3,
+    bottom: 3,
+    borderRadius: Radius.pill,
   },
   segment: {
     flex: 1,
+    minHeight: 40,
     paddingVertical: Spacing.two,
     alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { signedAmountSchema } from "../../utils/schemas.js";
+import { monthParamsSchema } from "../budgets/budgets.schema.js";
 
 export const transactionTypeSchema = z.enum(["INCOME", "EXPENSE"]);
 
@@ -9,11 +11,7 @@ const transactionFields = z.object({
   type: transactionTypeSchema,
   // Un gasto de importe negativo es un reembolso: dinero que te devuelven por un gasto (la mitad de una cena). Resta
   // de su categoria en los resumenes en vez de contar como ingreso. Un ingreso siempre es positivo.
-  amount: z
-    .number()
-    .min(-1_000_000)
-    .max(1_000_000)
-    .refine((amount) => amount !== 0, { message: "El importe no puede ser 0" }),
+  amount: signedAmountSchema,
   currency: z.string().length(3).default("EUR"),
   description: z.string().trim().max(200).optional(),
   occurredAt: z.coerce.date(),
@@ -22,6 +20,8 @@ const transactionFields = z.object({
   // Grupo del presupuesto del que sale este gasto: crea una linea puntual ya pagada y enlazada en el mes del gasto.
   // No se combina con budgetEntryId (enlazar con una linea que ya existe).
   budgetGroupId: z.string().min(1).optional(),
+  // Sin ella, al crear, va a la cuenta principal; null es ninguna.
+  accountId: z.string().min(1).nullable().optional(),
 });
 
 export const createTransactionSchema = transactionFields.refine((t) => t.type !== "INCOME" || t.amount > 0, {
@@ -42,7 +42,15 @@ export const listTransactionsQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+export const suggestedCategoryQuerySchema = z.object({
+  type: transactionTypeSchema,
+  description: z.string().trim().min(1).max(200),
+});
+
 export const summaryQuerySchema = z.object({
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
 });
+
+// Sin mes, el ano entero.
+export const exportQuerySchema = monthParamsSchema.partial({ month: true });

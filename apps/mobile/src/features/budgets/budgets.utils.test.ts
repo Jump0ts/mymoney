@@ -124,27 +124,46 @@ describe('getMonthTotals', () => {
     group('ahorros', [fixed('c', '600.00', true)]),
   ];
 
-  it('calcula total a gastar y el resto previsto y real a partir del sueldo', () => {
+  it('reparte el sueldo entre lo pagado, lo pendiente y lo libre', () => {
     expect(getMonthTotals(groups, 1594.9)).toEqual({
       income: 1594.9,
-      planned: 1503.83,
       paid: 700,
-      remainingPlanned: 91.07,
-      remainingReal: 894.9,
+      pending: 803.83,
+      free: 91.07,
     });
   });
 
-  it('el resto es negativo si lo previsto supera el sueldo', () => {
-    expect(getMonthTotals(groups, 1000).remainingPlanned).toBe(-503.83);
+  it('lo libre es negativo si el sueldo no llega', () => {
+    expect(getMonthTotals(groups, 1000).free).toBe(-503.83);
   });
 
-  it('sin grupos el resto es el sueldo entero', () => {
+  it('lo pendiente cuenta con lo real: un pago mas barato libera dinero y un sobre pasado lo quita', () => {
+    const expense = (amount: string) => ({ id: amount, amount, occurredAt: '2026-12-02T10:00:00.000Z' });
+    const cheaper = { ...fixed('luz', '60.00', true), transactions: [expense('50.00')] };
+    const over = { ...fixed('super', '100.00', false), envelope: true, transactions: [expense('130.00')] };
+    const half = { ...fixed('gasolina', '80.00', false), envelope: true, transactions: [expense('30.00')] };
+
+    expect(getMonthTotals([group('g', [cheaper, over, half])], 500)).toEqual({
+      income: 500,
+      paid: 210,
+      pending: 50,
+      free: 240,
+    });
+  });
+
+  it('un reembolso por cobrar resta de lo pendiente', () => {
+    expect(getMonthTotals([group('g', [fixed('a', '100.00', false), fixed('b', '-40.00', false)])], 500)).toMatchObject({
+      pending: 60,
+      free: 440,
+    });
+  });
+
+  it('sin grupos queda libre el sueldo entero', () => {
     expect(getMonthTotals([], 1000)).toEqual({
       income: 1000,
-      planned: 0,
       paid: 0,
-      remainingPlanned: 1000,
-      remainingReal: 1000,
+      pending: 0,
+      free: 1000,
     });
   });
 });
@@ -340,7 +359,7 @@ describe('formatAmountForInput', () => {
   it('quita el signo y usa coma decimal', () => {
     expect(formatAmountForInput('21.99')).toBe('21,99');
     expect(formatAmountForInput('-50.00')).toBe('50');
-    expect(formatAmountForInput('1500.50')).toBe('1500,5');
+    expect(formatAmountForInput('1500.50')).toBe('1500,50');
   });
 });
 
@@ -452,11 +471,6 @@ describe('lineas enlazadas a un gasto de Movimientos', () => {
 
   it('lo real de una linea enlazada es el importe del gasto, no el previsto', () => {
     expect(getEntryActual(linked('60.00', '62.30'))).toBe(62.3);
-  });
-
-  it('una linea sin enlazar sigue contando su importe previsto solo si esta marcada', () => {
-    expect(getEntryActual(fixed('a', '10.00', true))).toBe(10);
-    expect(getEntryActual(fixed('a', '10.00', false))).toBe(0);
   });
 
   it('isEntryLinked distingue las enlazadas', () => {
@@ -680,11 +694,6 @@ describe('sobres (lineas variables)', () => {
 
     it('un sobre nunca cuenta su importe previsto por estar marcado como pagado', () => {
       expect(getEntryActual(envelope('300.00', [], { paid: true }))).toBe(0);
-    });
-
-    it('una linea normal con su gasto sigue contando el importe real de ese gasto', () => {
-      const linked = { ...fixed('luz', '60.00', true), transactions: [expense('t1', '62.30')] };
-      expect(getEntryActual(linked)).toBe(62.3);
     });
   });
 

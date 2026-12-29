@@ -12,19 +12,13 @@ const scrollbarCss = `
   ::-webkit-scrollbar { width: 10px; height: 10px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb {
-    background-color: #E3E4EA;
+    background-color: light-dark(#E4E1DA, #2C2C33);
     border-radius: 8px;
     border: 2px solid transparent;
     background-clip: padding-box;
   }
-  ::-webkit-scrollbar-thumb:hover { background-color: #C9CBD6; }
-  * { scrollbar-width: thin; scrollbar-color: #E3E4EA transparent; }
-
-  @media (prefers-color-scheme: dark) {
-    ::-webkit-scrollbar-thumb { background-color: #2A2B34; }
-    ::-webkit-scrollbar-thumb:hover { background-color: #3A3B47; }
-    * { scrollbar-color: #2A2B34 transparent; }
-  }
+  ::-webkit-scrollbar-thumb:hover { background-color: light-dark(#CFCBC2, #3A3A42); }
+  * { scrollbar-width: thin; scrollbar-color: light-dark(#E4E1DA, #2C2C33) transparent; }
 `;
 
 const Root = ({ children }: PropsWithChildren) => (

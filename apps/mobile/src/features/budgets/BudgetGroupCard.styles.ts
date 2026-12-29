@@ -1,37 +1,21 @@
 import { StyleSheet } from 'react-native';
-import { Spacing } from '@/constants/theme';
+import { TOUCH_TARGET } from '@/constants/layout';
+import { FontFamily, Radius, Spacing, TABULAR_NUMS } from '@/constants/theme';
 
 export const styles = StyleSheet.create({
-  // Sin padding ni recorte propio de Card: la franja de color llega hasta el borde redondeado.
-  card: { padding: 0, overflow: 'hidden' },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingLeft: Spacing.four,
-    paddingRight: Spacing.two,
-    minHeight: 52,
-    paddingVertical: Spacing.one,
-  },
-  title: { flex: 1 },
-  headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  body: { paddingHorizontal: Spacing.four, paddingVertical: Spacing.two, gap: Spacing.one },
+  card: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 56, paddingVertical: Spacing.one },
+  // El color del grupo: un punto basta para reconocerlo sin competir con las cifras.
+  dot: { width: 10, height: 10, borderRadius: Radius.pill },
+  titleBlock: { flex: 1, minWidth: 0 },
+  title: { fontFamily: FontFamily.semibold },
+  totals: { ...TABULAR_NUMS },
+  // Cada linea trae su separador; sin hueco entre ellas.
+  body: { paddingBottom: Spacing.one },
   addLine: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    minHeight: 44,
+    minHeight: TOUCH_TARGET,
   },
-  // flexWrap: con texto muy grande las dos cifras pasan a la linea de abajo en vez de
-  // aplastar la etiqueta o salirse de la tarjeta.
-  footer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.four,
-    paddingBottom: Spacing.three,
-    paddingTop: Spacing.one,
-  },
-  footerLabel: { flexGrow: 1, minWidth: 64 },
 });

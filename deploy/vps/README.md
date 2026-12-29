@@ -180,6 +180,19 @@ Known limitation: this download uses the admin key (which gives a shell as `depl
 **3.10 Monitoring.** Add the check `https://mymoney-api.josanfersal.dev/health` to DigitalOcean (Uptime). travel's 85 % memory alert
 already covers the droplet: if it fires repeatedly, upgrade to 2 GB.
 
+**3.11 Charge reminders (optional).** The API sends them to the browser's push service (Apple, Google, Mozilla or Microsoft), so
+it needs outbound HTTPS. Without these two keys the app does not offer them. On the server, once:
+```bash
+umask 077
+docker exec mymoney-prod-api-1 node --input-type=module -e '
+  import { generateVAPIDKeys } from "web-push";
+  const { publicKey, privateKey } = generateVAPIDKeys();
+  console.log(`VAPID_PUBLIC_KEY=${publicKey}\nVAPID_PRIVATE_KEY=${privateKey}`);
+' >> ~/mymoney/.env.production
+cd ~/mymoney/release && ./deploy.sh "$(cat ../state/current)"
+```
+The keys never leave the server. If they change, every device has to turn the reminders off and on again.
+
 ## 4. Operations
 
 ```bash

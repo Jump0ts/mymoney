@@ -17,7 +17,7 @@ Infra: **producción irá en el VPS de DigitalOcean que ya aloja `travel_agency`
 - **Auth**: JWT. Registro abierto e individual (nombre, email, contraseña) — sin grupos ni invitaciones. Cada `User` es dueño exclusivo de sus `Category` y `Transaction`.
 - **Infra**: producción en el VPS de DigitalOcean compartido con `travel_agency` (nginx + certbot de travel como único dueño de 80/443; API y Postgres en contenedores; imagen construida en CI y desplegada por digest vía GHCR + SSH con clave restringida). `pre`/`staging` en el servidor doméstico (Nginx + Certbot, DNS dinámico con `ddclient`). Dominio comprado en Cloudflare Registrar (DNS gestionado en Cloudflare). Web servida por el mismo VPS (contenedor nginx sin root, en la misma imagen que la API; ver `deploy/vps/README.md`, sección 3.8).
 - **Distribución móvil de pruebas**: Expo Go (gratis) para desarrollo iterativo. Android: APK interno vía EAS Build. iOS: de momento sin cuenta de Apple Developer de pago (se evaluará más adelante si hace falta TestFlight/App Store).
-- **NFC / detección automática de pago**: solo Android (Notification Listener Service). En iOS no es posible por restricción de la plataforma (Apple no expone eventos de Apple Pay a apps de terceros) — alternativa: widget/atajo de acceso rápido de un toque.
+- **NFC / detección automática de pago**: en Android, la app lee los avisos de Google Wallet (Notification Listener Service). En iOS Apple no expone los pagos a apps de terceros, pero sí a una automatización de Atajos: esta los envía a `POST /api/payments` con una clave propia que solo sirve para proponer pagos. En ambos casos el usuario confirma cada pago.
 
 ## Arquitectura de código (obligatoria para todo dato nuevo)
 

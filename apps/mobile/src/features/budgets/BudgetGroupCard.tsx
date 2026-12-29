@@ -4,13 +4,14 @@ import { View } from 'react-native';
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { Card } from '@/components/Card';
+import { IconButton } from '@/components/IconButton';
 import { ThemedText } from '@/components/themed-text';
+import { useLegibleColor } from '@/hooks/use-legible-color';
 import { useTheme } from '@/hooks/use-theme';
-import { getReadableTextColor } from '@/utils/color';
+import { formatMoney } from '@/utils/format';
 import type { YearMonth } from '@/utils/date';
 import type { BudgetEntry, BudgetGroup } from './budgets.types';
 import { getGroupTotals } from './budgets.utils';
-import { BudgetAmountCell } from './BudgetAmountCell';
 import { BudgetEntryEditor } from './BudgetEntryEditor';
 import { BudgetEntryRow } from './BudgetEntryRow';
 import { BudgetGroupEditor } from './BudgetGroupEditor';
@@ -18,6 +19,9 @@ import { BudgetLimitBar } from './BudgetLimitBar';
 import { BudgetMoveButtons } from './BudgetMoveButtons';
 import { BudgetNewLine } from './BudgetNewLine';
 import { styles } from './BudgetGroupCard.styles';
+
+// El formulario abierto dentro de la tarjeta: solo uno a la vez.
+type OpenForm = { kind: 'group' } | { kind: 'newLine' } | { kind: 'entry'; id: string } | null;
 
 interface BudgetGroupCardProps {
   group: BudgetGroup;
@@ -57,34 +61,39 @@ export const BudgetGroupCard = memo(
   }: BudgetGroupCardProps) => {
     const theme = useTheme();
     const totals = getGroupTotals(group.entries);
-    const headerTextColor = getReadableTextColor(group.color);
-    const [editingGroup, setEditingGroup] = useState(false);
-    const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
-    const [addingLine, setAddingLine] = useState(false);
+    const legible = useLegibleColor();
+    const [openForm, setOpenForm] = useState<OpenForm>(null);
+    const editingGroup = openForm?.kind === 'group';
 
     // Al salir del modo edicion o cambiar de mes se cierra cualquier formulario abierto: la
     // tarjeta se conserva entre meses y el formulario acabaria guardando en el mes equivocado.
-    useEffect(() => {
-      setEditingGroup(false);
-      setEditingEntryId(null);
-      setAddingLine(false);
-    }, [editMode, target?.year, target?.month]);
+    useEffect(() => setOpenForm(null), [editMode, target?.year, target?.month]);
 
-    const closeForms = () => {
-      setEditingGroup(false);
-      setEditingEntryId(null);
-      setAddingLine(false);
-    };
+    const closeForm = () => setOpenForm(null);
 
     return (
       <Card style={styles.card}>
-        <View style={[styles.header, { backgroundColor: group.color }]}>
-          <ThemedText
-            type="smallBold"
-            accessibilityRole="header"
-            style={[styles.title, { color: headerTextColor }]}>
-            {group.name}
-          </ThemedText>
+        <View style={styles.header}>
+          <View testID={`budget-group-dot-${group.id}`} style={[styles.dot, { backgroundColor: legible(group.color) }]} />
+          <View style={styles.titleBlock}>
+            <ThemedText accessibilityRole="header" style={styles.title}>
+              {group.name}
+            </ThemedText>
+            {editMode ? (
+              // Al editar se cambia lo previsto, y con los botones al lado no caben las dos cifras.
+              <ThemedText type="small" themeColor="textSecondary" style={styles.totals}>
+                Previsto {formatMoney(totals.planned)}
+              </ThemedText>
+            ) : (
+              <ThemedText
+                type="small"
+                themeColor="textSecondary"
+                style={styles.totals}
+                accessibilityLabel={`Pagado ${formatMoney(totals.paid)} de ${formatMoney(totals.planned)} previstos`}>
+                {formatMoney(totals.paid)} de {formatMoney(totals.planned)}
+              </ThemedText>
+            )}
+          </View>
           {editMode && onMoveGroup && (
             <BudgetMoveButtons
               label={`grupo ${group.name}`}
@@ -92,47 +101,41 @@ export const BudgetGroupCard = memo(
               canMoveUp={!isFirst}
               canMoveDown={!isLast}
               onMove={(delta) => onMoveGroup(group, delta)}
-              color={headerTextColor}
               position={groupPosition}
               total={groupCount}
             />
           )}
           {!editMode && onAddExpense && (
-            <AnimatedPressable
+            <IconButton
+              icon="plus"
+              size={22}
+              label={`Añadir gasto a ${group.name}`}
               testID={`budget-group-add-expense-${group.id}`}
-              accessibilityRole="button"
-              accessibilityLabel={`Añadir gasto a ${group.name}`}
               onPress={() => onAddExpense(group)}
-              style={styles.headerButton}>
-              <Feather name="plus" size={22} color={headerTextColor} />
-            </AnimatedPressable>
+            />
           )}
           {editMode && (
-            <AnimatedPressable
+            <IconButton
+              icon="edit-2"
+              color="textSecondary"
+              label={`Editar grupo ${group.name}`}
               testID={`budget-group-edit-${group.id}`}
-              accessibilityRole="button"
-              accessibilityLabel={`Editar grupo ${group.name}`}
-              onPress={() => {
-                closeForms();
-                setEditingGroup(true);
-              }}
-              style={styles.headerButton}>
-              <Feather name="edit-2" size={18} color={headerTextColor} />
-            </AnimatedPressable>
+              onPress={() => setOpenForm({ kind: 'group' })}
+            />
           )}
         </View>
 
         <View style={styles.body}>
           {editingGroup ? (
-            <BudgetGroupEditor group={group} onDone={closeForms} />
+            <BudgetGroupEditor group={group} onDone={closeForm} />
           ) : group.entries.length === 0 && !editMode ? (
             <ThemedText type="small" themeColor="textSecondary">
               Sin líneas este mes.
             </ThemedText>
           ) : (
             group.entries.map((entry, index) =>
-              editingEntryId === entry.id && target ? (
-                <BudgetEntryEditor key={entry.id} entry={entry} onDone={closeForms} />
+              openForm?.kind === 'entry' && openForm.id === entry.id && target ? (
+                <BudgetEntryEditor key={entry.id} entry={entry} onDone={closeForm} />
               ) : (
                 <BudgetEntryRow
                   key={entry.id}
@@ -144,27 +147,21 @@ export const BudgetGroupCard = memo(
                   canMoveDown={index < group.entries.length - 1}
                   position={index}
                   total={group.entries.length}
-                  onEdit={(selected) => {
-                    closeForms();
-                    setEditingEntryId(selected.id);
-                  }}
+                  onEdit={({ id }) => setOpenForm({ kind: 'entry', id })}
                 />
               ),
             )
           )}
 
           {editMode && !editingGroup && target && (
-            addingLine ? (
-              <BudgetNewLine group={group} target={target} onDone={closeForms} />
+            openForm?.kind === 'newLine' ? (
+              <BudgetNewLine group={group} target={target} onDone={closeForm} />
             ) : (
               <AnimatedPressable
                 testID={`budget-add-line-${group.id}`}
                 accessibilityRole="button"
                 accessibilityLabel={`Añadir línea a ${group.name}`}
-                onPress={() => {
-                  closeForms();
-                  setAddingLine(true);
-                }}
+                onPress={() => setOpenForm({ kind: 'newLine' })}
                 style={styles.addLine}>
                 <Feather name="plus" size={18} color={theme.primary} />
                 <ThemedText type="smallBold" themeColor="primary">
@@ -176,14 +173,6 @@ export const BudgetGroupCard = memo(
         </View>
 
         {!editingGroup && <BudgetLimitBar group={group} remainderAvailable={remainderAvailable} />}
-
-        <View style={styles.footer}>
-          <ThemedText type="smallBold" style={styles.footerLabel}>
-            Total
-          </ThemedText>
-          <BudgetAmountCell label="Previsto" value={totals.planned} />
-          <BudgetAmountCell label="Pagado" value={totals.paid} />
-        </View>
       </Card>
     );
   },

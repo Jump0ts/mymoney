@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import request from "supertest";
-import { app, registerUser } from "./helpers.js";
-
-const as = (token: string) => ({
-  get: (url: string) => request(app).get(url).set("Authorization", `Bearer ${token}`),
-  post: (url: string, body: object) => request(app).post(url).set("Authorization", `Bearer ${token}`).send(body),
-});
+import { as, registerUser } from "./helpers.js";
 
 type MonthEntry = { id: string; itemId: string | null; name: string; paid: boolean; suggestedCategoryId: string | null };
 

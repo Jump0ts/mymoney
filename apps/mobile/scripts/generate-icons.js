@@ -1,5 +1,5 @@
-// Genera los iconos nativos de la app (iOS, Android, splash) a partir de la misma marca que el PWA
-// (assets/images/web-icon.svg: una "M" blanca de trazo redondeado sobre indigo), sin depender de ninguna
+// Genera todos los iconos de la app (iOS, Android, splash, favicon y PWA) a partir de la misma marca
+// (assets/images/web-icon.svg: una "M" lima de trazo redondeado sobre tinta), sin depender de ninguna
 // libreria de imagen: dibuja la "M" como un trazo con extremos redondos (suavizado por supersampling) y
 // escribe los PNG con zlib. Uso: `npm run icons` desde apps/mobile. La salida es determinista, y
 // generate-icons.test.js comprueba que los PNG del repositorio son exactamente esta salida.
@@ -8,7 +8,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 
-const BRAND = { r: 0x4f, g: 0x5d, b: 0xff }; // Colors.light.primary / fondo del PWA
+const BRAND = { r: 0x16, g: 0x16, b: 0x1a }; // Colors.light.hero (tinta)
+const ACCENT = { r: 0xc8, g: 0xf1, b: 0x69 }; // Colors.light.accent (lima)
 const WHITE = { r: 255, g: 255, b: 255 };
 
 // La "M" de web-icon.svg en su lienzo de 1024: mismo trazo, mismos puntos.
@@ -141,29 +142,36 @@ const compose = (mask, size, { background, ink }) => {
   return encodePng(size, channels, pixels);
 };
 
-const outputDir = path.resolve(__dirname, '../assets/images');
+const rootDir = path.resolve(__dirname, '..');
 
-/** Los iconos nativos: nombre de fichero -> contenido PNG. */
+/** Los iconos: ruta dentro de apps/mobile -> contenido PNG. */
 const buildIcons = () => {
   const full = renderMask(SIZE, 1);
   // Splash: la marca llena casi todo el lienzo (el ancho en pantalla lo fija imageWidth en app.config.ts).
   const splash = renderMask(512, 1.55);
+  const opaque = (size) => compose(renderMask(size), size, { background: BRAND, ink: ACCENT });
   return {
     // iOS: cuadrado opaco (el sistema pone las esquinas).
-    'icon.png': compose(full, SIZE, { background: BRAND, ink: WHITE }),
+    'assets/images/icon.png': compose(full, SIZE, { background: BRAND, ink: ACCENT }),
     // Android adaptativo: la "M" cabe en la zona segura (circulo central del 66 %) sobre el color de fondo
     // que da app.config.ts; la capa monocroma es la misma forma para el tinte del sistema.
-    'android-icon-foreground.png': compose(full, SIZE, { background: null, ink: WHITE }),
-    'android-icon-monochrome.png': compose(full, SIZE, { background: null, ink: WHITE }),
-    'splash-icon.png': compose(splash, 512, { background: null, ink: WHITE }),
+    'assets/images/android-icon-foreground.png': compose(full, SIZE, { background: null, ink: ACCENT }),
+    'assets/images/android-icon-monochrome.png': compose(full, SIZE, { background: null, ink: WHITE }),
+    'assets/images/splash-icon.png': compose(splash, 512, { background: null, ink: ACCENT }),
+    // Web: la misma marca a cada tamano. La "M" ya cabe en la zona segura del icono maskable.
+    'assets/images/favicon.png': opaque(48),
+    'public/apple-touch-icon.png': opaque(180),
+    'public/icon-192.png': opaque(192),
+    'public/icon-512.png': opaque(512),
+    'public/icon-maskable-512.png': opaque(512),
   };
 };
 
 if (require.main === module) {
   for (const [name, png] of Object.entries(buildIcons())) {
-    fs.writeFileSync(path.join(outputDir, name), png);
+    fs.writeFileSync(path.join(rootDir, name), png);
     console.log(`${name}: ${png.length} bytes`);
   }
 }
 
-module.exports = { BRAND, SIZE, buildIcons, renderMask, encodePng, outputDir };
+module.exports = { ACCENT, BRAND, SIZE, buildIcons, renderMask, encodePng, rootDir };
