@@ -2,19 +2,18 @@
 
 [![CI](https://github.com/Jump0ts/mymoney/actions/workflows/ci.yml/badge.svg)](https://github.com/Jump0ts/mymoney/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-![Status: beta](https://img.shields.io/badge/status-beta-orange)
-![Version: 0.6.0 beta](https://img.shields.io/badge/version-0.6.0--beta-orange)
+![Version: 1.0.0](https://img.shields.io/badge/version-1.0.0-brightgreen)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6)
 
 **A personal-finance app built end to end by one developer: React Native + Expo client, Node/Express/PostgreSQL API, automated tests, CI/CD and a hardened production deployment.**
 
 Track income and expenses, see where the money goes, and plan the month in an **Excel-style budget** with recurring lines, group limits and a "whatever is left of my salary" group. It runs in production on a small VPS, serves the web app from the same server, and ships through a pipeline that needs a human approval before anything is deployed.
 
-> **Status: public beta (0.6.0).** The core product is feature-complete, covered by automated tests and running in production. It is a personal tool, not a product: every account is **individual and private**, registration is closed in production, and there is no public demo (see [Run it locally](#run-it-locally) for a seeded demo user). It is not a 1.0: expect rough edges. See the [changelog](./CHANGELOG.md).
+> **Status: 1.0.0.** Covered by automated tests and running in production. It is a personal tool, not a product: every account is **individual and private**, registration is closed in production, and there is no public demo (see [Run it locally](#run-it-locally) for a seeded demo user). See the [changelog](./CHANGELOG.md).
 
 ## Screenshots
 
-The app's interface is in Spanish (it is the author's native language and the only locale so far). Captured from a running build with sample data.
+The app's interface is in Spanish (it is the author's native language and the only locale so far). Captured from a running build with sample data, **before the 1.0 redesign**: colours and layout have changed since.
 
 | Overview | Monthly budget | Group limits and the "remainder" group |
 |:---:|:---:|:---:|
@@ -30,7 +29,7 @@ The app's interface is in Spanish (it is the author's native language and the on
 |---|---|
 | **Full-stack TypeScript** | React Native/Expo client and Express/Prisma API sharing conventions and strict typing; Zod validation on the server, Yup on the forms. One codebase for iOS, Android and web. |
 | **Product & domain design** | A monthly budget modelled as a recurring template plus per-month entries, group limits that reserve money, a group that receives what is left of the salary, refunds, and expenses that can be linked to budget lines — designed from a real spreadsheet workflow. |
-| **Testing** | 800+ client tests (Jest, React Native Testing Library), 300+ API tests (Vitest + supertest against a real PostgreSQL, including tenant-isolation and concurrency tests), and shell tests for the deployment scripts. Every change ships with its own tests. |
+| **Testing** | 1,200+ client tests (Jest, React Native Testing Library), 300+ API tests (Vitest + supertest against a real PostgreSQL, including tenant-isolation and concurrency tests), and shell tests for the deployment scripts. Every change ships with its own tests. |
 | **CI/CD** | GitHub Actions: lint, typecheck, build, tests with coverage, a job that **builds the production Docker image and boots it under the same restrictions as production** (including the web server), and `shellcheck`. Deployments are automatic but gated by a human approval. |
 | **Security** | Per-user data isolation, JWT, Helmet, rate limiting at the proxy, closed registration, a strict Content Security Policy, secret scanning and push protection, supply-chain controls (pinned actions, image digests, provenance attestation). See [Security](#security). |
 | **DevOps** | Docker (non-root, read-only, no capabilities), nginx + Let's Encrypt on a server shared with another app, GHCR, a forced-command SSH deploy key, automatic rollback of the API, daily database backups that are restore-tested. |
@@ -39,8 +38,13 @@ The app's interface is in Spanish (it is the author's native language and the on
 
 ## Features
 
-- **Transactions** — income and expenses with categories; create, edit, delete and paginate; filters by type, category, month and day; search.
-- **Overview** — monthly totals, a category donut chart and monthly bars, with a month picker.
+- **Transactions** — income and expenses with categories; quick entry with its own keypad, favourites and automatic category; filters by type, category, month and day; search in the whole history; swipe to delete with undo.
+- **Overview** — what is left this month and per day, change against last month, spending by category and monthly bars.
+- **Accounts and credit cards** — balances, pots with goals, transfers, and a monthly card bill charged to an account without counting the purchases twice.
+- **Recurring charges** — weekly, monthly or yearly, recorded on their own or after asking, linked to a budget line, an account and a pot, with optional push reminders before the charge.
+- **Phone payments** — Google Wallet payments (Android) and Apple Pay ones (iPhone, through Shortcuts) are proposed as expenses; nothing is recorded without confirming.
+- **Analysis and export** — categories that grow the most, average spending per weekday, CSV export.
+- **App lock** — fingerprint, Face ID or the phone's code (native apps).
 - **Budget (spreadsheet style)**
   - Colour-coded groups (Home, Subscriptions, Food…) with lines you tick as *paid*.
   - A **recurring template** that is copied into every new month, plus one-off lines for a single month.
@@ -49,7 +53,7 @@ The app's interface is in Spanish (it is the author's native language and the on
   - A group that **receives whatever is left of the salary** (treats, surprises): its available amount is the salary minus what every other group has set aside — the limit of a group, or what its lines add up to if that is more.
   - Refunds as negative lines, and reordering of groups and lines with accessible up/down buttons.
 - **Link an expense to a budget line** — when you add an expense, pick the line it pays. The line is marked as paid with the **real amount** (the planned one stays visible underneath), and the amount and description are filled from the line if you left them empty. One expense per line.
-- **Installable web app (PWA)** — the web build can be added to the home screen with its own icon and runs full screen, with light/dark system-bar colours and safe-area support.
+- **Installable web app (PWA)** — the web build can be added to the home screen with its own icon and runs full screen, with light/dark system-bar colours and safe-area support. From 1000 px wide it switches to a desktop layout with a side menu and an editing panel.
 - **Accessibility & theming** — light/dark mode, scalable text, reduced motion, screen-reader support.
 
 ## Tech stack
@@ -84,7 +88,7 @@ flowchart LR
   API --> DB
 ```
 
-The code is organised **by domain** (`transactions`, `categories`, `budgets`, `auth`), not by technical layer. Each domain owns its routes, validation schemas and types on the server, and its types, schemas, hooks and components on the client. Anything shared by two domains lives in the domain that owns the concept, never duplicated.
+The code is organised **by domain** (`transactions`, `categories`, `budgets`, `recurring`, `accounts`, `auth`…), not by technical layer. Each domain owns its routes, validation schemas and types on the server, and its types, schemas, hooks and components on the client. Anything shared by two domains lives in the domain that owns the concept, never duplicated.
 
 ```
 apps/mobile/   Expo app (iOS, Android, web)
@@ -164,7 +168,7 @@ npm run lint --workspace=backend && npm run lint --workspace=apps/mobile
 
 ## Status and roadmap
 
-**Beta (v0.6.0).** The core features are complete and tested; the [changelog](./CHANGELOG.md) lists what each release contains. The web app is live and installable; native iOS and Android builds run in Expo Go (store builds are not published yet). Not built yet: an installable Android APK, automatic payment detection (Android) and multiple accounts/wallets.
+**v1.0.0.** The [changelog](./CHANGELOG.md) lists what each release contains. The web app is live and installable. The native apps are not published in any store: iOS runs in Expo Go, and Android payment detection needs an APK built from this repo. Not planned: anything shared between users.
 
 ## Documentation
 
