@@ -106,17 +106,6 @@ describe('BudgetLineForm', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('un reembolso se puede elegir como tipo de linea', async () => {
-    const { onSubmit } = renderForm();
-
-    fill('Luz Ivan', '50');
-    fireEvent.press(screen.getByLabelText('Reembolso'));
-    fireEvent.press(screen.getByTestId('budget-line-submit'));
-
-    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
-    expect(onSubmit.mock.calls[0][0]).toMatchObject({ lineType: 'REFUND', amount: '50' });
-  });
-
   it('ya no ofrece el tipo limite ni pide categoria', () => {
     renderForm();
 

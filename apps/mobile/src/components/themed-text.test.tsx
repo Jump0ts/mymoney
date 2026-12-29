@@ -1,9 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
-import { Colors } from '@/constants/theme';
+import { StyleSheet } from 'react-native';
 import { DISPLAY_MAX_FONT_SCALE, ThemedText } from './themed-text';
-
-const flatColor = (node: ReturnType<typeof screen.getByText>) =>
-  Object.assign({}, ...[node.props.style].flat().filter(Boolean)).color;
 
 describe('ThemedText', () => {
   it('acota el escalado de los textos grandes (title y subtitle)', () => {
@@ -27,7 +24,7 @@ describe('ThemedText', () => {
         <ThemedText type="small">Pequeno</ThemedText>
       </>,
     );
-    const flat = (text: string) => Object.assign({}, ...[screen.getByText(text).props.style].flat(Infinity).filter(Boolean));
+    const flat = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style);
 
     expect(flat('Titulo').letterSpacing).toBeCloseTo(-0.02 * 48);
     expect(flat('Subtitulo').letterSpacing).toBeCloseTo(-0.02 * 32);
@@ -37,7 +34,7 @@ describe('ThemedText', () => {
 
   it('el subtitulo lleva un interlineado justo (poco mas que su cuerpo)', () => {
     render(<ThemedText type="subtitle">Subtitulo</ThemedText>);
-    const style = Object.assign({}, ...[screen.getByText('Subtitulo').props.style].flat(Infinity).filter(Boolean));
+    const style = StyleSheet.flatten(screen.getByText('Subtitulo').props.style);
 
     expect(style.lineHeight / style.fontSize).toBeLessThan(1.25);
   });
@@ -58,10 +55,9 @@ describe('ThemedText', () => {
     expect(screen.getByText('Fijo').props.maxFontSizeMultiplier).toBe(1);
   });
 
-  it('usa el color primario del tema en linkPrimary aunque no se pase themeColor', () => {
-    render(<ThemedText type="linkPrimary">Enlace</ThemedText>);
+  it('el titulo de pantalla se acota como los demas textos grandes', () => {
+    render(<ThemedText type="heading">Ajustes</ThemedText>);
 
-    const color = flatColor(screen.getByText('Enlace'));
-    expect([Colors.light.primary, Colors.dark.primary]).toContain(color);
+    expect(screen.getByText('Ajustes').props.maxFontSizeMultiplier).toBe(DISPLAY_MAX_FONT_SCALE);
   });
 });

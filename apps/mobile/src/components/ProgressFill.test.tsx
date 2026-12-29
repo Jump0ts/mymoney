@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { Duration, EASE_OUT_CSS } from '@/constants/motion';
@@ -11,7 +12,7 @@ jest.mock('react-native-reanimated', () => {
 });
 
 // Las propiedades de transicion las consume Reanimated y no llegan al View nativo: se leen en el elemento animado.
-const style = () => Object.assign({}, ...[screen.UNSAFE_getByType(Animated.View).props.style].flat(Infinity).filter(Boolean));
+const style = () => StyleSheet.flatten(screen.UNSAFE_getByType(Animated.View).props.style);
 
 describe('ProgressFill', () => {
   beforeEach(() => {

@@ -59,6 +59,9 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:?}
       # Cuenta personal: el registro publico queda cerrado salvo que se abra a proposito.
       REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-false}
+      # Avisos antes de un cobro: opcionales (ver README.md, 3.11).
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
     networks:
       internal: {}
       edge:

@@ -1,55 +1,6 @@
 import { describe, expect, it } from "vitest";
-import request from "supertest";
-import { app, registerUser } from "./helpers.js";
-
-const as = (token: string) => ({
-  get: (url: string) => request(app).get(url).set("Authorization", `Bearer ${token}`),
-  post: (url: string, body: object) => request(app).post(url).set("Authorization", `Bearer ${token}`).send(body),
-  patch: (url: string, body: object) => request(app).patch(url).set("Authorization", `Bearer ${token}`).send(body),
-  del: (url: string) => request(app).delete(url).set("Authorization", `Bearer ${token}`),
-});
-
-const YEAR = 2026;
-const MONTH = 10;
-const OCCURRED_AT = "2026-10-12T10:00:00.000Z";
-
-const setup = async () => {
-  const { res } = await registerUser();
-  const token = res.body.token as string;
-  const categories = (await as(token).get("/api/categories")).body.categories as { id: string; type: string }[];
-  const expenseCategory = categories.find((c) => c.type === "EXPENSE")!;
-  const incomeCategory = categories.find((c) => c.type === "INCOME")!;
-  const group = (await as(token).post("/api/budgets/groups", { name: "Hogar" })).body.group as { id: string };
-  return { token, expenseCategory, incomeCategory, group };
-};
-
-type Ctx = Awaited<ReturnType<typeof setup>>;
-
-const createEntry = async ({ token, group }: Ctx, name: string, amount: number) => {
-  const res = await as(token).post(`/api/budgets/months/${YEAR}/${MONTH}/entries`, {
-    groupId: group.id,
-    name,
-    amount,
-  });
-  return res.body.entry as { id: string };
-};
-
-const createExpense = (ctx: Ctx, extra: object = {}, amount = 62.3) =>
-  as(ctx.token).post("/api/transactions", {
-    categoryId: ctx.expenseCategory.id,
-    type: "EXPENSE",
-    amount,
-    occurredAt: OCCURRED_AT,
-    ...extra,
-  });
-
-type MonthEntry = { id: string; paid: boolean; amount: string; transaction: { id: string; amount: string } | null };
-
-const getEntry = async ({ token }: Ctx, id: string) => {
-  const res = await as(token).get(`/api/budgets/months/${YEAR}/${MONTH}`);
-  const entries = (res.body.groups as { entries: MonthEntry[] }[]).flatMap((group) => group.entries);
-  return entries.find((entry) => entry.id === id)!;
-};
+import { as } from "./helpers.js";
+import { OCCURRED_AT, createEntry, createExpense, getEntry, setup } from "./budgetLinks.js";
 
 describe("enlazar un gasto con una linea del presupuesto", () => {
   it("al crear un gasto enlazado, la linea queda pagada y devuelve el importe real", async () => {

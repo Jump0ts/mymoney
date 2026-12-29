@@ -1,68 +1,11 @@
 import { describe, expect, it } from "vitest";
-import request from "supertest";
-import { app, registerUser } from "./helpers.js";
-
-const as = (token: string) => ({
-  get: (url: string) => request(app).get(url).set("Authorization", `Bearer ${token}`),
-  post: (url: string, body: object) => request(app).post(url).set("Authorization", `Bearer ${token}`).send(body),
-  patch: (url: string, body: object) => request(app).patch(url).set("Authorization", `Bearer ${token}`).send(body),
-  del: (url: string) => request(app).delete(url).set("Authorization", `Bearer ${token}`),
-});
-
-const YEAR = 2026;
-const MONTH = 10;
-const OCCURRED_AT = "2026-10-12T10:00:00.000Z";
+import { as } from "./helpers.js";
+import { type Ctx, MONTH, OCCURRED_AT, YEAR, createEntry, createExpense, getEntries, getEntry, setup } from "./budgetLinks.js";
 
 // Un reembolso es un GASTO de importe negativo en la categoria del gasto que compensa (lo que te devuelve otra persona,
 // por ejemplo la mitad de una cena): resta de esa categoria en los resumenes y no cuenta como ingreso. En el presupuesto
 // cubre una linea de reembolso (importe negativo), igual que un gasto paga una linea de gasto.
-const setup = async () => {
-  const { res } = await registerUser();
-  const token = res.body.token as string;
-  const categories = (await as(token).get("/api/categories")).body.categories as { id: string; type: string }[];
-  const expenseCategory = categories.find((c) => c.type === "EXPENSE")!;
-  const incomeCategory = categories.find((c) => c.type === "INCOME")!;
-  const group = (await as(token).post("/api/budgets/groups", { name: "Hogar" })).body.group as { id: string };
-  return { token, expenseCategory, incomeCategory, group };
-};
-
-type Ctx = Awaited<ReturnType<typeof setup>>;
-
-const createEntry = async ({ token, group }: Ctx, name: string, amount: number) => {
-  const res = await as(token).post(`/api/budgets/months/${YEAR}/${MONTH}/entries`, {
-    groupId: group.id,
-    name,
-    amount,
-  });
-  return res.body.entry as { id: string };
-};
-
-const createExpense = (ctx: Ctx, extra: object = {}, amount = 40) =>
-  as(ctx.token).post("/api/transactions", {
-    categoryId: ctx.expenseCategory.id,
-    type: "EXPENSE",
-    amount,
-    occurredAt: OCCURRED_AT,
-    ...extra,
-  });
-
 const createRefund = (ctx: Ctx, extra: object = {}, amount = 20) => createExpense(ctx, extra, -amount);
-
-type MonthEntry = {
-  id: string;
-  name: string;
-  paid: boolean;
-  amount: string;
-  fromTransaction: boolean;
-  transactions: { id: string; amount: string }[];
-};
-
-const getEntries = async ({ token }: Ctx) => {
-  const res = await as(token).get(`/api/budgets/months/${YEAR}/${MONTH}`);
-  return (res.body.groups as { entries: MonthEntry[] }[]).flatMap((group) => group.entries);
-};
-
-const getEntry = async (ctx: Ctx, id: string) => (await getEntries(ctx)).find((entry) => entry.id === id)!;
 
 describe("un reembolso es un gasto de importe negativo", () => {
   it("se crea y se lista como un gasto con importe negativo", async () => {
@@ -371,20 +314,6 @@ describe("reembolso nuevo en un grupo (la cena de 50 con 25 de vuelta)", () => {
     expect(res.body.transaction.budgetEntry).toBeNull();
     expect(await getEntries(ctx)).toEqual([]);
   });
-
-  it("un ingreso sigue sin poder salir de un grupo", async () => {
-    const ctx = await setup();
-
-    const res = await as(ctx.token).post("/api/transactions", {
-      categoryId: ctx.incomeCategory.id,
-      type: "INCOME",
-      amount: 20,
-      occurredAt: OCCURRED_AT,
-      budgetGroupId: ctx.group.id,
-    });
-
-    expect(res.status).toBe(400);
-  });
 });
 
 describe("la linea de reembolso con un reembolso enlazado", () => {
@@ -413,15 +342,5 @@ describe("la linea de reembolso con un reembolso enlazado", () => {
 
     expect(toExpense.status).toBe(200);
     expect(back.status).toBe(200);
-  });
-
-  it("una linea de gasto con su gasto sigue sin poder pasar a reembolso", async () => {
-    const ctx = await setup();
-    const bill = await createEntry(ctx, "Internet", 40);
-    await createExpense(ctx, { budgetEntryId: bill.id });
-
-    const res = await as(ctx.token).patch(`/api/budgets/entries/${bill.id}`, { amount: -40 });
-
-    expect(res.status).toBe(400);
   });
 });

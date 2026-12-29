@@ -1,7 +1,9 @@
 import { View } from 'react-native';
 import { AnimatedPressable } from './AnimatedPressable';
 import { ThemedText } from './themed-text';
+import { DISABLED_OPACITY } from '@/constants/layout';
 import { useTheme } from '@/hooks/use-theme';
+import { parseMonthKey } from '@/utils/date';
 import { formatMonthLabel, formatMonthYearLabel } from '@/utils/format';
 import type { MonthBreakdown } from '@/features/transactions/transactions.types';
 import { styles } from './MonthlyBarChart.styles';
@@ -49,14 +51,14 @@ export const MonthlyBarChart = ({ data, height = 140, selectedMonth, onSelectMon
                 testID={`monthly-bar-income-${row.month}`}
                 style={[
                   styles.bar,
-                  { height: `${(row.income / max) * 100}%`, backgroundColor: theme.income, opacity: dimmed ? 0.4 : 1 },
+                  { height: `${(row.income / max) * 100}%`, backgroundColor: theme.income, opacity: dimmed ? DISABLED_OPACITY : 1 },
                 ]}
               />
               <View
                 testID={`monthly-bar-expense-${row.month}`}
                 style={[
                   styles.bar,
-                  { height: `${(row.expense / max) * 100}%`, backgroundColor: theme.expense, opacity: dimmed ? 0.4 : 1 },
+                  { height: `${(row.expense / max) * 100}%`, backgroundColor: theme.expense, opacity: dimmed ? DISABLED_OPACITY : 1 },
                 ]}
               />
             </View>
@@ -77,13 +79,13 @@ export const MonthlyBarChart = ({ data, height = 140, selectedMonth, onSelectMon
           );
         }
 
-        const [year, monthNumber] = row.month.split('-').map(Number);
+        const { year, month } = parseMonthKey(row.month);
         return (
           <AnimatedPressable
             key={row.month}
             testID={`month-bar-${row.month}`}
             accessibilityRole="button"
-            accessibilityLabel={formatMonthYearLabel(year, monthNumber)}
+            accessibilityLabel={formatMonthYearLabel(year, month)}
             accessibilityState={{ selected: row.month === selectedMonth }}
             onPress={() => onSelectMonth(row.month)}
             style={styles.column}>

@@ -2,10 +2,13 @@ import {
   addMonths,
   compareYearMonth,
   formatDateKey,
+  formatMonthKey,
   getCurrentYearMonth,
   getDayRange,
   getMonthRange,
   parseDateKey,
+  parseMonthKey,
+  toYearMonth,
 } from './date';
 
 describe('getCurrentYearMonth', () => {
@@ -105,5 +108,20 @@ describe('parseDateKey', () => {
   it('rechaza dias que no existen en vez de saltar al mes siguiente', () => {
     expect(parseDateKey('2026-02-30')).toBeUndefined();
     expect(parseDateKey('2026-13-01')).toBeUndefined();
+  });
+});
+
+describe('formatMonthKey y parseMonthKey', () => {
+  it('van y vuelven, con el mes a dos cifras', () => {
+    expect(formatMonthKey({ year: 2026, month: 3 })).toBe('2026-03');
+    expect(parseMonthKey('2026-03')).toEqual({ year: 2026, month: 3 });
+  });
+
+  it('parseMonthKey admite una fecha entera', () => {
+    expect(parseMonthKey('2026-12-31')).toEqual({ year: 2026, month: 12 });
+  });
+
+  it('toYearMonth cuenta los meses desde 1', () => {
+    expect(toYearMonth(new Date(2026, 0, 31))).toEqual({ year: 2026, month: 1 });
   });
 });

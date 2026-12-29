@@ -5,10 +5,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 
-const { BRAND, SIZE, buildIcons, renderMask, outputDir } = require('./generate-icons');
+const { ACCENT, BRAND, SIZE, buildIcons, renderMask, rootDir } = require('./generate-icons');
 const appConfig = require('../app.config').default;
+const { Colors } = require('../src/constants/theme');
 
-const readIcon = (name) => fs.readFileSync(path.join(outputDir, name));
+const readFile = (file) => fs.readFileSync(path.join(rootDir, file));
+const readIcon = (name) => readFile(`assets/images/${name}`);
 
 /** Decodifica los PNG que escribe el generador (8 bits, sin entrelazado, filtro 0): { width, channels, pixels }. */
 const decodePng = (bytes) => {
@@ -33,13 +35,21 @@ const pixelAt = ({ width, channels, pixels }, x, y) => Array.from(pixels.subarra
 
 const hex = ({ r, g, b }) => `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 
-describe('iconos nativos', () => {
+describe('iconos', () => {
   const generated = buildIcons();
 
   it('los PNG del repositorio son exactamente la salida del generador (si cambia, `npm run icons`)', () => {
     for (const [name, png] of Object.entries(generated)) {
-      expect(readIcon(name).equals(png)).toBe(true);
+      expect(readFile(name).equals(png)).toBe(true);
     }
+  });
+
+  it('usa la tinta y la lima del tema, y web-icon.svg tambien', () => {
+    expect(hex(BRAND)).toBe(Colors.light.hero.toLowerCase());
+    expect(hex(ACCENT)).toBe(Colors.light.accent.toLowerCase());
+    const svg = readIcon('web-icon.svg').toString('utf8').toLowerCase();
+    expect(svg).toContain(`fill="${hex(BRAND)}"`);
+    expect(svg).toContain(`stroke="${hex(ACCENT)}"`);
   });
 
   it('la salida es determinista', () => {
@@ -54,23 +64,26 @@ describe('iconos nativos', () => {
       expect(icon.channels).toBe(3);
     });
 
-    it('es la "M" blanca sobre el indigo de la marca', () => {
+    it('es la "M" lima sobre la tinta de la marca', () => {
       expect(pixelAt(icon, 5, 5)).toEqual([BRAND.r, BRAND.g, BRAND.b]);
       expect(pixelAt(icon, 1018, 1018)).toEqual([BRAND.r, BRAND.g, BRAND.b]);
       // Centro del palo izquierdo de la "M" (x=300 en el lienzo de 1024).
-      expect(pixelAt(icon, 300, 500)).toEqual([255, 255, 255]);
+      expect(pixelAt(icon, 300, 500)).toEqual([ACCENT.r, ACCENT.g, ACCENT.b]);
       // El hueco entre los palos sigue siendo del color de fondo.
       expect(pixelAt(icon, 512, 380)).toEqual([BRAND.r, BRAND.g, BRAND.b]);
     });
   });
 
   describe('capas de Android', () => {
-    it.each(['android-icon-foreground.png', 'android-icon-monochrome.png'])('%s es 1024x1024 con transparencia', (name) => {
+    it.each([
+      ['android-icon-foreground.png', [ACCENT.r, ACCENT.g, ACCENT.b, 255]],
+      ['android-icon-monochrome.png', [255, 255, 255, 255]],
+    ])('%s es 1024x1024 con transparencia', (name, ink) => {
       const layer = decodePng(readIcon(name));
       expect(layer.width).toBe(1024);
       expect(layer.channels).toBe(4);
       expect(pixelAt(layer, 5, 5)[3]).toBe(0); // la esquina no pinta nada
-      expect(pixelAt(layer, 300, 500)).toEqual([255, 255, 255, 255]); // el palo de la "M"
+      expect(pixelAt(layer, 300, 500)).toEqual(ink); // el palo de la "M"
     });
 
     it('la "M" cabe en la zona segura de los iconos adaptativos (circulo central del 66 %)', () => {
@@ -90,18 +103,18 @@ describe('iconos nativos', () => {
   describe('splash-icon.png', () => {
     const splash = decodePng(readIcon('splash-icon.png'));
 
-    it('es cuadrado, blanco y con transparencia (va sobre el fondo de la splash)', () => {
+    it('es cuadrado, lima y con transparencia (va sobre el fondo de la splash)', () => {
       expect(splash.channels).toBe(4);
       expect(pixelAt(splash, 2, 2)[3]).toBe(0);
       let opaque = 0;
-      let notWhite = 0;
+      let notAccent = 0;
       for (let i = 0; i < splash.width * splash.width; i += 1) {
         if (splash.pixels[i * 4 + 3] !== 255) continue;
         opaque += 1;
-        if (splash.pixels[i * 4] !== 255 || splash.pixels[i * 4 + 1] !== 255 || splash.pixels[i * 4 + 2] !== 255) notWhite += 1;
+        if (splash.pixels[i * 4] !== ACCENT.r || splash.pixels[i * 4 + 1] !== ACCENT.g || splash.pixels[i * 4 + 2] !== ACCENT.b) notAccent += 1;
       }
       expect(opaque).toBeGreaterThan(1000);
-      expect(notWhite).toBe(0);
+      expect(notAccent).toBe(0);
     });
 
     it('la marca ocupa la mayor parte del lienzo (su ancho en pantalla lo fija app.config.ts)', () => {
@@ -135,7 +148,7 @@ describe('app.config.ts y los iconos', () => {
     expect(exists(splash.image)).toBe(true);
   });
 
-  it('el fondo del icono adaptativo y de la splash es el indigo de la marca', () => {
+  it('el fondo del icono adaptativo y de la splash es la tinta de la marca', () => {
     const splash = appConfig.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === 'expo-splash-screen')[1];
     expect(appConfig.android.adaptiveIcon.backgroundColor.toLowerCase()).toBe(hex(BRAND));
     expect(splash.backgroundColor.toLowerCase()).toBe(hex(BRAND));
@@ -143,6 +156,6 @@ describe('app.config.ts y los iconos', () => {
 
   it('no queda la capa de fondo de imagen del icono por defecto', () => {
     expect(appConfig.android.adaptiveIcon.backgroundImage).toBeUndefined();
-    expect(fs.existsSync(path.join(outputDir, 'android-icon-background.png'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, 'assets/images/android-icon-background.png'))).toBe(false);
   });
 });

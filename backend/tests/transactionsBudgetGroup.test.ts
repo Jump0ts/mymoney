@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
-import request from "supertest";
 import { prisma } from "../src/prisma.js";
-import { app, registerUser } from "./helpers.js";
-
-const as = (token: string) => ({
-  get: (url: string) => request(app).get(url).set("Authorization", `Bearer ${token}`),
-  post: (url: string, body: object) => request(app).post(url).set("Authorization", `Bearer ${token}`).send(body),
-  patch: (url: string, body: object) => request(app).patch(url).set("Authorization", `Bearer ${token}`).send(body),
-  del: (url: string) => request(app).delete(url).set("Authorization", `Bearer ${token}`),
-});
+import { as, registerUser } from "./helpers.js";
 
 const YEAR = 2026;
 const MONTH = 10;

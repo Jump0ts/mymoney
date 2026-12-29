@@ -14,7 +14,8 @@ export const Button = ({ label, variant = 'primary', loading, disabled, ...props
   const theme = useTheme();
 
   const backgroundColor =
-    variant === 'primary' ? theme.primary : variant === 'danger' ? theme.danger : theme.backgroundSelected;
+    variant === 'primary' ? theme.primary : variant === 'danger' ? theme.danger : 'transparent';
+  // primaryText vale tambien para el rojo de peligro: claro sobre #C9252B y tinta sobre el rojo vivo del modo oscuro.
   const textColor = variant === 'secondary' ? theme.text : theme.primaryText;
 
   return (
@@ -23,12 +24,16 @@ export const Button = ({ label, variant = 'primary', loading, disabled, ...props
       accessibilityLabel={label}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       disabled={disabled || loading}
-      style={[styles.base, { backgroundColor, opacity: disabled || loading ? 0.7 : 1 }]}
+      style={[
+        styles.base,
+        variant === 'secondary' && [styles.outline, { borderColor: theme.text }],
+        { backgroundColor, opacity: disabled || loading ? 0.7 : 1 },
+      ]}
       {...props}>
       {loading ? (
         <ActivityIndicator color={textColor} />
       ) : (
-        <ThemedText style={{ color: textColor }} type="smallBold">
+        <ThemedText style={[styles.label, { color: textColor }]}>
           {label}
         </ThemedText>
       )}

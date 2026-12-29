@@ -1,4 +1,4 @@
-import { DEFAULT_APP_NAME, pageTitle } from './documentTitle';
+import { DEFAULT_APP_NAME, pageTitle, sectionTitle } from './documentTitle';
 
 describe('pageTitle', () => {
   it.each([
@@ -6,6 +6,12 @@ describe('pageTitle', () => {
     ['/transactions', 'Movimientos · MyMoney'],
     ['/budgets', 'Presupuesto · MyMoney'],
     ['/categories', 'Categorías · MyMoney'],
+    ['/analysis', 'Análisis · MyMoney'],
+    ['/recurring', 'Recurrentes · MyMoney'],
+    ['/recurring-form', 'Recurrente · MyMoney'],
+    ['/accounts', 'Cuentas · MyMoney'],
+    ['/account-form', 'Cuenta · MyMoney'],
+    ['/transfer-form', 'Traspaso · MyMoney'],
     ['/settings', 'Ajustes · MyMoney'],
     ['/login', 'Iniciar sesión · MyMoney'],
     ['/register', 'Crear cuenta · MyMoney'],
@@ -51,5 +57,13 @@ describe('pageTitle', () => {
 
   it('el nombre por defecto es el de la app', () => {
     expect(DEFAULT_APP_NAME).toBe('MyMoney');
+  });
+});
+
+describe('sectionTitle', () => {
+  it('da el nombre de la pantalla sin el de la app, tambien para un patron de ruta', () => {
+    expect(sectionTitle('/edit-transaction/[id]')).toBe('Editar movimiento');
+    expect(sectionTitle('/pay-entry', { envelope: '1' })).toBe('Añadir gasto');
+    expect(sectionTitle('/no-existe')).toBeUndefined();
   });
 });

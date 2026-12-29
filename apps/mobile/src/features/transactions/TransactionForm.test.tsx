@@ -1,7 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useBudgetMonth } from '@/features/budgets/useBudgets';
 import { TransactionForm } from './TransactionForm';
 import type { AddTransactionFormValues } from './transactions.schema';
+
+jest.mock('@/hooks/useIsDesktop', () => ({ useIsDesktop: jest.fn(() => false) }));
 
 const mockCategories = [
   { id: 'cat-exp-1', name: 'Alimentación', icon: 'shopping-cart', color: '#E67E22', type: 'EXPENSE' },
@@ -62,9 +65,30 @@ jest.mock('@/features/budgets/useBudgets', () => ({
   useBudgetMonth: jest.fn(() => mockBudgetState),
 }));
 
+const mockSuggestions: Record<string, string> = { 'EXPENSE Renfe': 'cat-exp-2', 'EXPENSE Mercadona': 'cat-exp-1', 'INCOME Renfe': 'cat-inc-1' };
+jest.mock('./useTransactions', () => ({
+  useSuggestedCategory: (type: string, description: string, enabled: boolean) =>
+    (enabled && mockSuggestions[`${type} ${description}`]) || null,
+}));
+
+let mockAccounts: { id: string; name: string; color: string; parentId: string | null; isMain: boolean; balanceDate: string; isPayment?: boolean }[] = [];
+jest.mock('@/features/accounts/useAccounts', () => ({ useAccounts: () => ({ data: { accounts: mockAccounts } }) }));
+
 const noop = () => {};
 
 describe('TransactionForm', () => {
+  it('en escritorio no muestra el teclado de pantalla', () => {
+    const form = <TransactionForm submitLabel="Guardar" isSubmitting={false} submitError={null} onSubmit={noop} />;
+    render(form);
+    expect(screen.getByLabelText('7')).toBeTruthy();
+
+    jest.mocked(useIsDesktop).mockReturnValue(true);
+    screen.rerender(<TransactionForm submitLabel="Guardar " isSubmitting={false} submitError={null} onSubmit={noop} />);
+
+    expect(screen.queryByLabelText('7')).toBeNull();
+    jest.mocked(useIsDesktop).mockReturnValue(false);
+  });
+
   it('solo muestra las categorías del tipo seleccionado', () => {
     render(
       <TransactionForm submitLabel="Guardar" isSubmitting={false} submitError={null} onSubmit={noop} />,
@@ -202,6 +226,134 @@ describe('TransactionForm', () => {
 
       // Si la fecha se hubiese aceptado, el panel del calendario se habria cerrado.
       expect(screen.getByTestId('calendar-day-2026-06-20')).toBeTruthy();
+    });
+  });
+});
+
+describe('TransactionForm - alta rapida', () => {
+  const renderNew = (props: Partial<React.ComponentProps<typeof TransactionForm>> = {}) => {
+    const onSubmit = jest.fn();
+    render(<TransactionForm isSubmitting={false} submitError={null} onSubmit={onSubmit} {...props} />);
+    return { onSubmit };
+  };
+  const press = (...keys: string[]) => keys.forEach((key) => fireEvent.press(screen.getByTestId(`amount-key-${key}`)));
+
+  it('el importe se teclea en centimos con el teclado propio y se envia como numero', async () => {
+    const { onSubmit } = renderNew();
+
+    press('1', '2', '8', '5', 'back', '0');
+    expect(screen.getByDisplayValue('12,80')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('category-chip-cat-exp-1'));
+    fireEvent.press(screen.getByTestId('transaction-submit'));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0].amount).toBe(12.8);
+  });
+
+  it('el teclado del sistema no sale en el importe', () => {
+    renderNew();
+
+    expect(screen.getByTestId('transaction-amount-input').props.inputMode).toBe('none');
+  });
+
+  it('el teclado propio se aparta al escribir la descripcion y vuelve al terminar o al tocar el importe', () => {
+    renderNew();
+    const descriptionInput = screen.getByPlaceholderText('Descripción (opcional)');
+
+    fireEvent(descriptionInput, 'focus');
+    expect(screen.queryByTestId('amount-key-1')).toBeNull();
+    fireEvent(descriptionInput, 'blur');
+    expect(screen.getByTestId('amount-key-1')).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId('budget-link-toggle'));
+    expect(screen.queryByTestId('amount-key-1')).toBeNull();
+    fireEvent(screen.getByTestId('transaction-amount-input'), 'pressIn');
+    expect(screen.getByTestId('amount-key-1')).toBeTruthy();
+  });
+
+  it('tras intentar guardar, cada aviso se quita al corregir lo suyo', async () => {
+    renderNew();
+    fireEvent.press(screen.getByTestId('transaction-submit'));
+    await waitFor(() => expect(screen.getByText('El importe es obligatorio')).toBeTruthy());
+
+    press('5');
+    await waitFor(() => expect(screen.queryByText('El importe es obligatorio')).toBeNull());
+    expect(screen.getByText('Elige una categoría')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('category-chip-cat-exp-1'));
+
+    await waitFor(() => expect(screen.queryByText('Elige una categoría')).toBeNull());
+  });
+
+  it('sin texto propio, el boton dice lo que se guarda', () => {
+    renderNew();
+    expect(screen.getByText('Guardar gasto')).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId('transaction-type-REFUND'));
+
+    expect(screen.getByText('Guardar reembolso')).toBeTruthy();
+  });
+
+  it('"Ayer" elige el dia anterior sin abrir el calendario', async () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 0, 1, 9, 0, 0));
+    try {
+      const { onSubmit } = renderNew();
+      expect(screen.getByLabelText('Hoy').props.accessibilityState).toMatchObject({ selected: true });
+
+      press('5', '00');
+      fireEvent.press(screen.getByTestId('category-chip-cat-exp-1'));
+      fireEvent.press(screen.getByLabelText('Ayer'));
+      fireEvent.press(screen.getByTestId('transaction-submit'));
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+      expect(onSubmit.mock.calls[0][0].occurredAt).toEqual(new Date(2025, 11, 31, 12));
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('las categorias recientes van primero', () => {
+    renderNew({ recentCategoryIds: ['cat-inc-1', 'cat-exp-2'] });
+
+    expect(screen.getAllByTestId(/^category-chip-/).map((chip) => chip.props.testID)).toEqual([
+      'category-chip-cat-exp-2',
+      'category-chip-cat-exp-1',
+    ]);
+  });
+
+  describe('favoritos', () => {
+    it('guarda lo escrito como favorito, sin enviar el movimiento', async () => {
+      const onSave = jest.fn();
+      const { onSubmit } = renderNew({ favorite: { isSaved: () => false, onSave } });
+
+      press('1', '8', '0');
+      fireEvent.press(screen.getByTestId('category-chip-cat-exp-1'));
+      fireEvent.press(screen.getByLabelText('Guardar como favorito'));
+
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+      expect(onSave.mock.calls[0][0]).toMatchObject({ amount: 1.8, categoryId: 'cat-exp-1' });
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('sin importe ni categoria no guarda nada y dice lo que falta', async () => {
+      const onSave = jest.fn();
+      renderNew({ favorite: { isSaved: () => false, onSave } });
+
+      fireEvent.press(screen.getByLabelText('Guardar como favorito'));
+
+      await waitFor(() => expect(screen.getByText('Elige una categoría')).toBeTruthy());
+      expect(onSave).not.toHaveBeenCalled();
+    });
+
+    it('si ya esta guardado lo dice, y en un reembolso o al editar no se ofrece', () => {
+      renderNew({ favorite: { isSaved: () => true, onSave: noop } });
+      expect(screen.getByLabelText('Ya está en favoritos')).toBeTruthy();
+
+      fireEvent.press(screen.getByTestId('transaction-type-REFUND'));
+      expect(screen.queryByTestId('transaction-favorite')).toBeNull();
+      screen.unmount();
+
+      renderNew();
+      expect(screen.queryByTestId('transaction-favorite')).toBeNull();
     });
   });
 });
@@ -442,17 +594,6 @@ describe('TransactionForm - enlace con el presupuesto', () => {
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(submittedValues(onSubmit)).toMatchObject({ type: 'INCOME', refund: false, budgetEntryId: null, categoryId: 'cat-inc-1' });
-  });
-
-  it('el campo de la fecha solo se muestra: el toque lo recibe el boton que lo envuelve', () => {
-    renderForm();
-
-    const input = screen.getByTestId('transaction-date-input', { hidden: true });
-    const style = Object.assign({}, ...[input.props.style].flat(Infinity).filter(Boolean));
-
-    expect(style.pointerEvents).toBe('none');
-    expect(input.props.pointerEvents).toBeUndefined();
-    expect(input.props.editable).toBe(false);
   });
 
   it('consulta el presupuesto del mes del gasto', () => {
@@ -1024,6 +1165,126 @@ describe('TransactionForm - gasto nuevo en un grupo del presupuesto', () => {
 
       expect(screen.getByTestId('transaction-amount-input').props.value).toBe('');
       expect(screen.getByText('Nuevo gasto en Deseos')).toBeTruthy();
+    });
+  });
+
+  describe('categoría de la última vez', () => {
+    const show = (props: Partial<React.ComponentProps<typeof TransactionForm>> = {}) =>
+      render(<TransactionForm suggestCategory isSubmitting={false} submitError={null} onSubmit={noop} {...props} />);
+    const describeAs = (text: string) => fireEvent.changeText(screen.getByPlaceholderText('Descripción (opcional)'), text);
+    const isPicked = (name: string) => screen.getByRole('radio', { name }).props.accessibilityState.selected;
+    const hint = () => screen.queryByText('Transporte, como la última vez con esta descripción.');
+
+    it('se elige sola al escribir la descripción y se quita si cambia', () => {
+      show();
+      describeAs('Renfe');
+      expect(isPicked('Transporte')).toBe(true);
+      expect(hint()).toBeTruthy();
+      describeAs('Renfe Cafetería');
+      expect(isPicked('Transporte')).toBe(false);
+      expect(hint()).toBeNull();
+      describeAs('Mercadona');
+      expect(isPicked('Alimentación')).toBe(true);
+    });
+
+    it('no cambia la que se elige a mano', () => {
+      show();
+      describeAs('Renfe');
+      fireEvent.press(screen.getByLabelText('Alimentación'));
+      expect(hint()).toBeNull();
+      describeAs('Renfe ');
+      describeAs('Renfe');
+      expect(isPicked('Alimentación')).toBe(true);
+      expect(isPicked('Transporte')).toBe(false);
+    });
+
+    it('al pasar a ingreso propone la de los ingresos', () => {
+      show();
+      describeAs('Renfe');
+      fireEvent.press(screen.getByTestId('transaction-type-INCOME'));
+      expect(isPicked('Nómina')).toBe(true);
+    });
+
+    it('un pago detectado ya sale con ella y se guarda sin tocar nada', async () => {
+      const onSubmit = jest.fn();
+      show({
+        onSubmit,
+        defaultValues: { type: 'EXPENSE', categoryId: '', amount: 20, description: 'Renfe', occurredAt: new Date(), budgetEntryId: null },
+      });
+      fireEvent.press(screen.getByTestId('transaction-submit'));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      expect(onSubmit.mock.calls[0][0].categoryId).toBe('cat-exp-2');
+    });
+
+    it('al editar no toca la categoría', () => {
+      show({
+        suggestCategory: false,
+        defaultValues: { type: 'EXPENSE', categoryId: 'cat-exp-1', amount: 20, description: 'Renfe', occurredAt: new Date(), budgetEntryId: null },
+      });
+      expect(isPicked('Alimentación')).toBe(true);
+    });
+  });
+
+  describe('cuenta', () => {
+    const account = (id: string, over = {}) => ({ id, name: id, color: '#3E7A1E', parentId: null, isMain: false, balanceDate: '2026-01-01', ...over });
+    const isPicked = (name: string) => screen.getByRole('radio', { name }).props.accessibilityState.selected;
+    const show = (over: object = {}, onSubmit = jest.fn()) => {
+      const defaultValues = { type: 'EXPENSE' as const, categoryId: 'cat-exp-1', amount: 20, description: '', occurredAt: new Date(2026, 4, 5, 12), ...over };
+      render(<TransactionForm defaultValues={defaultValues} isSubmitting={false} submitError={null} onSubmit={onSubmit} />);
+      return onSubmit;
+    };
+    const submitted = async (onSubmit: jest.Mock) => {
+      fireEvent.press(screen.getByTestId('transaction-submit'));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      return onSubmit.mock.calls[0][0].accountId;
+    };
+    beforeEach(() => {
+      mockAccounts = [account('ING'), account('BBVA', { isMain: true }), account('Fijos', { parentId: 'BBVA' })];
+    });
+    afterEach(() => {
+      mockAccounts = [];
+    });
+
+    it('con una sola no pregunta', () => {
+      mockAccounts = [account('BBVA', { isMain: true }), account('Fijos', { parentId: 'BBVA' })];
+      show();
+      expect(screen.queryByLabelText('Cuenta')).toBeNull();
+    });
+
+    it('viene puesta la principal, que la decide el servidor, y no ofrece apartados', async () => {
+      const onSubmit = show();
+      expect(isPicked('BBVA')).toBe(true);
+      expect(screen.queryByRole('radio', { name: 'Fijos' })).toBeNull();
+      expect(await submitted(onSubmit)).toBeUndefined();
+    });
+
+    it.each([
+      ['ING', 'ING'],
+      ['Ninguna', null],
+    ])('elegir %s se guarda', async (name, expected) => {
+      const onSubmit = show();
+      fireEvent.press(screen.getByRole('radio', { name }));
+      expect(isPicked(name)).toBe(true);
+      expect(await submitted(onSubmit)).toBe(expected);
+    });
+
+    it('un pago del movil viene con la suya puesta', () => {
+      mockAccounts = [account('BBVA', { isMain: true }), account('Visa', { isPayment: true })];
+      const defaultValues = { type: 'EXPENSE' as const, categoryId: '', amount: 20, description: '', occurredAt: new Date(2026, 4, 5, 12) };
+      render(<TransactionForm isPayment defaultValues={defaultValues} isSubmitting={false} submitError={null} onSubmit={jest.fn()} />);
+      expect(isPicked('Visa')).toBe(true);
+    });
+
+    it('un gasto anterior al saldo no va a ninguna, y dice por que', () => {
+      show({ occurredAt: new Date(2025, 11, 31, 12) });
+      expect(isPicked('Ninguna')).toBe(true);
+      expect(screen.getByText(/ya está contado en él/)).toBeTruthy();
+    });
+
+    it('al editar sale la que tenia', () => {
+      show({ accountId: null });
+      expect(isPicked('Ninguna')).toBe(true);
+      expect(screen.queryByText(/ya está contado en él/)).toBeNull();
     });
   });
 });

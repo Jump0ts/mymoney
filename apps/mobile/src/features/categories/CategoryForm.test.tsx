@@ -5,17 +5,14 @@ import { notify } from '@/utils/alert';
 import { CategoryForm } from './CategoryForm';
 import type { Category } from './categories.types';
 
-let mockSavedColors: { id: string; hex: string; createdAt: string }[] = [];
-const mockSaveColor = jest.fn();
 const mockCreateCategory = jest.fn();
 const mockUpdateCategory = jest.fn();
 let mockUpdating = false;
 
-jest.mock('@/features/colors/useColors', () => ({
-  useSavedColors: () => ({ data: mockSavedColors }),
-  useSaveColor: () => ({ mutate: mockSaveColor }),
-  useRemoveColor: () => ({ mutate: jest.fn(), isPending: false }),
-}));
+jest.mock('@/features/colors/useColors');
+const { mockSaveColor, mockSavedColors } = jest.requireMock<typeof import('@/features/colors/__mocks__/useColors')>(
+  '@/features/colors/useColors',
+);
 
 jest.mock('./useCategories', () => ({
   useCreateCategory: () => ({ mutate: mockCreateCategory, isPending: false }),
@@ -25,7 +22,7 @@ jest.mock('./useCategories', () => ({
 jest.mock('@/utils/alert', () => ({ notify: jest.fn() }));
 
 beforeEach(() => {
-  mockSavedColors = [];
+  mockSavedColors.length = 0;
   mockUpdating = false;
   mockSaveColor.mockClear();
   mockCreateCategory.mockClear();
@@ -83,6 +80,17 @@ describe('CategoryForm (crear)', () => {
     expect(mockUpdateCategory).not.toHaveBeenCalled();
   });
 
+  it('crea la categoria con el icono elegido', async () => {
+    render(<CategoryForm onDone={jest.fn()} />);
+
+    fireEvent.changeText(nameInput(), 'Pruebas');
+    fireEvent.press(screen.getByLabelText('Café'));
+    submit();
+
+    await waitFor(() => expect(mockCreateCategory).toHaveBeenCalledTimes(1));
+    expect(mockCreateCategory.mock.calls[0][0]).toMatchObject({ icon: 'coffee' });
+  });
+
   it('con el nombre vacio avisa y no crea nada', async () => {
     render(<CategoryForm onDone={jest.fn()} />);
 
@@ -124,25 +132,13 @@ describe('CategoryForm (crear)', () => {
     });
 
     it('crea la categoria con un color guardado de la cuenta', async () => {
-      mockSavedColors = [{ id: 'c1', hex: '#101010', createdAt: '2026-11-04T10:00:00.000Z' }];
+      mockSavedColors.push({ id: 'c1', hex: '#101010', createdAt: '2026-11-04T10:00:00.000Z' });
       render(<CategoryForm onDone={jest.fn()} />);
 
       fireEvent.press(screen.getByLabelText('Color guardado #101010'));
       await create('Pruebas');
 
       expect(mockCreateCategory.mock.calls[0][0]).toMatchObject({ color: '#101010' });
-      expect(mockSaveColor).not.toHaveBeenCalled();
-    });
-
-    it('si se cancela el selector, la categoria se crea con el color que habia', async () => {
-      render(<CategoryForm onDone={jest.fn()} />);
-
-      fireEvent.press(screen.getByLabelText('Elegir otro color'));
-      fireEvent.changeText(screen.getByTestId('color-panel-hex'), '#00FF00');
-      fireEvent.press(screen.getByTestId('color-panel-cancel'));
-      await create('Pruebas');
-
-      expect(mockCreateCategory.mock.calls[0][0]).toMatchObject({ color: ColorPalette[0] });
       expect(mockSaveColor).not.toHaveBeenCalled();
     });
   });
@@ -201,6 +197,17 @@ describe('CategoryForm (editar)', () => {
 
       await waitFor(() => expect(mockUpdateCategory).toHaveBeenCalledTimes(1));
       expect(mockUpdateCategory.mock.calls[0][0]).toEqual({ id: 'cat-1', color: ColorPalette[3] });
+    });
+
+    it('cambiar solo el icono manda solo el icono', async () => {
+      render(<CategoryForm category={existing} onDone={jest.fn()} />);
+
+      expect(screen.getByLabelText('Café').props.accessibilityState).toMatchObject({ selected: true });
+      fireEvent.press(screen.getByLabelText('Casa'));
+      submit();
+
+      await waitFor(() => expect(mockUpdateCategory).toHaveBeenCalledTimes(1));
+      expect(mockUpdateCategory.mock.calls[0][0]).toEqual({ id: 'cat-1', icon: 'home' });
     });
 
     it('cambiar las dos cosas las manda juntas, y el nombre sin espacios sobrantes', async () => {

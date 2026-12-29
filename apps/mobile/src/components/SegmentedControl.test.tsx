@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 
 const options: SegmentOption<'A' | 'B' | undefined>[] = [
@@ -42,13 +42,21 @@ describe('SegmentedControl', () => {
     expect(screen.getByLabelText('Tipo').props.accessibilityRole).toBe('radiogroup');
   });
 
-  it('no revienta al medir el layout de cada segmento y reposicionar la pastilla', () => {
-    render(<SegmentedControl options={options} value="A" onChange={jest.fn()} />);
+  it('la pastilla aparece ya sobre la opcion elegida y se desliza al cambiar', () => {
+    jest.useFakeTimers();
+    const { rerender } = render(<SegmentedControl options={options} value="A" onChange={jest.fn()} />);
+    const measure = (label: string, x: number, width: number) =>
+      fireEvent(screen.getByLabelText(label), 'layout', { nativeEvent: { layout: { x, y: 0, width, height: 32 } } });
 
-    const segment = screen.getByText('A').parent!;
-    fireEvent(segment, 'layout', { nativeEvent: { layout: { x: 40, y: 0, width: 60, height: 32 } } });
+    measure('A', 40, 60);
+    act(() => jest.advanceTimersByTime(20));
+    expect(screen.getByTestId('segmented-pill')).toHaveAnimatedStyle({ transform: [{ translateX: 40 }], width: 60 });
 
-    expect(screen.getByText('A')).toBeTruthy();
+    measure('B', 100, 80);
+    rerender(<SegmentedControl options={options} value="B" onChange={jest.fn()} />);
+    act(() => jest.advanceTimersByTime(1000));
+    expect(screen.getByTestId('segmented-pill')).toHaveAnimatedStyle({ transform: [{ translateX: 100 }], width: 80 });
+    jest.useRealTimers();
   });
 
   it('cada opcion puede llevar su testID', () => {

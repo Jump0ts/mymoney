@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { useColorScheme as useRNColorScheme } from 'react-native';
 
+import { useAppearanceStore } from '@/features/appearance/appearance.store';
+import { resolveColorScheme } from '@/features/appearance/appearance.utils';
+
 const subscribe = () => () => {};
 
 // En el navegador, true; al generar el HTML estatico (en Node) y mientras se hidrata, false.
@@ -17,9 +20,10 @@ const useHasHydrated = () =>
 export const useColorScheme = () => {
   const hasHydrated = useHasHydrated();
   const colorScheme = useRNColorScheme();
+  const preference = useAppearanceStore((s) => s.preference);
 
   if (hasHydrated) {
-    return colorScheme;
+    return resolveColorScheme(preference, colorScheme);
   }
 
   return 'light';

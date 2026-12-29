@@ -2,6 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { View } from 'react-native';
 
 import { useTheme } from '@/hooks/use-theme';
+import { sameColor } from '@/utils/color';
 import { AnimatedPressable } from './AnimatedPressable';
 import { styles } from './ColorPicker.styles';
 
@@ -18,8 +19,6 @@ interface ColorPickerProps {
   // El selector de color cualquiera esta abierto (para el estado "expandido" del boton).
   customOpen?: boolean;
 }
-
-const sameColor = (a: string, b: string) => a.toUpperCase() === b.toUpperCase();
 
 export const ColorPicker = ({
   colors,

@@ -76,18 +76,6 @@ describe('PageTitle', () => {
     expect(fakeDocument.title).toBe('Ajustes · MyMoney (Pre)');
   });
 
-  it('la hoja de un sobre se llama "Añadir gasto", y la de una linea normal "Marcar como pagada"', () => {
-    setOS('web');
-    mockPathname = '/pay-entry';
-    mockParams = { entryId: 'e1', envelope: '1' };
-    const screen = render(<PageTitle />);
-    expect(fakeDocument.title).toBe('Añadir gasto · MyMoney (Pre)');
-
-    mockParams = { entryId: 'e1' };
-    screen.rerender(<PageTitle />);
-    expect(fakeDocument.title).toBe('Marcar como pagada · MyMoney (Pre)');
-  });
-
   it('en el movil no pinta nada', () => {
     setOS('ios');
     const screen = render(<PageTitle />);

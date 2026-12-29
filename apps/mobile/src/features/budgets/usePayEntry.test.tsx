@@ -1,5 +1,4 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { router } from 'expo-router';
 
 import { ApiError } from '@/lib/api';
 import { confirmHaptic } from '@/lib/haptics';
@@ -7,8 +6,8 @@ import { usePayEntry } from './usePayEntry';
 
 const mockMutate = jest.fn();
 let mockPending = false;
+const onDone = jest.fn();
 
-jest.mock('expo-router', () => ({ router: { back: jest.fn() } }));
 jest.mock('@/lib/haptics', () => ({ confirmHaptic: jest.fn() }));
 jest.mock('@/features/transactions/useTransactions', () => ({
   useCreateTransaction: () => ({ mutate: mockMutate, isPending: mockPending }),
@@ -27,12 +26,12 @@ describe('usePayEntry', () => {
   beforeEach(() => {
     mockMutate.mockClear();
     mockPending = false;
-    jest.mocked(router.back).mockClear();
+    onDone.mockClear();
     jest.mocked(confirmHaptic).mockClear();
   });
 
   it('crea el movimiento enlazado a la linea con lo que se confirmo', () => {
-    const hook = renderHook(() => usePayEntry(params));
+    const hook = renderHook(() => usePayEntry(params, onDone));
 
     submit(hook);
 
@@ -40,7 +39,7 @@ describe('usePayEntry', () => {
   });
 
   it('en un reembolso lo manda como un gasto de importe negativo', () => {
-    const hook = renderHook(() => usePayEntry({ ...params, refund: '1' }));
+    const hook = renderHook(() => usePayEntry({ ...params, refund: '1' }, onDone));
 
     submit(hook);
 
@@ -48,37 +47,37 @@ describe('usePayEntry', () => {
   });
 
   it('cuando el servidor lo acepta vibra una vez y cierra la hoja', () => {
-    const hook = renderHook(() => usePayEntry(params));
+    const hook = renderHook(() => usePayEntry(params, onDone));
     submit(hook);
 
     act(() => callbacks().onSuccess());
 
     expect(confirmHaptic).toHaveBeenCalledTimes(1);
-    expect(router.back).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it('no vibra ni cierra antes de que el servidor responda', () => {
-    const hook = renderHook(() => usePayEntry(params));
+    const hook = renderHook(() => usePayEntry(params, onDone));
 
     submit(hook);
 
     expect(confirmHaptic).not.toHaveBeenCalled();
-    expect(router.back).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
   });
 
   it('si el servidor lo rechaza muestra su mensaje, deja la hoja abierta y no vibra', () => {
-    const hook = renderHook(() => usePayEntry(params));
+    const hook = renderHook(() => usePayEntry(params, onDone));
     submit(hook);
 
     act(() => callbacks().onError(new ApiError(409, 'Esa línea ya está enlazada a otro movimiento')));
 
     expect(hook.result.current.submitError).toBe('Esa línea ya está enlazada a otro movimiento');
     expect(confirmHaptic).not.toHaveBeenCalled();
-    expect(router.back).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
   });
 
   it('un fallo que no es del servidor dice "Error inesperado"', () => {
-    const hook = renderHook(() => usePayEntry(params));
+    const hook = renderHook(() => usePayEntry(params, onDone));
     submit(hook);
 
     act(() => callbacks().onError(new Error('sin red')));
@@ -87,7 +86,7 @@ describe('usePayEntry', () => {
   });
 
   it('al volver a confirmar se quita el error anterior', () => {
-    const hook = renderHook(() => usePayEntry(params));
+    const hook = renderHook(() => usePayEntry(params, onDone));
     submit(hook);
     act(() => callbacks().onError(new Error('x')));
     expect(hook.result.current.submitError).toBe('Error inesperado');
@@ -100,7 +99,7 @@ describe('usePayEntry', () => {
   it('expone si se esta enviando', () => {
     mockPending = true;
 
-    const hook = renderHook(() => usePayEntry(params));
+    const hook = renderHook(() => usePayEntry(params, onDone));
 
     expect(hook.result.current.isSubmitting).toBe(true);
   });

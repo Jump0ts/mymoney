@@ -8,7 +8,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { notify } from '@/utils/alert';
 import { formatMoney } from '@/utils/format';
 import type { BudgetEntry } from './budgets.types';
-import { getEntryActual, isEntryLinked } from './budgets.utils';
+import { getEntryActual, isEntryLinked, isRefundEntry } from './budgets.utils';
 import { BudgetEnvelopeRow } from './BudgetEnvelopeRow';
 import { BudgetMoveButtons } from './BudgetMoveButtons';
 import { styles } from './BudgetEntryRow.styles';
@@ -48,7 +48,7 @@ export const BudgetEntryRow = memo(
 
     if (editMode) {
       return (
-        <View style={styles.editRow}>
+        <View style={[styles.editRow, { borderTopColor: theme.border }]}>
           <AnimatedPressable
             testID={`budget-entry-${entry.id}`}
             accessibilityRole="button"
@@ -56,10 +56,13 @@ export const BudgetEntryRow = memo(
             onPress={() => onEdit?.(entry)}
             style={styles.editMain}>
             <Feather name="edit-2" size={18} color={theme.textSecondary} />
-            <ThemedText style={styles.name}>{entry.name}</ThemedText>
-            <ThemedText type="smallBold" style={styles.amount}>
-              {formatMoney(entry.amount)}
-            </ThemedText>
+            {/* El importe va debajo: al lado, con las flechas, el nombre se partia a mitad de palabra. */}
+            <View style={styles.nameBlock}>
+              <ThemedText>{entry.name}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.amount}>
+                {formatMoney(entry.amount)}
+              </ThemedText>
+            </View>
           </AnimatedPressable>
           {onMove && (
             <BudgetMoveButtons
@@ -68,7 +71,6 @@ export const BudgetEntryRow = memo(
               canMoveUp={canMoveUp}
               canMoveDown={canMoveDown}
               onMove={(delta) => onMove(entry, delta)}
-              color={theme.textSecondary}
               position={position}
               total={total}
             />
@@ -80,7 +82,6 @@ export const BudgetEntryRow = memo(
     // Un sobre no se marca: tocarlo apunta un gasto (lo decide quien recibe onTogglePaid).
     if (entry.envelope) return <BudgetEnvelopeRow entry={entry} onPress={onTogglePaid} />;
 
-    const isRefund = Number(entry.amount) < 0;
     const linked = isEntryLinked(entry);
     const actual = getEntryActual(entry);
     // Enlazada: el importe que se ve es el real del gasto y, si difiere, debajo queda el previsto.
@@ -99,15 +100,21 @@ export const BudgetEntryRow = memo(
         accessibilityState={{ checked: entry.paid }}
         // No se deshabilita: un toque sin respuesta confunde. Explica por que no se puede marcar a mano.
         onPress={() => (linked ? notify(LINKED_TITLE, LINKED_MESSAGE) : onTogglePaid(entry))}
-        style={styles.row}>
-        <Feather
-          name={entry.paid ? 'check-square' : 'square'}
-          size={20}
-          color={entry.paid ? theme.primary : theme.textSecondary}
-        />
+        style={[styles.row, { borderTopColor: theme.border }]}>
+        <View
+          style={[
+            styles.check,
+            entry.paid
+              ? { backgroundColor: theme.primary, borderColor: theme.primary }
+              : { borderColor: theme.textSecondary },
+          ]}>
+          {entry.paid && <Feather name="check" size={16} color={theme.primaryText} />}
+        </View>
         <View style={styles.nameBlock}>
           <View style={styles.nameLine}>
-            <ThemedText themeColor={entry.paid ? 'textSecondary' : 'text'} style={styles.nameText}>
+            <ThemedText
+              themeColor={entry.paid ? 'textSecondary' : 'text'}
+              style={[styles.nameText, entry.paid && styles.paidName]}>
               {entry.name}
             </ThemedText>
             {linked && <Feather testID={`budget-entry-link-${entry.id}`} name="link" size={14} color={theme.textSecondary} />}
@@ -118,7 +125,10 @@ export const BudgetEntryRow = memo(
             </ThemedText>
           )}
         </View>
-        <ThemedText type="smallBold" themeColor={isRefund ? 'income' : entry.paid ? 'textSecondary' : 'text'}>
+        <ThemedText
+          type="smallBold"
+          themeColor={isRefundEntry(entry) ? 'income' : entry.paid ? 'textSecondary' : 'text'}
+          style={styles.amount}>
           {formatMoney(shownAmount)}
         </ThemedText>
       </AnimatedPressable>

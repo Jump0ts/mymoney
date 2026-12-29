@@ -1,24 +1,26 @@
 // Utilidades de color genericas (las usan categorias, grupos del presupuesto y graficos). Todos los colores
 // de la app son #RRGGBB.
 
+import { BLACK, WHITE } from '@/constants/theme';
+
+export const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
+
 const channel = (value: number) => {
   const normalized = value / 255;
   return normalized <= 0.03928 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
 };
 
-export const luminance = (hex: string) => {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-};
+type Rgb = [number, number, number]; // 0..255
 
-// Texto negro o blanco, el que mas contraste (WCAG) tenga sobre un fondo #RRGGBB.
-export const getReadableTextColor = (backgroundHex: string): '#000000' | '#FFFFFF' => {
-  const bg = luminance(backgroundHex);
-  const contrastWithWhite = 1.05 / (bg + 0.05);
-  const contrastWithBlack = (bg + 0.05) / 0.05;
-  return contrastWithBlack >= contrastWithWhite ? '#000000' : '#FFFFFF';
+const hexToRgb = (hex: string): Rgb => [
+  parseInt(hex.slice(1, 3), 16),
+  parseInt(hex.slice(3, 5), 16),
+  parseInt(hex.slice(5, 7), 16),
+];
+
+const luminance = (hex: string) => {
+  const [r, g, b] = hexToRgb(hex);
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 };
 
 // ---- Formato ----
@@ -31,13 +33,7 @@ export const normalizeHex = (text: string): string | null => {
   return `#${digits.toUpperCase()}`;
 };
 
-type Rgb = [number, number, number]; // 0..255
-
-const hexToRgb = (hex: string): Rgb => [
-  parseInt(hex.slice(1, 3), 16),
-  parseInt(hex.slice(3, 5), 16),
-  parseInt(hex.slice(5, 7), 16),
-];
+export const sameColor = (a: string, b: string): boolean => a.toUpperCase() === b.toUpperCase();
 
 const rgbToHex = ([r, g, b]: Rgb) =>
   `#${[r, g, b].map((value) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
@@ -120,11 +116,11 @@ export const legibleColor = (hex: string, backgroundHex: string, minContrast = M
   const hsl = hexToHsl(hex);
   const darker = luminance(backgroundHex) > 0.18; // fondo claro: oscurecer; fondo oscuro: aclarar
   for (let step = 1; step <= 50; step += 1) {
-    const l = Math.max(0, Math.min(1, hsl.l + (darker ? -1 : 1) * step * 0.02));
+    const l = clamp01(hsl.l + (darker ? -1 : 1) * step * 0.02);
     const candidate = hslToHex({ ...hsl, l });
     if (contrastRatio(candidate, backgroundHex) >= minContrast) return candidate;
   }
-  return darker ? '#000000' : '#FFFFFF';
+  return darker ? BLACK : WHITE;
 };
 
 // ---- Area saturacion/brillo del selector ----
@@ -132,8 +128,8 @@ export const legibleColor = (hex: string, backgroundHex: string, minContrast = M
 // Posicion (x, y) dentro de un area de ancho x alto a saturacion y brillo: la saturacion crece hacia la derecha y el
 // brillo hacia arriba. Lo que cae fuera del area se recorta a su borde.
 export const areaToSv = (x: number, y: number, width: number, height: number): { s: number; v: number } => ({
-  s: width <= 0 ? 0 : Math.max(0, Math.min(1, x / width)),
-  v: height <= 0 ? 0 : Math.max(0, Math.min(1, 1 - y / height)),
+  s: width <= 0 ? 0 : clamp01(x / width),
+  v: height <= 0 ? 0 : clamp01(1 - y / height),
 });
 
 export const svToArea = (s: number, v: number, width: number, height: number): { x: number; y: number } => ({

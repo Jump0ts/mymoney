@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { Button } from './Button';
 
 describe('Button', () => {
@@ -33,5 +34,18 @@ describe('Button', () => {
     fireEvent.press(screen.getByText('Guardar'));
 
     expect(onPress).not.toHaveBeenCalled();
+  });
+});
+
+describe('Button (colores)', () => {
+  const flat = (node: ReturnType<typeof screen.getByText>) =>
+    StyleSheet.flatten(node.props.style);
+
+  it('el secundario es un contorno sin relleno', () => {
+    render(<Button label="Cancelar" variant="secondary" onPress={jest.fn()} />);
+    const style = flat(screen.getByLabelText('Cancelar'));
+
+    expect(style.backgroundColor).toBe('transparent');
+    expect(style.borderWidth).toBeGreaterThan(0);
   });
 });

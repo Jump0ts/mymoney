@@ -7,11 +7,15 @@ import { badRequest, notFound } from "../../utils/errors.js";
 import {
   INCOME_POSITIVE,
   createTransactionSchema,
+  exportQuerySchema,
   listTransactionsQuerySchema,
+  suggestedCategoryQuerySchema,
   summaryQuerySchema,
   updateTransactionSchema,
 } from "./transactions.schema.js";
+import { toCsv } from "./transactions.csv.js";
 import type { MonthlyBreakdownRow } from "./transactions.types.js";
+import { assertAccount, defaultAccountId } from "../accounts/accounts.service.js";
 import { ensureMonth, findOwnedGroup } from "../budgets/budgets.service.js";
 import {
   LINK_EXCLUSIVE,
@@ -40,7 +44,10 @@ transactionsRouter.get(
       ...(query.type && { type: query.type }),
       ...(query.categoryId && { categoryId: query.categoryId }),
       ...(query.search && {
-        description: { contains: query.search, mode: "insensitive" as const },
+        OR: [
+          { description: { contains: query.search, mode: "insensitive" as const } },
+          { category: { name: { contains: query.search, mode: "insensitive" as const } } },
+        ],
       }),
       ...((query.from || query.to) && {
         occurredAt: {
@@ -50,7 +57,7 @@ transactionsRouter.get(
       }),
     };
 
-    const [transactions, total] = await Promise.all([
+    const [transactions, byType] = await Promise.all([
       prisma.transaction.findMany({
         where,
         include: transactionInclude,
@@ -58,11 +65,18 @@ transactionsRouter.get(
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
       }),
-      prisma.transaction.count({ where }),
+      prisma.transaction.groupBy({ by: ["type"], where, _count: true, _sum: { amount: true } }),
     ]);
+    const total = byType.reduce((sum, t) => sum + t._count, 0);
+    // De todo lo filtrado, no solo de esta pagina: los ingresos suman y los gastos restan (un reembolso es un gasto negativo).
+    const balance = byType.reduce(
+      (sum, t) => (t.type === "INCOME" ? sum.plus(t._sum.amount ?? 0) : sum.minus(t._sum.amount ?? 0)),
+      new Prisma.Decimal(0),
+    );
 
     res.json({
       transactions,
+      balance: Number(balance),
       pagination: {
         page: query.page,
         pageSize: query.pageSize,
@@ -70,6 +84,26 @@ transactionsRouter.get(
         totalPages: Math.ceil(total / query.pageSize),
       },
     });
+  }),
+);
+
+// Categoria del ultimo movimiento del usuario con esa misma descripcion (sin distinguir mayusculas), o null.
+transactionsRouter.get(
+  "/suggested-category",
+  asyncHandler(async (req, res) => {
+    const { type, description } = suggestedCategoryQuerySchema.parse(req.query);
+    const last = await prisma.transaction.findFirst({
+      where: {
+        userId: req.auth!.userId,
+        type,
+        category: { type },
+        // Prisma compara con ILIKE: sin escapar, un "%" o un "_" escritos valdrian por cualquier texto.
+        description: { equals: description.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" },
+      },
+      orderBy: [{ occurredAt: "desc" }, { createdAt: "desc" }],
+      select: { categoryId: true },
+    });
+    res.json({ categoryId: last?.categoryId ?? null });
   }),
 );
 
@@ -145,6 +179,29 @@ transactionsRouter.get(
   }),
 );
 
+// Movimientos de un mes, o de todo un ano si no se manda el mes, en CSV. Va dentro de un JSON porque es lo que lee el
+// cliente de la app, que luego guarda o comparte el fichero.
+transactionsRouter.get(
+  "/export",
+  asyncHandler(async (req, res) => {
+    const { year, month } = exportQuerySchema.parse(req.query);
+    const from = new Date(Date.UTC(year, month ? month - 1 : 0, 1));
+    const until = month ? new Date(Date.UTC(year, month, 1)) : new Date(Date.UTC(year + 1, 0, 1));
+
+    const transactions = await prisma.transaction.findMany({
+      where: { userId: req.auth!.userId, occurredAt: { gte: from, lt: until } },
+      include: { category: true },
+      orderBy: [{ occurredAt: "asc" }, { id: "asc" }],
+    });
+
+    res.json({
+      fileName: `mymoney-${year}${month ? `-${String(month).padStart(2, "0")}` : ""}.csv`,
+      count: transactions.length,
+      csv: toCsv(transactions),
+    });
+  }),
+);
+
 transactionsRouter.post(
   "/",
   asyncHandler(async (req, res) => {
@@ -157,6 +214,7 @@ transactionsRouter.post(
     if (!category) throw notFound("Categoría no encontrada");
     if ((budgetEntryId || budgetGroupId) && body.type !== "EXPENSE") throw badRequest(LINK_ONLY_EXPENSE);
     if (budgetEntryId && budgetGroupId) throw badRequest(LINK_EXCLUSIVE);
+    if (body.accountId) await assertAccount(userId, body.accountId);
 
     // Con grupo, el gasto crea su propia linea puntual: el mes se guarda antes (puede generarse desde la plantilla).
     const month = monthOf(body.occurredAt);
@@ -179,8 +237,9 @@ transactionsRouter.post(
       } else if (linkId) {
         linkedToEnvelope = (await assertLinkable(db, userId, linkId, body.amount)).envelope;
       }
+      const accountId = body.accountId !== undefined ? body.accountId : await defaultAccountId(db, userId, body.occurredAt);
       const created = await db.transaction.create({
-        data: { ...body, userId, budgetEntryId: linkId },
+        data: { ...body, userId, accountId, budgetEntryId: linkId },
         include: transactionInclude,
       });
       if (linkId && !budgetGroupId && !linkedToEnvelope) await setEntryPaid(db, linkId, true);
@@ -211,6 +270,7 @@ transactionsRouter.patch(
     if (budgetGroupId && requestedLink) throw badRequest(LINK_EXCLUSIVE);
     if (budgetGroupId && type !== "EXPENSE") throw badRequest(LINK_ONLY_EXPENSE);
     if (type === "INCOME" && amount <= 0) throw badRequest(INCOME_POSITIVE);
+    if (body.accountId) await assertAccount(userId, body.accountId);
 
     const category = await prisma.category.findFirst({
       where: { id: body.categoryId ?? existing.categoryId, userId },

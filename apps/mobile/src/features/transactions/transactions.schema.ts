@@ -17,6 +17,8 @@ export const addTransactionSchema = yup.object({
   budgetEntryId: yup.string().nullable().optional(),
   // Grupo del presupuesto del que sale el gasto: crea una linea puntual nueva (no se combina con budgetEntryId).
   budgetGroupId: yup.string().nullable().optional(),
+  // Sin tocarla, la pone el servidor (la principal); null es ninguna.
+  accountId: yup.string().nullable().optional(),
 });
 
 export type AddTransactionFormValues = yup.InferType<typeof addTransactionSchema>;

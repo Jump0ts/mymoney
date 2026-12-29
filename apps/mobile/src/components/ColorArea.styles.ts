@@ -1,7 +1,8 @@
 import { Platform, StyleSheet } from 'react-native';
+import { Radius } from '@/constants/theme';
+import { COLOR_THUMB_STYLE } from './colorThumb.styles';
 
-export const AREA_HEIGHT = 160;
-export const AREA_THUMB = 28;
+const AREA_HEIGHT = 160;
 
 export const styles = StyleSheet.create({
   area: {
@@ -17,20 +18,12 @@ export const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    borderRadius: 14,
+    borderRadius: Radius.medium,
     overflow: 'hidden',
     pointerEvents: 'none',
   },
   thumb: {
-    position: 'absolute',
-    pointerEvents: 'none',
-    left: 0,
-    top: 0,
-    width: AREA_THUMB,
-    height: AREA_THUMB,
-    borderRadius: AREA_THUMB / 2,
-    borderWidth: 3,
-    borderColor: '#FFFFFF',
+    ...COLOR_THUMB_STYLE,
     // `shadow*` esta obsoleto en la web: boxShadow vale igual en iOS, Android y web.
     boxShadow: '0px 1px 2px rgba(0, 0, 0, 0.4)',
   },

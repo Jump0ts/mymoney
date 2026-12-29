@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 import { drag } from '@/testing/drag';
 import { HueSlider } from './HueSlider';
 
@@ -12,7 +13,7 @@ const setup = (hue = 120) => {
   return { onChange, slider };
 };
 
-const flat = (style: unknown) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
+const flat = (style: StyleProp<ViewStyle>) => StyleSheet.flatten(style);
 
 describe('HueSlider', () => {
   it('tocar un punto de la tira da su matiz (0 a la izquierda, 360 a la derecha)', async () => {

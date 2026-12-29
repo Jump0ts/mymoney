@@ -1,5 +1,6 @@
 import { renderHook } from '@testing-library/react-native';
 
+import { useAppearanceStore } from '@/features/appearance/appearance.store';
 import { useColorScheme } from './use-color-scheme.web';
 
 // Se sustituye el modulo de React Native que implementa el hook: copiar todo 'react-native' con jest.requireActual
@@ -11,6 +12,15 @@ const useRNColorScheme = jest.requireMock('react-native/Libraries/Utilities/useC
 describe('useColorScheme (web)', () => {
   beforeEach(() => {
     useRNColorScheme.mockReturnValue('dark');
+    useAppearanceStore.setState({ preference: 'system' });
+  });
+
+  it('si en Ajustes se eligio un tema, manda sobre el del sistema', () => {
+    useAppearanceStore.setState({ preference: 'light' });
+
+    const { result } = renderHook(() => useColorScheme());
+
+    expect(result.current).toBe('light');
   });
 
   it('en el navegador devuelve el esquema real del sistema', () => {

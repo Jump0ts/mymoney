@@ -6,7 +6,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { useStableCallback } from './useStableCallback';
 
-export interface DragSize {
+interface DragSize {
   width: number;
   height: number;
 }

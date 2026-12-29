@@ -29,7 +29,8 @@ colorsRouter.post(
     const userId = req.auth!.userId;
     const select = { id: true, hex: true, createdAt: true };
 
-    const existing = await prisma.savedColor.findUnique({ where: { userId_hex: { userId, hex } }, select });
+    const where = { userId_hex: { userId, hex } };
+    const existing = await prisma.savedColor.findUnique({ where, select });
     if (existing) {
       res.json({ color: existing });
       return;
@@ -40,13 +41,9 @@ colorsRouter.post(
       throw badRequest(`Ya tienes ${MAX_SAVED_COLORS} colores guardados: quita alguno para guardar otro`);
     }
 
-    // upsert y no create: dos peticiones a la vez con el mismo color acaban en uno solo, sin error.
-    const color = await prisma.savedColor.upsert({
-      where: { userId_hex: { userId, hex } },
-      create: { userId, hex },
-      update: {},
-      select,
-    });
+    // skipDuplicates y no upsert: dos peticiones iguales a la vez acaban en uno solo, y el upsert puede fallar en la segunda.
+    await prisma.savedColor.createMany({ data: [{ userId, hex }], skipDuplicates: true });
+    const color = await prisma.savedColor.findUniqueOrThrow({ where, select });
     res.status(201).json({ color });
   }),
 );
