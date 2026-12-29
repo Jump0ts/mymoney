@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { BackTitle } from '@/components/BackTitle';
 import { Card } from '@/components/Card';
@@ -10,6 +11,7 @@ import { Skeleton } from '@/components/Skeleton';
 import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/themed-text';
 import { DESKTOP_COLUMNS, DESKTOP_HEADER } from '@/constants/desktop';
+import { CONTENT_FADE_IN } from '@/constants/motion';
 import { baseLabel, parseMonthParam } from '@/features/analysis/analysis.utils';
 import { RisingCategories } from '@/features/analysis/RisingCategories';
 import { useAnalysis } from '@/features/analysis/useAnalysis';
@@ -42,33 +44,37 @@ const AnalysisScreen = () => {
       <View style={isDesktop ? DESKTOP_COLUMNS : styles.cards}>
         {analysis && (
           <>
-            <Card style={styles.card}>
-              <View style={styles.heading}>
-                <ThemedText type="smallBold" accessibilityRole="header">
-                  Lo que más sube
-                </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {analysis.baseMonths === 0
-                    ? 'Hace falta al menos un mes anterior con gastos para comparar.'
-                    : analysis.rising.length === 0
-                      ? `Ninguna categoría supera ${baseLabel(analysis.baseMonths)}.`
-                      : `Frente a ${baseLabel(analysis.baseMonths)}.`}
-                </ThemedText>
-              </View>
-              {analysis.rising.length > 0 && <RisingCategories rising={analysis.rising} />}
-            </Card>
+            <Animated.View entering={CONTENT_FADE_IN}>
+              <Card style={styles.card}>
+                <View style={styles.heading}>
+                  <ThemedText type="smallBold" accessibilityRole="header">
+                    Lo que más sube
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {analysis.baseMonths === 0
+                      ? 'Hace falta al menos un mes anterior con gastos para comparar.'
+                      : analysis.rising.length === 0
+                        ? `Ninguna categoría supera ${baseLabel(analysis.baseMonths)}.`
+                        : `Frente a ${baseLabel(analysis.baseMonths)}.`}
+                  </ThemedText>
+                </View>
+                {analysis.rising.length > 0 && <RisingCategories rising={analysis.rising} />}
+              </Card>
+            </Animated.View>
 
-            <Card style={styles.card}>
-              <View style={styles.heading}>
-                <ThemedText type="smallBold" accessibilityRole="header">
-                  Gasto medio por día
-                </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  En este mes y los dos anteriores.
-                </ThemedText>
-              </View>
-              <WeekdayBars weekdays={analysis.weekdays} />
-            </Card>
+            <Animated.View entering={CONTENT_FADE_IN}>
+              <Card style={styles.card}>
+                <View style={styles.heading}>
+                  <ThemedText type="smallBold" accessibilityRole="header">
+                    Gasto medio por día
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    En este mes y los dos anteriores.
+                  </ThemedText>
+                </View>
+                <WeekdayBars weekdays={analysis.weekdays} />
+              </Card>
+            </Animated.View>
           </>
         )}
 

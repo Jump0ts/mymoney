@@ -1,5 +1,5 @@
 import { Colors } from '@/constants/theme';
-import { appShellCss, VIEWPORT_CONTENT } from './appShell';
+import { applyPageTheme, appShellCss, VIEWPORT_CONTENT } from './appShell';
 
 const normalized = appShellCss.replace(/\s+/g, ' ');
 
@@ -18,10 +18,10 @@ describe('viewport', () => {
 
 describe('appShellCss', () => {
   it('el fondo de la pagina es el de la app, en claro y en oscuro', () => {
-    expect(normalized).toContain(`html, body { background-color: ${Colors.light.background};`);
     expect(normalized).toContain(
-      `@media (prefers-color-scheme: dark) { html, body { background-color: ${Colors.dark.background}; } }`,
+      `html, body { background-color: light-dark(${Colors.light.background}, ${Colors.dark.background});`,
     );
+    expect(normalized).toContain(':root { color-scheme: light dark; }');
   });
 
   it('no hay rebote que recargue la pagina ni resaltado gris al tocar', () => {
@@ -44,5 +44,22 @@ describe('appShellCss', () => {
     expect(rule![0]).toContain('-webkit-user-select: none');
     // Nada global: ni body ni html ni un selector universal.
     expect(rule![1]).not.toMatch(/(^|,)\s*(html|body|\*)\s*(,|$)/);
+  });
+});
+
+describe('applyPageTheme', () => {
+  const applied = (preference: 'system' | 'light' | 'dark') => {
+    const contents: Record<string, string> = {};
+    const querySelector = (selector: string) => ({
+      setAttribute: (_name: string, value: string) => (contents[selector] = value),
+    });
+    applyPageTheme({ querySelector } as never, preference);
+    return Object.values(contents);
+  };
+
+  it('un tema elegido manda sobre el del sistema, y "Sistema" lo devuelve', () => {
+    expect(applied('dark')).toEqual(['dark', Colors.dark.background, Colors.dark.background]);
+    expect(applied('light')).toEqual(['light', Colors.light.background, Colors.light.background]);
+    expect(applied('system')).toEqual(['light dark', Colors.light.background, Colors.dark.background]);
   });
 });

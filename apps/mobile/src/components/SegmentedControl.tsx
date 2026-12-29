@@ -1,12 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { type LayoutChangeEvent, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { AnimatedPressable } from './AnimatedPressable';
 import { ThemedText } from './themed-text';
-import { Duration, EASE_IN_OUT } from '@/constants/motion';
+import { Duration, EASE_IN_OUT, EASE_IN_OUT_CSS } from '@/constants/motion';
 import { useTheme } from '@/hooks/use-theme';
 import { styles } from './SegmentedControl.styles';
+
+const AnimatedText = Animated.createAnimatedComponent(ThemedText);
+
+// El color del texto cambia al paso de la pastilla: de golpe, en oscuro no se leeria hasta que llegase.
+const labelStyle = {
+  transitionProperty: 'color' as const,
+  transitionDuration: Duration.slide,
+  transitionTimingFunction: EASE_IN_OUT_CSS,
+};
+const noTransitionDuration = { transitionDuration: 0 };
 
 export interface SegmentOption<T extends string | undefined> {
   label: string;
@@ -29,6 +39,7 @@ export const SegmentedControl = <T extends string | undefined>({
   accessibilityLabel,
 }: SegmentedControlProps<T>) => {
   const theme = useTheme();
+  const reduceMotion = useReducedMotion();
   const [layouts, setLayouts] = useState<Record<number, { x: number; width: number }>>({});
   const x = useSharedValue(0);
   const width = useSharedValue(0);
@@ -78,9 +89,11 @@ export const SegmentedControl = <T extends string | undefined>({
             }}
             onPress={() => onChange(option.value)}
             style={styles.segment}>
-            <ThemedText type="small" style={{ color: active ? theme.primaryText : theme.text }}>
+            <AnimatedText
+              type="small"
+              style={[labelStyle, { color: active ? theme.primaryText : theme.text }, reduceMotion && noTransitionDuration]}>
               {option.label}
-            </ThemedText>
+            </AnimatedText>
           </AnimatedPressable>
         );
       })}

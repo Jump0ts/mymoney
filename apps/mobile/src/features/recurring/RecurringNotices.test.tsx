@@ -128,13 +128,13 @@ describe('RecurringNotices', () => {
     expect(screen.queryByLabelText(/Traspaso hecho/)).toBeNull();
   });
 
-  it('respeta el limite, y sin nada cercano no pinta nada', () => {
+  it('respeta el limite, y sin nada cercano no pinta nada', async () => {
     mockItems = [item({}), item({ id: 'r2' }), item({ id: 'r3' })];
     const { rerender } = render(<RecurringNotices limit={2} />);
     expect(screen.getAllByText('¿Se ha cobrado Netflix?')).toHaveLength(2);
 
     mockItems = [item({ nextDate: inDays(5) })];
     rerender(<RecurringNotices limit={2} />);
-    expect(screen.toJSON()).toBeNull();
+    await waitFor(() => expect(screen.toJSON()).toBeNull());
   });
 });
