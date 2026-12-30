@@ -12,6 +12,7 @@ describe('pageTitle', () => {
     ['/accounts', 'Cuentas · MyMoney'],
     ['/account-form', 'Cuenta · MyMoney'],
     ['/transfer-form', 'Traspaso · MyMoney'],
+    ['/month-start', 'Inicio del mes · MyMoney'],
     ['/settings', 'Ajustes · MyMoney'],
     ['/login', 'Iniciar sesión · MyMoney'],
     ['/register', 'Crear cuenta · MyMoney'],

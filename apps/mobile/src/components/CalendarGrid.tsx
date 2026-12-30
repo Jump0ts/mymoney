@@ -13,20 +13,32 @@ interface CalendarGridProps {
   maxDate?: Date;
   // Primer dia que se puede elegir (se compara el dia, no la hora).
   minDate?: Date;
+  // Quita las semanas sin ningun dia que se pueda elegir.
+  hideDisabledWeeks?: boolean;
 }
 
 const WEEKDAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
-export const CalendarGrid = ({ year, month, selectedDate, onSelectDate, maxDate, minDate }: CalendarGridProps) => {
+export const CalendarGrid = ({ year, month, selectedDate, onSelectDate, maxDate, minDate, hideDisabledWeeks }: CalendarGridProps) => {
   const theme = useTheme();
 
   const daysInMonth = new Date(year, month, 0).getDate();
   // Date.getDay(): 0 = domingo .. 6 = sabado. La semana en la UI empieza en lunes.
   const firstWeekday = (new Date(year, month - 1, 1).getDay() + 6) % 7;
-  const cells: (number | null)[] = [
+  const isDayDisabled = (day: number) => {
+    const date = new Date(year, month - 1, day);
+    return (maxDate !== undefined && date > maxDate) || (minDate !== undefined && formatDateKey(date) < formatDateKey(minDate));
+  };
+  const allCells: (number | null)[] = [
     ...Array.from({ length: firstWeekday }, () => null),
     ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
   ];
+  const cells = hideDisabledWeeks
+    ? allCells.filter((_, index) => {
+        const week = Math.floor(index / 7) * 7;
+        return allCells.slice(week, week + 7).some((day) => day !== null && !isDayDisabled(day));
+      })
+    : allCells;
 
   return (
     <View style={styles.container}>
@@ -44,7 +56,7 @@ export const CalendarGrid = ({ year, month, selectedDate, onSelectDate, maxDate,
           const date = new Date(year, month - 1, day);
           const dateKey = formatDateKey(date);
           const isSelected = dateKey === selectedDate;
-          const isDisabled = (maxDate !== undefined && date > maxDate) || (minDate !== undefined && dateKey < formatDateKey(minDate));
+          const isDisabled = isDayDisabled(day);
 
           return (
             <AnimatedPressable

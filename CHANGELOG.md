@@ -6,6 +6,10 @@ author. Versions before 1.0.0 were **betas**.
 
 ## [Unreleased]
 
+### Added
+
+- **Start a month on payday.** Around the end of the month the overview offers *Empezar enero*: pick the day you were paid and everything from that day counts for the new month in the overview, movements, budget and analysis. Movements keep their real date, the app says how many change month before you confirm, and it can be changed or undone from the dates under the month's name. Without using it, months are still calendar months. *Upgrading:* it adds a database migration.
+
 ## [1.0.0] — 2026-12-29
 
 > First stable release: a new look (*Tinta y lima*), a desktop version of the web, recurring charges, accounts and credit cards, reminders before a charge, and payments made with the phone proposed as expenses.

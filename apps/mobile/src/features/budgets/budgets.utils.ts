@@ -179,8 +179,11 @@ export const canAddExpenseIn = (target: YearMonth, now: YearMonth = getCurrentYe
 
 // Dia que propone "+ gasto" al abrir Movimientos desde Presupuesto: hoy en el mes actual (undefined: el formulario ya
 // usa hoy) y el ultimo dia en un mes pasado.
-export const expenseDateFor = (target: YearMonth, now: YearMonth = getCurrentYearMonth()): string | undefined =>
-  compareYearMonth(target, now) >= 0 ? undefined : formatDateKey(new Date(target.year, target.month, 0, 12));
+export const expenseDateFor = (
+  target: YearMonth,
+  now: YearMonth = getCurrentYearMonth(),
+  lastDay: string = formatDateKey(new Date(target.year, target.month, 0, 12)),
+): string | undefined => (compareYearMonth(target, now) >= 0 ? undefined : lastDay);
 
 // Marcar como pagada una linea sin enlazar de un mes actual o pasado registra el pago: crea el gasto, o el reembolso
 // (un gasto de importe negativo) si la linea lo es: el dinero que te devuelven tambien tiene que verse en Movimientos
@@ -222,8 +225,9 @@ export const payEntryParams = (
   entry: BudgetEntry,
   target: YearMonth,
   now: YearMonth = getCurrentYearMonth(),
+  lastDay?: string,
 ): PayEntryParams => {
-  const date = expenseDateFor(target, now);
+  const date = expenseDateFor(target, now, lastDay);
   return {
     entryId: entry.id,
     name: entry.name,

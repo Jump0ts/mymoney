@@ -4,10 +4,9 @@ import {
   formatDateKey,
   formatMonthKey,
   getCurrentYearMonth,
-  getDayRange,
-  getMonthRange,
   parseDateKey,
   parseMonthKey,
+  toInstants,
   toYearMonth,
 } from './date';
 
@@ -34,27 +33,6 @@ describe('compareYearMonth', () => {
   });
 });
 
-describe('getMonthRange', () => {
-  it('cubre desde el primer instante hasta el ultimo instante del mes', () => {
-    const { from, to } = getMonthRange(2026, 6);
-
-    expect(from).toBe('2026-06-01T00:00:00.000Z');
-    expect(to).toBe('2026-06-30T23:59:59.999Z');
-  });
-
-  it('calcula bien el ultimo dia de un mes de 31 dias y de febrero', () => {
-    expect(getMonthRange(2026, 1).to).toBe('2026-01-31T23:59:59.999Z');
-    expect(getMonthRange(2026, 2).to).toBe('2026-02-28T23:59:59.999Z');
-    expect(getMonthRange(2028, 2).to).toBe('2028-02-29T23:59:59.999Z'); // 2028 es bisiesto
-  });
-
-  it('pasa correctamente de diciembre a enero del año siguiente', () => {
-    const { from, to } = getMonthRange(2026, 12);
-    expect(from).toBe('2026-12-01T00:00:00.000Z');
-    expect(to).toBe('2026-12-31T23:59:59.999Z');
-  });
-});
-
 describe('formatDateKey', () => {
   it('formatea una fecha como YYYY-MM-DD usando la hora local', () => {
     expect(formatDateKey(new Date(2026, 5, 3, 23, 0, 0))).toBe('2026-06-03');
@@ -65,11 +43,12 @@ describe('formatDateKey', () => {
   });
 });
 
-describe('getDayRange', () => {
-  it('cubre desde el primer hasta el ultimo instante del dia', () => {
-    const { from, to } = getDayRange('2026-06-15');
-    expect(from).toBe('2026-06-15T00:00:00.000Z');
-    expect(to).toBe('2026-06-15T23:59:59.999Z');
+describe('toInstants', () => {
+  it('cubre desde el primer hasta el ultimo instante de los dias', () => {
+    expect(toInstants({ from: '2026-12-28', to: '2027-01-27' })).toEqual({
+      from: '2026-12-28T00:00:00.000Z',
+      to: '2027-01-27T23:59:59.999Z',
+    });
   });
 });
 

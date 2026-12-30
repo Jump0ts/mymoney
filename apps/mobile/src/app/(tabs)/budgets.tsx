@@ -5,7 +5,6 @@ import Animated from 'react-native-reanimated';
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
-import { MonthYearPicker } from '@/components/MonthYearPicker';
 import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/themed-text';
 import { BudgetGroupCard } from '@/features/budgets/BudgetGroupCard';
@@ -37,13 +36,18 @@ import { useTheme } from '@/hooks/use-theme';
 import { styles } from '@/screens/tabs/budgets.styles';
 import { DESKTOP_COLUMNS, DESKTOP_HEADER } from '@/constants/desktop';
 import { CONTENT_FADE_IN } from '@/constants/motion';
+import { PeriodPicker } from '@/features/months/PeriodPicker';
+import { useMonths } from '@/features/months/useMonths';
 import { notify } from '@/utils/alert';
-import { getCurrentYearMonth } from '@/utils/date';
+import type { YearMonth } from '@/utils/date';
 
 const BudgetsScreen = () => {
   const theme = useTheme();
   const isDesktop = useIsDesktop();
-  const [selected, setSelected] = useState(getCurrentYearMonth());
+  const { current, periodOf } = useMonths();
+  const [picked, setPicked] = useState<YearMonth>();
+  const selected = picked ?? current;
+  const lastDay = periodOf(selected).to;
   const [editMode, setEditMode] = useState(false);
   const { data, isLoading, refetch } = useBudgetMonth(selected);
   const { mutate: togglePaid } = useToggleEntryPaid(selected);
@@ -56,16 +60,16 @@ const BudgetsScreen = () => {
     async (entry: BudgetEntry) => {
       // Un sobre no se marca: se apunta un gasto en el (mes actual o pasado) y el servidor lo suma a lo gastado.
       if (entry.envelope) {
-        if (shouldAddToEnvelope(entry, selected)) {
-          openForm({ pathname: '/pay-entry', params: payEntryParams(entry, selected) });
+        if (shouldAddToEnvelope(entry, selected, current)) {
+          openForm({ pathname: '/pay-entry', params: payEntryParams(entry, selected, current, lastDay) });
         } else {
           notify('Todavía no', 'Los gastos de una línea variable se apuntan cuando llega el mes.');
         }
         return;
       }
       // Pagar una linea del mes actual o de uno pasado es un gasto real: la hoja pide la categoria y lo crea.
-      if (shouldRegisterPayment(entry, selected)) {
-        openForm({ pathname: '/pay-entry', params: payEntryParams(entry, selected) });
+      if (shouldRegisterPayment(entry, selected, current)) {
+        openForm({ pathname: '/pay-entry', params: payEntryParams(entry, selected, current, lastDay) });
         return;
       }
       const fail = () => notify('No se pudo actualizar', `No se pudo cambiar "${entry.name}". Inténtalo de nuevo.`);
@@ -77,7 +81,7 @@ const BudgetsScreen = () => {
         fail();
       }
     },
-    [resolveEntryId, selected, togglePaid],
+    [resolveEntryId, selected, current, lastDay, togglePaid],
   );
 
   const handleMoveGroup = useCallback(
@@ -99,10 +103,10 @@ const BudgetsScreen = () => {
   // Un gasto real del grupo: abre el formulario de Movimientos con el grupo elegido, que crea el gasto y su linea.
   const handleAddExpense = useCallback(
     (group: BudgetGroup) => {
-      const date = expenseDateFor(selected);
+      const date = expenseDateFor(selected, current, lastDay);
       openForm({ pathname: '/add-transaction', params: { groupId: group.id, ...(date ? { date } : {}) } });
     },
-    [selected],
+    [selected, current, lastDay],
   );
 
   // Cerrar el modo edicion o cambiar de mes descarta los formularios abiertos: antes se confirma.
@@ -122,7 +126,7 @@ const BudgetsScreen = () => {
 
   const changeMonth = async (year: number, month: number) => {
     if (!(await confirmDiscard())) return;
-    setSelected({ year, month });
+    setPicked({ year, month });
   };
 
   const renderContent = () => {
@@ -183,7 +187,7 @@ const BudgetsScreen = () => {
               groupPosition={index}
               groupCount={data.groups.length}
               onMoveEntry={handleMoveEntry}
-              onAddExpense={canAddExpenseIn(selected) ? handleAddExpense : undefined}
+              onAddExpense={canAddExpenseIn(selected, current) ? handleAddExpense : undefined}
               target={selected}
             />
           ))}
@@ -194,9 +198,8 @@ const BudgetsScreen = () => {
   };
 
   const monthPicker = (
-    <MonthYearPicker
-      year={selected.year}
-      month={selected.month}
+    <PeriodPicker
+      selected={selected}
       onChange={changeMonth}
       maxMonthsAhead={MAX_MONTHS_AHEAD}
     />

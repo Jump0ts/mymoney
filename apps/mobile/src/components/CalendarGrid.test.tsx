@@ -58,3 +58,19 @@ describe('CalendarGrid', () => {
     expect(onSelectDate).toHaveBeenCalledWith('2026-06-10');
   });
 });
+
+it('puede quitar las semanas sin ningun dia que elegir', () => {
+  render(
+    <CalendarGrid
+      year={2026}
+      month={12}
+      minDate={new Date(2026, 11, 29)}
+      maxDate={new Date(2026, 11, 31, 12)}
+      hideDisabledWeeks
+      onSelectDate={jest.fn()}
+    />,
+  );
+  expect(screen.queryByTestId('calendar-day-2026-12-27')).toBeNull();
+  // La semana del 28 sale entera, con el 28 apagado.
+  expect(screen.getAllByTestId(/^calendar-day-/)).toHaveLength(4);
+});

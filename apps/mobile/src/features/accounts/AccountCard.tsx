@@ -6,6 +6,7 @@ import { IconButton } from '@/components/IconButton';
 import { ProgressFill } from '@/components/ProgressFill';
 import { ThemedText } from '@/components/themed-text';
 import { openForm } from '@/features/desktop/sidePanel.store';
+import { useMonths } from '@/features/months/useMonths';
 import { potNeed } from '@/features/recurring/recurring.utils';
 import { useRecurring } from '@/features/recurring/useRecurring';
 import { useLegibleColor } from '@/hooks/use-legible-color';
@@ -19,7 +20,8 @@ const PotRow = ({ pot }: { pot: Account }) => {
   const theme = useTheme();
   const goal = goalStatus(pot);
   const { data: recurring = [] } = useRecurring();
-  const need = potNeed(recurring, pot.id);
+  const { current, periodOf } = useMonths();
+  const need = potNeed(recurring, pot.id, periodOf(current));
   const missing = need - pot.balance;
   const charges =
     need > 0 &&

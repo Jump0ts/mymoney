@@ -23,12 +23,12 @@ const day = (key: string) => new Date(`${key}T00:00:00.000Z`);
 
 describe("utilidades", () => {
   it("compara con tres meses, o con los que haya desde el primer gasto", () => {
-    const september = day("2026-09-01");
+    const september = { year: 2026, month: 9 };
     expect(baseMonthsFor(september, null)).toBe(0);
-    expect(baseMonthsFor(september, day("2026-09-10"))).toBe(0);
-    expect(baseMonthsFor(september, day("2026-08-31"))).toBe(1);
-    expect(baseMonthsFor(september, day("2025-01-01"))).toBe(3);
-    expect(baseMonthsFor(september, day("2026-11-01"))).toBe(0);
+    expect(baseMonthsFor(september, { year: 2026, month: 9 })).toBe(0);
+    expect(baseMonthsFor(september, { year: 2026, month: 8 })).toBe(1);
+    expect(baseMonthsFor(september, { year: 2025, month: 1 })).toBe(3);
+    expect(baseMonthsFor(september, { year: 2026, month: 11 })).toBe(0);
   });
 
   it("cuenta los dias de la semana, los dos extremos incluidos", () => {
