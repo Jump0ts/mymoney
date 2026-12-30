@@ -5,6 +5,9 @@ import { View } from 'react-native';
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { Card } from '@/components/Card';
 import { IconButton } from '@/components/IconButton';
+import { DragHandle } from '@/components/sortable/DragHandle';
+import { SortableItem } from '@/components/sortable/SortableItem';
+import { SortableList } from '@/components/sortable/SortableList';
 import { ThemedText } from '@/components/themed-text';
 import { useLegibleColor } from '@/hooks/use-legible-color';
 import { useTheme } from '@/hooks/use-theme';
@@ -31,15 +34,15 @@ interface BudgetGroupCardProps {
   remainderAvailable?: number;
   // Solo hace falta en modo edicion (formularios de linea).
   target?: YearMonth;
-  // Subir/bajar el grupo en la lista (modo edicion); isFirst/isLast desactivan la flecha que no aplica.
-  onMoveGroup?: (group: BudgetGroup, delta: -1 | 1) => void;
+  // Mover el grupo en la lista (modo edicion), con las flechas o arrastrando; isFirst/isLast desactivan la flecha que no aplica.
+  onMoveGroup?: (group: BudgetGroup, delta: number) => void;
   isFirst?: boolean;
   isLast?: boolean;
   // Lugar del grupo en la lista (desde 0) y numero de grupos, para anunciar el movimiento.
   groupPosition?: number;
   groupCount?: number;
-  // Subir/bajar una linea dentro del grupo (modo edicion).
-  onMoveEntry?: (group: BudgetGroup, entry: BudgetEntry, delta: -1 | 1) => void;
+  // Mover una linea dentro del grupo (modo edicion), con las flechas o arrastrando.
+  onMoveEntry?: (group: BudgetGroup, entry: BudgetEntry, delta: number) => void;
   // Apuntar un gasto real que sale de este grupo (fuera del modo edicion); sin esto no hay boton.
   onAddExpense?: (group: BudgetGroup) => void;
 }
@@ -71,10 +74,24 @@ export const BudgetGroupCard = memo(
 
     const closeForm = () => setOpenForm(null);
 
+    const dropEntry = (id: string, delta: number) => {
+      const entry = group.entries.find((candidate) => candidate.id === id);
+      if (entry) onMoveEntry?.(group, entry, delta);
+    };
+    const describeEntry = (id: string) => {
+      const entry = group.entries.find((candidate) => candidate.id === id);
+      return entry && { label: entry.name, detail: formatMoney(entry.amount) };
+    };
+
     return (
       <Card style={styles.card}>
-        <View style={styles.header}>
-          <View testID={`budget-group-dot-${group.id}`} style={[styles.dot, { backgroundColor: legible(group.color) }]} />
+        <View style={[styles.header, editMode && styles.headerEdit]}>
+          {editMode && onMoveGroup ? (
+            // El asa ocupa el sitio del punto y toma su color: el grupo se sigue reconociendo.
+            <DragHandle color={legible(group.color)} />
+          ) : (
+            <View testID={`budget-group-dot-${group.id}`} style={[styles.dot, { backgroundColor: legible(group.color) }]} />
+          )}
           <View style={styles.titleBlock}>
             <ThemedText accessibilityRole="header" style={styles.title}>
               {group.name}
@@ -133,24 +150,27 @@ export const BudgetGroupCard = memo(
               Sin líneas este mes.
             </ThemedText>
           ) : (
-            group.entries.map((entry, index) =>
-              openForm?.kind === 'entry' && openForm.id === entry.id && target ? (
-                <BudgetEntryEditor key={entry.id} entry={entry} onDone={closeForm} />
-              ) : (
-                <BudgetEntryRow
-                  key={entry.id}
-                  entry={entry}
-                  onTogglePaid={onTogglePaid}
-                  editMode={editMode}
-                  onMove={onMoveEntry && ((moved, delta) => onMoveEntry(group, moved, delta))}
-                  canMoveUp={index > 0}
-                  canMoveDown={index < group.entries.length - 1}
-                  position={index}
-                  total={group.entries.length}
-                  onEdit={({ id }) => setOpenForm({ kind: 'entry', id })}
-                />
-              ),
-            )
+            <SortableList ids={group.entries.map(({ id }) => id)} onMove={dropEntry} describe={describeEntry}>
+              {group.entries.map((entry, index) => (
+                <SortableItem key={entry.id} id={entry.id}>
+                  {openForm?.kind === 'entry' && openForm.id === entry.id && target ? (
+                    <BudgetEntryEditor entry={entry} onDone={closeForm} />
+                  ) : (
+                    <BudgetEntryRow
+                      entry={entry}
+                      onTogglePaid={onTogglePaid}
+                      editMode={editMode}
+                      onMove={onMoveEntry && ((moved, delta) => onMoveEntry(group, moved, delta))}
+                      canMoveUp={index > 0}
+                      canMoveDown={index < group.entries.length - 1}
+                      position={index}
+                      total={group.entries.length}
+                      onEdit={({ id }) => setOpenForm({ kind: 'entry', id })}
+                    />
+                  )}
+                </SortableItem>
+              ))}
+            </SortableList>
           )}
 
           {editMode && !editingGroup && target && (

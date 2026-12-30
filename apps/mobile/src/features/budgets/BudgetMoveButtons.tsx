@@ -1,6 +1,8 @@
+import { use } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 
 import { IconButton } from '@/components/IconButton';
+import { SortableContext } from '@/components/sortable/sortable.context';
 import { styles } from './BudgetMoveButtons.styles';
 
 interface BudgetMoveButtonsProps {
@@ -15,7 +17,7 @@ interface BudgetMoveButtonsProps {
   total?: number;
 }
 
-// Subir/bajar en la lista: flechas en vez de arrastrar, que funcionan igual con teclado y lector de pantalla.
+// Subir/bajar en la lista: la alternativa al arrastre (DragHandle) para teclado y lector de pantalla.
 export const BudgetMoveButtons = ({
   label,
   testIDPrefix,
@@ -25,7 +27,11 @@ export const BudgetMoveButtons = ({
   position,
   total,
 }: BudgetMoveButtonsProps) => {
+  // La lista mas cercana: la de lineas en una fila, la de grupos en la cabecera de un grupo.
+  const list = use(SortableContext);
+
   const move = (delta: -1 | 1) => {
+    list?.slideNext();
     onMove(delta);
     // La fila cambia de sitio y el lector de pantalla no se entera: se anuncia donde ha quedado.
     if (position !== undefined && total !== undefined) {

@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
+import { SortableItem } from '@/components/sortable/SortableItem';
+import { SortableList } from '@/components/sortable/SortableList';
 import type { BudgetEntry, BudgetGroup } from './budgets.types';
 import { BudgetGroupCard } from './BudgetGroupCard';
 
@@ -250,18 +252,31 @@ describe('BudgetGroupCard en modo edicion', () => {
       const onMoveGroup = jest.fn();
       const onMoveEntry = jest.fn();
       render(
-        <BudgetGroupCard
-          group={group(twoEntries)}
-          onTogglePaid={jest.fn()}
-          editMode
-          target={target}
-          onMoveGroup={onMoveGroup}
-          onMoveEntry={onMoveEntry}
-          {...props}
-        />,
+        <SortableList ids={['g1']} onMove={jest.fn()} describe={() => undefined}>
+          <SortableItem id="g1">
+            <BudgetGroupCard
+              group={group(twoEntries)}
+              onTogglePaid={jest.fn()}
+              editMode
+              target={target}
+              onMoveGroup={onMoveGroup}
+              onMoveEntry={onMoveEntry}
+              {...props}
+            />
+          </SortableItem>
+        </SortableList>,
       );
       return { onMoveGroup, onMoveEntry };
     };
+
+    it('el grupo y cada linea tienen su asa, y fuera del modo edicion ninguna', () => {
+      renderMovable();
+      expect(screen.getAllByTestId(/^drag-handle-/, { includeHiddenElements: true })).toHaveLength(3);
+      screen.unmount();
+
+      renderMovable({ editMode: false });
+      expect(screen.queryAllByTestId(/^drag-handle-/, { includeHiddenElements: true })).toHaveLength(0);
+    });
 
     it('las flechas del grupo llaman a onMoveGroup con el grupo', () => {
       const { onMoveGroup } = renderMovable();

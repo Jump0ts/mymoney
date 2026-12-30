@@ -148,8 +148,8 @@ export const setEntryPaid = (month: BudgetMonthResponse, entryId: string, paid: 
   })),
 });
 
-// Mueve un id una posicion arriba (-1) o abajo (1); devuelve la misma lista si no se puede.
-export const moveId = (ids: string[], id: string, delta: -1 | 1): string[] => {
+// Mueve un id `delta` posiciones, hacia arriba (negativo) o abajo; devuelve la misma lista si no se puede.
+export const moveId = (ids: string[], id: string, delta: number): string[] => {
   const from = ids.indexOf(id);
   const to = from + delta;
   if (from === -1 || to < 0 || to >= ids.length) return ids;
