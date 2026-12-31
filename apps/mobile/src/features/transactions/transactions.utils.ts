@@ -1,5 +1,5 @@
 import type { AmountKey } from '@/components/AmountKeypad';
-import { compareYearMonth, formatDateKey, parseDateKey, toYearMonth, type YearMonth } from '@/utils/date';
+import { formatDateKey, parseDateKey, type Period } from '@/utils/date';
 import type { AddTransactionFormValues } from './transactions.schema';
 import type { CategoryBreakdown, Transaction, TransactionsPage } from './transactions.types';
 import type { TransactionInput } from './useTransactions';
@@ -54,15 +54,11 @@ export const toNewExpenseDefaults = (groupId?: string, date?: string): AddTransa
       }
     : undefined;
 
-export const isCurrentMonth = (month: YearMonth, today: Date = new Date()): boolean =>
-  compareYearMonth(month, toYearMonth(today)) === 0;
-
 // Lo que queda por gastar cada dia del mes en curso, contando hoy. Solo tiene sentido en el mes actual y con saldo a
 // favor: en otro mes, o en numeros rojos, no hay nada que repartir (null).
-export const getDailyAllowance = (balance: number, selected: YearMonth, today: Date = new Date()) => {
-  if (!isCurrentMonth(selected, today) || balance <= 0) return null;
-  const daysInMonth = new Date(selected.year, selected.month, 0).getDate();
-  const daysLeft = daysInMonth - today.getDate() + 1;
+export const getDailyAllowance = (balance: number, { from, to }: Period, today: string) => {
+  if (today < from || today > to || balance <= 0) return null;
+  const daysLeft = (Date.parse(to) - Date.parse(today)) / 86_400_000 + 1;
   return { perDay: balance / daysLeft, daysLeft };
 };
 

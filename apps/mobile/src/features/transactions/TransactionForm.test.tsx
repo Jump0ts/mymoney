@@ -4,6 +4,7 @@ import { useBudgetMonth } from '@/features/budgets/useBudgets';
 import { TransactionForm } from './TransactionForm';
 import type { AddTransactionFormValues } from './transactions.schema';
 
+jest.mock('@/features/months/useMonths');
 jest.mock('@/hooks/useIsDesktop', () => ({ useIsDesktop: jest.fn(() => false) }));
 
 const mockCategories = [

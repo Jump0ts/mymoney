@@ -82,6 +82,8 @@ describe('avisos', () => {
   });
 });
 
+const december = { from: '2026-12-01', to: '2026-12-31' };
+
 describe('apartado', () => {
   it('avisa desde el dia elegido hasta que se saca el dinero', () => {
     const early = item({ potId: 'p', nextDate: '2026-12-25', remindDaysBefore: 3 });
@@ -102,7 +104,7 @@ describe('apartado', () => {
       item({ potId: 'p', amount: '60', moved: true, covered: true }),
       item({ potId: 'otro', amount: '99' }),
     ];
-    expect(potNeed(list, 'p', today)).toBe(15.1);
+    expect(potNeed(list, 'p', december)).toBe(15.1);
   });
 });
 
@@ -117,12 +119,20 @@ describe('pendingThisMonth', () => {
     ['semanal sin confirmar desde el 26 de noviembre: 3, 10, 17, 24 y 31', { nextDate: '2026-11-26', frequency: 'WEEKLY' as const }, 50],
     ['semanal sin confirmar desde el 24 de noviembre: 1, 8, 15, 22 y 29', { nextDate: '2026-11-24', frequency: 'WEEKLY' as const }, 50],
   ])('%s', (_name, over, expected) => {
-    expect(pendingThisMonth([item({ amount: '10', ...over })], today)).toEqual({ expense: expected, income: 0 });
+    expect(pendingThisMonth([item({ amount: '10', ...over })], december)).toEqual({ expense: expected, income: 0 });
+  });
+
+  it('en un mes que empezo antes del dia 1 caben dos cobros mensuales', () => {
+    const january = { from: '2026-12-28', to: '2027-01-31' };
+    const rent = item({ amount: '10', nextDate: '2026-12-31' });
+    expect(pendingThisMonth([rent], january).expense).toBe(20);
+    expect(pendingThisMonth([{ ...rent, covered: true }], january).expense).toBe(10);
+    expect(pendingThisMonth([rent], { from: '2026-12-01', to: '2026-12-27' }).expense).toBe(0);
   });
 
   it('separa los ingresos', () => {
     const list = [item({ amount: '10' }), item({ type: 'INCOME', amount: '1800', nextDate: '2026-12-28' })];
-    expect(pendingThisMonth(list, today)).toEqual({ expense: 10, income: 1800 });
+    expect(pendingThisMonth(list, december)).toEqual({ expense: 10, income: 1800 });
   });
 });
 

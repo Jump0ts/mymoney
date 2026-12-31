@@ -1,4 +1,4 @@
-import { compareYearMonth, getCurrentYearMonth, type YearMonth } from '@/utils/date';
+import { compareYearMonth, type YearMonth } from '@/utils/date';
 import type { WeekdayAverage } from './analysis.types';
 
 const WEEKDAY_NAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
@@ -21,8 +21,7 @@ export const baseLabel = (baseMonths: number): string =>
   baseMonths === 1 ? 'el mes anterior' : `la media de los ${baseMonths} meses anteriores`;
 
 // El mes que llega en la URL ("2026-12"); el actual si falta, no es un mes o es futuro.
-export const parseMonthParam = (param: string | undefined): YearMonth => {
-  const current = getCurrentYearMonth();
+export const parseMonthParam = (param: string | undefined, current: YearMonth): YearMonth => {
   const match = /^(20\d{2})-(0[1-9]|1[0-2])$/.exec(param ?? '');
   if (!match) return current;
   const month = { year: Number(match[1]), month: Number(match[2]) };

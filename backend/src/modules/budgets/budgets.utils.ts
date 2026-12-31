@@ -18,9 +18,8 @@ export const afterMonth = ({ year, month }: YearMonth) => ({
   OR: [{ year: { gt: year } }, { year, month: { gt: month } }],
 });
 
-// Un mes posterior al actual (UTC): se muestra sin guardarlo hasta que el usuario escribe algo en el.
-export const isFutureMonth = (target: YearMonth, now: Date = new Date()): boolean =>
-  compareYearMonth(target, { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1 }) > 0;
+// Un mes posterior al actual: se muestra sin guardarlo hasta que el usuario escribe algo en el.
+export const isFutureMonth = (target: YearMonth, current: YearMonth): boolean => compareYearMonth(target, current) > 0;
 
 // Prefijo del id de las lineas de un mes sin guardar: aun no existen en la base de datos.
 export const PREVIEW_ENTRY_PREFIX = "preview:";

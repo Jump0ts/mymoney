@@ -26,13 +26,12 @@ it('dice con que se compara', () => {
 });
 
 describe('parseMonthParam', () => {
-  beforeEach(() => jest.useFakeTimers().setSystemTime(new Date(2026, 11, 22, 12)));
-  afterEach(() => jest.useRealTimers());
+  const current = { year: 2026, month: 12 };
 
   it('usa el mes de la URL, y el actual si falta, no vale o es futuro', () => {
-    expect(parseMonthParam('2026-09')).toEqual({ year: 2026, month: 9 });
+    expect(parseMonthParam('2026-09', current)).toEqual({ year: 2026, month: 9 });
     for (const param of [undefined, '2026-13', 'hola', '2027-01']) {
-      expect(parseMonthParam(param)).toEqual({ year: 2026, month: 12 });
+      expect(parseMonthParam(param, current)).toEqual(current);
     }
   });
 });

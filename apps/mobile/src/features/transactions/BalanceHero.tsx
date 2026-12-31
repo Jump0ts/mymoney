@@ -6,35 +6,35 @@ import { Skeleton } from '@/components/Skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { CONTENT_FADE_IN } from '@/constants/motion';
 import { useTheme } from '@/hooks/use-theme';
-import type { YearMonth } from '@/utils/date';
+import { formatDateKey, type Period } from '@/utils/date';
 import { formatMoney } from '@/utils/format';
 import type { Summary } from './transactions.types';
-import { getDailyAllowance, isCurrentMonth } from './transactions.utils';
+import { getDailyAllowance } from './transactions.utils';
 import { styles } from './BalanceHero.styles';
 
 interface BalanceHeroProps {
   summary?: Pick<Summary, 'balance' | 'totalIncome' | 'totalExpense'>;
-  selected: YearMonth;
+  period: Period;
   isLoading?: boolean;
   // Recurrentes que aun no han llegado este mes: los gastos se descuentan ya; los ingresos solo se anuncian.
   pending?: { expense: number; income: number };
-  today?: Date;
+  today?: string;
 }
 
 // La cifra protagonista del Resumen: lo que queda del mes (sin los recurrentes que faltan por
 // cobrarse), cuanto de los ingresos se ha ido y, en el mes en curso,
 // cuanto se puede gastar al dia hasta fin de mes.
-export const BalanceHero = ({ summary, selected, isLoading, pending, today = new Date() }: BalanceHeroProps) => {
+export const BalanceHero = ({ summary, period, isLoading, pending, today = formatDateKey(new Date()) }: BalanceHeroProps) => {
   const theme = useTheme();
   const balance = summary?.balance ?? 0;
   const income = summary?.totalIncome ?? 0;
   const expense = summary?.totalExpense ?? 0;
-  const isCurrent = isCurrentMonth(selected, today);
+  const isCurrent = today >= period.from && today <= period.to;
   const spentRatio = income > 0 ? Math.min(expense / income, 1) : expense > 0 ? 1 : 0;
   const due = isCurrent ? (pending?.expense ?? 0) : 0;
   const incoming = isCurrent ? (pending?.income ?? 0) : 0;
   const available = balance - due;
-  const allowance = getDailyAllowance(available, selected, today);
+  const allowance = getDailyAllowance(available, period, today);
 
   // En rojo solo por lo que aun no se ha cobrado, o a la espera de un ingreso que lo cubre, no es haberse pasado.
   const isOver = balance < 0 && available + incoming < 0;

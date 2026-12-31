@@ -8,4 +8,5 @@ export type FormTarget =
   | { pathname: '/recurring-form'; params?: { id?: string } }
   | { pathname: '/account-form'; params?: { id?: string; parentId?: string; card?: string } }
   | { pathname: '/transfer-form'; params?: { fromId?: string; toId?: string } }
+  | { pathname: '/month-start'; params: { year: string; month: string } }
   | { pathname: '/pay-entry'; params: PayEntryParams };
