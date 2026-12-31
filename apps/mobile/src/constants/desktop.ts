@@ -30,6 +30,19 @@ export const DESKTOP_COLUMNS = {
   alignItems: 'start',
 } as unknown as ViewStyle;
 
+// Para tarjetas de alturas muy distintas: el grid alinea por filas y deja un hueco bajo la mas corta. Aqui se apilan en
+// columnas de altura parecida (se leen de arriba abajo), con el mismo minimo de 340 por columna. El `gap` no separa en
+// vertical: lo hace el margen de cada tarjeta, y el negativo quita el que sobra tras la ultima.
+export const DESKTOP_STACKED_COLUMNS = {
+  display: 'block',
+  columnCount: 2,
+  columnWidth: 340,
+  columnGap: Spacing.three,
+  marginBottom: -Spacing.three,
+} as unknown as ViewStyle;
+
+export const DESKTOP_STACKED_ITEM = { breakInside: 'avoid', marginBottom: Spacing.three } as unknown as ViewStyle;
+
 // Una cabecera fija encima de una lista reserva el mismo hueco que su barra de desplazamiento: sin el, centradas las
 // dos, no quedan alineadas.
 export const DESKTOP_SCROLL_GUTTER = { overflow: 'hidden', scrollbarGutter: 'stable' } as unknown as ViewStyle;

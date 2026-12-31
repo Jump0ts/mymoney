@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import { FadeInLeft, FadeInRight, FadeOutLeft, FadeOutRight } from 'react-native-reanimated';
 import { MonthYearPicker } from './MonthYearPicker';
@@ -10,6 +10,17 @@ describe('MonthYearPicker', () => {
     render(<MonthYearPicker year={2026} month={6} onChange={jest.fn()} />);
 
     expect(screen.getByText('Junio de 2026')).toBeTruthy();
+  });
+
+  it('las fechas del mes estan dentro del boton: al pulsarlo encoge lo que se ve', () => {
+    const onDetailPress = jest.fn();
+    render(<MonthYearPicker year={2027} month={1} onChange={jest.fn()} detail="28 dic – 31 ene" onDetailPress={onDetailPress} />);
+
+    const button = screen.getByTestId('month-picker-detail');
+    expect(within(button).getByText('Enero de 2027')).toBeTruthy();
+    expect(within(button).getByText('28 dic – 31 ene')).toBeTruthy();
+    fireEvent.press(button);
+    expect(onDetailPress).toHaveBeenCalledTimes(1);
   });
 
   it('llama a onChange con el mes anterior al pulsar la flecha izquierda', () => {

@@ -3,6 +3,7 @@ import { memo } from 'react';
 import { View } from 'react-native';
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
+import { DragHandle } from '@/components/sortable/DragHandle';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { notify } from '@/utils/alert';
@@ -49,6 +50,7 @@ export const BudgetEntryRow = memo(
     if (editMode) {
       return (
         <View style={[styles.editRow, { borderTopColor: theme.border }]}>
+          {onMove && <DragHandle />}
           <AnimatedPressable
             testID={`budget-entry-${entry.id}`}
             accessibilityRole="button"

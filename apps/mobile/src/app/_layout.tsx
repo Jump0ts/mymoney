@@ -82,6 +82,10 @@ const RootLayout = () => {
                     name="transfer-form"
                     options={{ presentation: 'modal', headerShown: true, title: 'Traspaso' }}
                   />
+                  <Stack.Screen
+                    name="month-start"
+                    options={{ presentation: 'modal', headerShown: true, title: 'Inicio del mes' }}
+                  />
                   <Stack.Screen name="analysis" />
                   <Stack.Screen
                     name="recurring-form"

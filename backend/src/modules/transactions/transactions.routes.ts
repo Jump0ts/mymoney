@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { Prisma } from "@prisma/client";
+import { Prisma, type TransactionType } from "@prisma/client";
 import { prisma } from "../../prisma.js";
 import { requireAuth } from "../../middleware/auth.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
@@ -14,9 +14,12 @@ import {
   updateTransactionSchema,
 } from "./transactions.schema.js";
 import { toCsv } from "./transactions.csv.js";
-import type { MonthlyBreakdownRow } from "./transactions.types.js";
+import type { DailyBreakdownRow } from "./transactions.types.js";
 import { assertAccount, defaultAccountId } from "../accounts/accounts.service.js";
 import { ensureMonth, findOwnedGroup } from "../budgets/budgets.service.js";
+import { addMonths } from "../budgets/budgets.utils.js";
+import { getStarts } from "../months/months.service.js";
+import { monthKey, monthOf, startOf } from "../months/months.utils.js";
 import {
   LINK_EXCLUSIVE,
   LINK_ONLY_EXPENSE,
@@ -24,7 +27,6 @@ import {
   coversEntry,
   createEntryForExpense,
   entryNameFor,
-  monthOf,
   releaseEntry,
   setEntryPaid,
   transactionInclude,
@@ -155,26 +157,30 @@ transactionsRouter.get(
       })
       .sort((a, b) => b.total - a.total);
 
-    const byMonth = await prisma.$queryRaw<MonthlyBreakdownRow[]>(Prisma.sql`
-      SELECT date_trunc('month', "occurredAt") AS month, "type", SUM("amount") AS total
+    // Por dias: el mes al que cuenta cada uno depende de cuando empezo.
+    const byDay = await prisma.$queryRaw<DailyBreakdownRow[]>(Prisma.sql`
+      SELECT date_trunc('day', "occurredAt") AS day, "type", SUM("amount") AS total
       FROM "Transaction"
       WHERE "userId" = ${userId}
       ${query.from ? Prisma.sql`AND "occurredAt" >= ${query.from}` : Prisma.empty}
       ${query.to ? Prisma.sql`AND "occurredAt" <= ${query.to}` : Prisma.empty}
-      GROUP BY month, "type"
-      ORDER BY month ASC
+      GROUP BY day, "type"
+      ORDER BY day ASC
     `);
+    const starts = await getStarts(userId);
+    const byMonth = new Map<string, { month: string; type: TransactionType; total: Prisma.Decimal }>();
+    for (const { day, type, total } of byDay) {
+      const month = monthKey(monthOf(day, starts));
+      const sum = byMonth.get(month + type)?.total ?? new Prisma.Decimal(0);
+      byMonth.set(month + type, { month, type, total: sum.plus(total) });
+    }
 
     res.json({
       totalIncome,
       totalExpense,
       balance: totalIncome - totalExpense,
       byCategory,
-      byMonth: byMonth.map((row) => ({
-        month: row.month.toISOString().slice(0, 7),
-        type: row.type,
-        total: Number(row.total),
-      })),
+      byMonth: [...byMonth.values()].map((row) => ({ ...row, total: Number(row.total) })),
     });
   }),
 );
@@ -185,8 +191,9 @@ transactionsRouter.get(
   "/export",
   asyncHandler(async (req, res) => {
     const { year, month } = exportQuerySchema.parse(req.query);
-    const from = new Date(Date.UTC(year, month ? month - 1 : 0, 1));
-    const until = month ? new Date(Date.UTC(year, month, 1)) : new Date(Date.UTC(year + 1, 0, 1));
+    const starts = await getStarts(req.auth!.userId);
+    const from = startOf({ year, month: month ?? 1 }, starts);
+    const until = startOf(month ? addMonths({ year, month }, 1) : { year: year + 1, month: 1 }, starts);
 
     const transactions = await prisma.transaction.findMany({
       where: { userId: req.auth!.userId, occurredAt: { gte: from, lt: until } },
@@ -217,7 +224,7 @@ transactionsRouter.post(
     if (body.accountId) await assertAccount(userId, body.accountId);
 
     // Con grupo, el gasto crea su propia linea puntual: el mes se guarda antes (puede generarse desde la plantilla).
-    const month = monthOf(body.occurredAt);
+    const month = monthOf(body.occurredAt, await getStarts(userId));
     if (budgetGroupId) {
       await findOwnedGroup(userId, budgetGroupId);
       await ensureMonth(userId, month);
@@ -293,7 +300,7 @@ transactionsRouter.patch(
     // Una linea creada con este gasto vive en el mes del gasto: si la fecha cambia de mes, se rehace en el nuevo
     // (mismo grupo) en vez de dejarla en un mes que ya no le corresponde.
     const own = existing.budgetEntry;
-    const month = monthOf(occurredAt);
+    const month = monthOf(occurredAt, await getStarts(userId));
     let newGroupId = budgetGroupId;
     if (!newGroupId && own?.fromTransaction && nextLink === own.id) {
       if (month.year !== own.year || month.month !== own.month) newGroupId = own.groupId;

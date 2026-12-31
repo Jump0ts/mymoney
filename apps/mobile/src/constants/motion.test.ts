@@ -1,5 +1,10 @@
 import { CONTENT_FADE_IN, Duration, EASE_IN_OUT, EASE_IN_OUT_CSS, EASE_OUT, EASE_OUT_CSS, ROW_EXIT, ROW_REFLOW } from './motion';
 
+// Lo que hace Reanimated con una curva en iOS y Android. Con requireActual y no con import, que meteria sus fuentes en tsc.
+const { normalizeTimingFunction } = jest.requireActual<{ normalizeTimingFunction: (curve: unknown) => unknown }>(
+  'react-native-reanimated/src/css/native/normalization/common/settings',
+);
+
 describe('motion', () => {
   it('ninguna animacion de interfaz pasa de 300 ms (el latido del skeleton es un bucle, no una transicion)', () => {
     const { pulse, ...ui } = Duration;
@@ -15,10 +20,9 @@ describe('motion', () => {
     expect(Duration.press).toBeLessThanOrEqual(150);
   });
 
-  it('las curvas son las de la skill: salida fuerte y entrada-salida; nunca ease-in', () => {
-    expect(EASE_OUT_CSS).toBe('cubic-bezier(0.23, 1, 0.32, 1)');
-    expect(EASE_IN_OUT_CSS).toBe('cubic-bezier(0.77, 0, 0.175, 1)');
-    expect(`${EASE_OUT_CSS}${EASE_IN_OUT_CSS}`).not.toMatch(/ease-in(?!-out)/);
+  it('las curvas son las de la skill, en la forma que admiten iOS y Android (una cadena lanza un error)', () => {
+    expect(normalizeTimingFunction(EASE_OUT_CSS)).toEqual({ name: 'cubicBezier', x1: 0.23, y1: 1, x2: 0.32, y2: 1 });
+    expect(normalizeTimingFunction(EASE_IN_OUT_CSS)).toEqual({ name: 'cubicBezier', x1: 0.77, y1: 0, x2: 0.175, y2: 1 });
   });
 
   it('las animaciones de layout llevan curva (sin ella la web usa linear)', () => {

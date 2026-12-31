@@ -6,6 +6,31 @@ author. Versions before 1.0.0 were **betas**.
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-31
+
+> Months can start on payday, and the budget is ordered by dragging.
+
+### Added
+
+- **Start a month on payday.** Around the end of the month the overview offers *Empezar enero*: pick the day you were paid and everything from that day counts for the new month in the overview, movements, budget and analysis. Movements keep their real date, the app says how many change month before you confirm, and it can be changed or undone from the dates under the month's name. Without using it, months are still calendar months.
+- **Order the budget by dragging.** In edit mode every line and every group has a handle for the mouse or the finger: a label follows it and the rest move aside to leave the gap where it will land. The screen scrolls near its edges, Escape cancels on the web, and lines stay within their group.
+
+### Changed
+- **Budget on desktop**: groups are laid out in columns that fill the height, without the empty gaps next to tall cards.
+- **The arrows stay** as the alternative for keyboard and screen readers, and rows now slide to their new place.
+- **Motion**: on release, the label keeps the speed of the finger as it settles; the overview's notices fade in; and the month's dates respond when pressed.
+
+### Fixed
+- **Animation curves on iOS and Android.** Buttons, progress bars, notices and the type selector used a curve format that Reanimated only accepts on the web; its native code rejects it with an error. Present since 0.6.0.
+
+### Upgrading
+- **One migration**, applied by the deployment after its backup. It adds a table (`MonthStart`) and does not touch existing data.
+- **The web and the API are deployed together.** Reload any tab left open.
+- **Android** needs a new APK to get the changes.
+
+### Known limitations
+- Dragging lines between groups is not possible.
+
 ## [1.0.0] — 2026-12-29
 
 > First stable release: a new look (*Tinta y lima*), a desktop version of the web, recurring charges, accounts and credit cards, reminders before a charge, and payments made with the phone proposed as expenses.
@@ -262,6 +287,7 @@ author. Versions before 1.0.0 were **betas**.
 - Automatic payment detection (Android only), multiple accounts/wallets, and recurring expenses outside the budget.
 - Screenshots and a public demo.
 
+[1.1.0]: https://github.com/Jump0ts/mymoney/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Jump0ts/mymoney/releases/tag/v1.0.0
 [0.6.0]: https://github.com/Jump0ts/mymoney/releases/tag/v0.6.0-beta
 [0.5.1]: https://github.com/Jump0ts/mymoney/releases/tag/v0.5.1-beta

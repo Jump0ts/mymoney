@@ -1,6 +1,6 @@
 import { parseAmountInput, roundMoney } from '@/features/budgets/budgets.utils';
 import type { BudgetMonthResponse } from '@/features/budgets/budgets.types';
-import { formatDateKey, formatMonthKey, toYearMonth } from '@/utils/date';
+import { addMonths, formatDateKey, formatMonthKey, parseMonthKey, type Period } from '@/utils/date';
 import { formatMonthLabel, toAmountText } from '@/utils/format';
 import type { RecurringFormValues } from './recurring.schema';
 import type { Recurring, RecurringChanges, RecurringFrequency, RecurringInput } from './recurring.types';
@@ -45,21 +45,25 @@ export const whenLabel = (dateKey: string, today: Date = new Date()): string => 
 export const isWaiting = (item: Recurring, today: Date = new Date()): boolean =>
   !item.autoPost && daysUntil(item.nextDate, today) <= 0;
 
-// Lo que queda por cobrarse y por recibir de los recurrentes hasta fin de mes. Un cargo de un mes anterior que espera
-// confirmacion no cuenta (se apuntara en su mes), pero el de este mes, si.
-export const pendingThisMonth = (items: Recurring[], today: Date = new Date()) => {
-  const month = formatMonthKey(toYearMonth(today));
-  const lastDay = formatDateKey(new Date(today.getFullYear(), today.getMonth() + 1, 0, 12));
+// El cobro numero `n` despues del proximo (0: el proximo). Uno mensual en un mes mas corto cae en su ultimo dia.
+const chargeDate = ({ nextDate, frequency }: Recurring, n: number): string => {
+  const { year, month } = parseMonthKey(nextDate);
+  const day = Number(nextDate.slice(8));
+  if (frequency === 'WEEKLY') return formatDateKey(new Date(year, month - 1, day + 7 * n, 12));
+  const target = addMonths({ year, month }, frequency === 'YEARLY' ? 12 * n : n);
+  const lastDay = new Date(target.year, target.month, 0).getDate();
+  return `${formatMonthKey(target)}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
+};
+
+// Lo que queda por cobrarse y por recibir de los recurrentes en el mes en curso (`period`). Un cargo de un mes anterior
+// que espera confirmacion no cuenta (se apuntara en su mes), pero el de este mes, si.
+export const pendingThisMonth = (items: Recurring[], period: Period) => {
   const charges = (item: Recurring) => {
-    if (item.nextDate > lastDay) return 0;
-    const inMonth = item.nextDate.startsWith(month);
-    if (item.frequency === 'WEEKLY') {
-      const weeks = Math.floor((dayNumber(lastDay) - dayNumber(item.nextDate)) / 7) + 1;
-      const before = inMonth ? 0 : Math.ceil((dayNumber(`${month}-01`) - dayNumber(item.nextDate)) / 7);
-      return weeks - before;
-    }
-    if (inMonth) return item.covered ? 0 : 1;
-    return item.frequency === 'MONTHLY' ? 1 : 0;
+    let count = 0;
+    for (let n = 0; chargeDate(item, n) <= period.to; n += 1) if (chargeDate(item, n) >= period.from) count += 1;
+    // Ya tiene su gasto: el proximo no se apuntara otra vez.
+    const isPaid = item.covered && item.frequency !== 'WEEKLY' && item.nextDate >= period.from && count > 0;
+    return isPaid ? count - 1 : count;
   };
   const sum = (type: Recurring['type']) =>
     items.filter((item) => item.type === type).reduce((total, item) => total + charges(item) * Number(item.amount), 0);
@@ -78,13 +82,12 @@ export const recurringNotices = (items: Recurring[], today: Date = new Date()): 
 export const needsMove = (item: Recurring): boolean => Boolean(item.potId) && !item.moved && !item.covered;
 
 // Lo que tiene que haber en un apartado para los cargos que le quedan este mes, sin lo que ya ha salido de el.
-export const potNeed = (items: Recurring[], potId: string, today: Date = new Date()): number => {
+export const potNeed = (items: Recurring[], potId: string, period: Period): number => {
   const covers = items.filter((item) => item.potId === potId);
-  const month = formatMonthKey(toYearMonth(today));
   const out = covers
-    .filter((item) => item.moved && !item.covered && item.nextDate.startsWith(month))
+    .filter((item) => item.moved && !item.covered && item.nextDate >= period.from && item.nextDate <= period.to)
     .reduce((sum, item) => sum + Number(item.amount), 0);
-  return roundMoney(pendingThisMonth(covers, today).expense - out);
+  return roundMoney(pendingThisMonth(covers, period).expense - out);
 };
 
 // Lineas del presupuesto que puede pagar un recurrente: gastos que se repiten cada mes. Uno semanal cobra varias veces al

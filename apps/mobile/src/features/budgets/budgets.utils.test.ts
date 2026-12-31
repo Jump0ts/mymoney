@@ -407,6 +407,11 @@ describe('moveId', () => {
     expect(moveId(['a', 'b', 'c'], 'b', 1)).toEqual(['a', 'c', 'b']);
   });
 
+  it('mueve varias posiciones de una vez, como al arrastrar', () => {
+    expect(moveId(['a', 'b', 'c', 'd'], 'a', 2)).toEqual(['b', 'c', 'a', 'd']);
+    expect(moveId(['a', 'b', 'c', 'd'], 'd', -3)).toEqual(['d', 'a', 'b', 'c']);
+  });
+
   it('en los extremos o con un id desconocido deja la lista igual', () => {
     const ids = ['a', 'b', 'c'];
 

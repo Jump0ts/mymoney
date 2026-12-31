@@ -2,7 +2,7 @@ import { type ReactElement, type ReactNode, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
-import { Duration, EASE_OUT_CSS } from '@/constants/motion';
+import { CONTENT_FADE_IN, Duration, EASE_OUT_CSS } from '@/constants/motion';
 import { useResetWhenChanged } from '@/hooks/useResetWhenChanged';
 import { useStableCallback } from '@/hooks/useStableCallback';
 import { styles } from './CollapsingList.styles';
@@ -43,9 +43,12 @@ const CollapsingRow = ({ isLeaving, onGone, children }: CollapsingRowProps) => {
       ]}
       aria-hidden={isLeaving}
       importantForAccessibility={isLeaving ? 'no-hide-descendants' : 'auto'}>
-      <View style={styles.content} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
+      <Animated.View
+        entering={CONTENT_FADE_IN}
+        style={styles.content}
+        onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
         {children}
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 };
@@ -57,7 +60,7 @@ interface CollapsingListProps<T> {
   footer?: ReactNode;
 }
 
-// Lista corta de avisos: el que se quita se funde y encoge, y lo de debajo sube con el en vez de saltar. Anima el alto
+// Lista corta de avisos: el nuevo entra con un fundido; el que se quita se funde y encoge, y lo de debajo sube con el en vez de saltar. Anima el alto
 // porque una animacion de layout solo mueve a sus hermanas, no al resto de la pantalla.
 export const CollapsingList = <T extends { id: string }>({ items, renderItem, footer }: CollapsingListProps<T>) => {
   // Las filas de ahora y las que se estan yendo, cada una en su sitio.

@@ -29,6 +29,7 @@ model User {
   budgetGroups        BudgetGroup[]
   budgetItems         BudgetItem[]
   budgetMonths        BudgetMonth[]
+  monthStarts         MonthStart[]
   budgetEntries       BudgetEntry[]
   savedColors         SavedColor[]
   favorites           Favorite[]
@@ -149,6 +150,18 @@ model BudgetMonth {
   income Decimal @default(0) @db.Decimal(12, 2)
 
   @@unique([userId, year, month])
+}
+
+// Dia en que empieza un mes del usuario cuando no es el 1: el 28 de diciembre si cobro ese dia y ya gasta de enero. Desde
+// el, todo cuenta para ese mes y el anterior acaba la vispera. Sin fila, el mes es el del calendario.
+model MonthStart {
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId   String
+  year     Int
+  month    Int
+  startsOn DateTime @db.Date
+
+  @@id([userId, year, month])
 }
 
 // Linea de un mes. itemId es null en las lineas puntuales (solo ese mes) y se

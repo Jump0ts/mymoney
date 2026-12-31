@@ -1,4 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+import { SortableItem } from '@/components/sortable/SortableItem';
+import { SortableList } from '@/components/sortable/SortableList';
 import { notify } from '@/utils/alert';
 import type { BudgetEntry } from './budgets.types';
 import { BudgetEntryRow } from './BudgetEntryRow';
@@ -17,6 +20,13 @@ const fixed = (overrides: Partial<BudgetEntry> = {}): BudgetEntry => ({
   position: 0,
   ...overrides,
 });
+
+// El asa de arrastrar necesita estar dentro de una lista ordenable.
+const SortableRow = ({ children }: { children: ReactNode }) => (
+  <SortableList ids={['e1']} onMove={jest.fn()} describe={() => undefined}>
+    <SortableItem id="e1">{children}</SortableItem>
+  </SortableList>
+);
 
 describe('BudgetEntryRow (linea fija)', () => {
   it('muestra el nombre y el importe', () => {
@@ -76,6 +86,7 @@ describe('BudgetEntryRow (modo edicion)', () => {
     const entry = fixed();
     render(
       <BudgetEntryRow entry={entry} onTogglePaid={jest.fn()} editMode onMove={onMove} canMoveUp canMoveDown={false} />,
+      { wrapper: SortableRow },
     );
 
     fireEvent.press(screen.getByLabelText('Subir Netflix'));
