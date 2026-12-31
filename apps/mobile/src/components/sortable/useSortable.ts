@@ -8,13 +8,13 @@ import {
   useFrameCallback,
   useReducedMotion,
   useSharedValue,
-  withTiming,
+  withSpring,
 } from 'react-native-reanimated';
 import type Animated from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { DISABLED_OPACITY } from '@/constants/layout';
-import { Duration, EASE_OUT } from '@/constants/motion';
+import { Duration, SETTLE_SPRING } from '@/constants/motion';
 import { useResetWhenChanged } from '@/hooks/useResetWhenChanged';
 import { useStableCallback } from '@/hooks/useStableCallback';
 import { thresholdHaptic } from '@/lib/haptics';
@@ -82,6 +82,8 @@ export const useSortable = ({ ids, gap, tall, onMove }: UseSortableOptions) => {
   // pierde y, si el dedo se levanta antes, no se empieza nada.
   const pressed = useSharedValue(false);
   const moving = useSharedValue(false);
+  // Ejes de la etiqueta que aun no han llegado a su sitio. Hasta que se posa no se puede arrastrar otra cosa.
+  const settling = useSharedValue(0);
   const measured = useRef<typeof active>(null);
   const snapshot = useSharedValue<Snapshot | null>(null);
   const target = useSharedValue<DropTarget | null>(null);
@@ -181,7 +183,7 @@ export const useSortable = ({ ids, gap, tall, onMove }: UseSortableOptions) => {
   });
 
   const release = useCallback(
-    (success: boolean) => {
+    (success: boolean, velocityX = 0, velocityY = 0) => {
       'worklet';
       pressed.set(false);
       moving.set(false);
@@ -195,34 +197,39 @@ export const useSortable = ({ ids, gap, tall, onMove }: UseSortableOptions) => {
       snapshot.set(null);
       target.set(null);
       // La etiqueta llega a su sitio (o vuelve) antes de desaparecer, en vez de cortarse donde estaba el dedo.
-      const config = { duration: Duration.press, easing: EASE_OUT };
-      ghostX.set(withTiming(landing && delta !== 0 ? landing.x : snap.rects[snap.from].x, config));
-      ghostY.set(
-        withTiming(restingY(snap.rects, snap.from, landing, { gap, tall }), config, () => {
-          scheduleOnRN(finish, id, delta);
-        }),
-      );
+      const arrive = () => {
+        'worklet';
+        settling.set(settling.get() - 1);
+        if (settling.get() === 0) scheduleOnRN(finish, id, delta);
+      };
+      const x = landing && delta !== 0 ? landing.x : snap.rects[snap.from].x;
+      const y = restingY(snap.rects, snap.from, landing, { gap, tall });
+      settling.set(2);
+      ghostX.set(withSpring(x, { ...SETTLE_SPRING, velocity: velocityX }, arrive));
+      ghostY.set(withSpring(y, { ...SETTLE_SPRING, velocity: velocityY }, arrive));
     },
-    [finish, gap, ghostX, ghostY, moving, pressed, snapshot, tall, target, update],
+    [finish, gap, ghostX, ghostY, moving, pressed, settling, snapshot, tall, target, update],
   );
 
   const press = useCallback(
     (x: number, y: number) => {
       'worklet';
+      if (settling.get() > 0) return;
       pressed.set(true);
       pressX.set(x);
       pressY.set(y);
       translationX.set(0);
       translationY.set(0);
     },
-    [pressX, pressY, pressed, translationX, translationY],
+    [pressX, pressY, pressed, settling, translationX, translationY],
   );
 
   const start = useCallback(() => {
     'worklet';
+    if (!pressed.get()) return;
     moving.set(true);
     scheduleOnRN(show);
-  }, [moving, show]);
+  }, [moving, pressed, show]);
 
   const move = useCallback(
     (x: number, y: number) => {

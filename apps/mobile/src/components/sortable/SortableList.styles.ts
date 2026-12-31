@@ -7,6 +7,9 @@ export const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     left: 0,
+    pointerEvents: 'none',
+  },
+  tag: {
     minHeight: GHOST_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
@@ -15,7 +18,6 @@ export const styles = StyleSheet.create({
     borderRadius: Radius.medium,
     borderWidth: 1,
     boxShadow: '0px 6px 16px rgba(0, 0, 0, 0.3)',
-    pointerEvents: 'none',
   },
   label: { flex: 1, minWidth: 0 },
 });

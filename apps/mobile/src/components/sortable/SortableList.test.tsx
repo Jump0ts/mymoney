@@ -5,12 +5,19 @@ import type { PanGesture } from 'react-native-gesture-handler';
 import { getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
 import { ROW_REFLOW } from '@/constants/motion';
+import { withSpring } from 'react-native-reanimated';
 import { measureRect } from '@/lib/measure';
 import { DragHandle } from './DragHandle';
 import { SortableContext } from './sortable.context';
 import { SortableItem } from './SortableItem';
 import { SortableList } from './SortableList';
 
+// El muelle dura mas que un test: se apunta con que se llama y, si no se dice otra cosa, llega al momento.
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  ...jest.requireActual('react-native-reanimated'),
+  withSpring: jest.fn(),
+}));
 jest.mock('@/lib/measure', () => ({ measureRect: jest.fn() }));
 
 const IDS = ['a', 'b', 'c'];
@@ -53,11 +60,23 @@ const handleOf = (id: string) => {
         handlers.onStart?.(at(by));
         handlers.onUpdate?.(at(by));
       }),
-    release: (success = true) => act(async () => handlers.onFinalize?.(at(0), success)),
+    release: (success = true, velocityY = 0) =>
+      act(async () => handlers.onFinalize?.({ ...(at(0) as object), velocityX: 0, velocityY } as never, success)),
   };
 };
 
+const mockSpring = jest.mocked(withSpring);
+
 describe('SortableList', () => {
+  const arrivals: (() => void)[] = [];
+  beforeEach(() => {
+    arrivals.length = 0;
+    mockSpring.mockReset().mockImplementation(((toValue: number, _config: object, arrive: () => void) => {
+      setTimeout(arrive, 0);
+      return toValue;
+    }) as never);
+  });
+
   // La etiqueta se asienta en su sitio antes de aplicar el cambio.
   const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 250)));
 
@@ -123,6 +142,32 @@ describe('SortableList', () => {
 
     expect(onMove).not.toHaveBeenCalled();
     expect(screen.queryByTestId('sortable-ghost')).toBeNull();
+  });
+
+  it('la etiqueta se posa con la velocidad del dedo, y hasta entonces no se coge otra', async () => {
+    mockSpring.mockImplementation(((toValue: number, _config: object, arrive: () => void) => {
+      arrivals.push(arrive);
+      return toValue;
+    }) as never);
+    const onMove = setup();
+    const first = handleOf('a');
+    await first.press();
+    await first.moveBy(ROW * 2);
+    await first.release(true, 900);
+    expect(mockSpring.mock.calls[1][1]).toMatchObject({ velocity: 900, dampingRatio: 1 });
+
+    const second = handleOf('b');
+    await second.press();
+    await second.moveBy(ROW * 2);
+    await second.release();
+    expect(mockSpring).toHaveBeenCalledTimes(2);
+
+    // Con un solo eje en su sitio aun no se aplica.
+    await act(async () => arrivals[1]());
+    expect(onMove).not.toHaveBeenCalled();
+    await act(async () => arrivals[0]());
+    await settle();
+    expect(onMove.mock.calls).toEqual([['a', 2]]);
   });
 
   it('tocar el asa sin moverla no muestra nada', async () => {

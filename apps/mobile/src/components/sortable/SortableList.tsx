@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { type StyleProp, View, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import Animated, { type CSSAnimationKeyframes, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
+import { Duration, EASE_OUT_CSS } from '@/constants/motion';
 import { useTheme } from '@/hooks/use-theme';
 import { SortableContext } from './sortable.context';
 import { styles } from './SortableList.styles';
@@ -23,8 +24,20 @@ interface SortableListProps {
   children: ReactNode;
 }
 
+// La etiqueta se levanta de la fila al cogerla. En una capa propia: la de fuera ya usa `transform` para seguir al dedo.
+const liftKeyframes: CSSAnimationKeyframes = {
+  from: { opacity: 0, transform: [{ scale: 0.97 }] },
+  to: { opacity: 1, transform: [{ scale: 1 }] },
+};
+const liftStyle = {
+  animationName: liftKeyframes,
+  animationDuration: Duration.press,
+  animationTimingFunction: EASE_OUT_CSS,
+};
+
 export const SortableList = ({ ids, onMove, describe, gap = 0, tall = false, style, children }: SortableListProps) => {
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
   const { drag, containerRef, ghostX, ghostY, ghostWidth } = useSortable({ ids, gap, tall, onMove });
   const ghost = drag.activeId ? describe(drag.activeId) : undefined;
 
@@ -38,15 +51,20 @@ export const SortableList = ({ ids, onMove, describe, gap = 0, tall = false, sty
       <View ref={containerRef} collapsable={false}>
         <View style={style}>{children}</View>
         {ghost && (
-          <Animated.View
-            testID="sortable-ghost"
-            style={[styles.ghost, { backgroundColor: theme.backgroundSelected, borderColor: theme.primary }, ghostStyle]}>
-            <ThemedText type="smallBold" numberOfLines={1} style={styles.label}>
-              {ghost.label}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-              {ghost.detail}
-            </ThemedText>
+          <Animated.View testID="sortable-ghost" style={[styles.ghost, ghostStyle]}>
+            <Animated.View
+              style={[
+                styles.tag,
+                { backgroundColor: theme.backgroundSelected, borderColor: theme.primary },
+                !reducedMotion && liftStyle,
+              ]}>
+              <ThemedText type="smallBold" numberOfLines={1} style={styles.label}>
+                {ghost.label}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                {ghost.detail}
+              </ThemedText>
+            </Animated.View>
           </Animated.View>
         )}
       </View>

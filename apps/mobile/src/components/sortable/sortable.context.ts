@@ -27,7 +27,8 @@ export interface SortableDrag {
   press: (x: number, y: number) => void;
   start: () => void;
   move: (x: number, y: number) => void;
-  release: (success: boolean) => void;
+  // Con la velocidad del dedo al soltar, en px/s.
+  release: (success: boolean, velocityX?: number, velocityY?: number) => void;
 }
 
 export const SortableContext = createContext<SortableDrag | null>(null);

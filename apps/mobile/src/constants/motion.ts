@@ -30,6 +30,10 @@ export const Duration = {
   pulse: 700,
 } as const;
 
+// Lo que se suelta tras arrastrarlo: sigue la velocidad del dedo y se posa sin rebote. La duracion de un muelle es la
+// percibida; la real es 1,5 veces mas (300 ms).
+export const SETTLE_SPRING = { duration: 200, dampingRatio: 1, overshootClamping: true } as const;
+
 // Constructores de animaciones de layout. Se crean una vez, fuera de los componentes: reutilizarlos evita
 // reconstruirlos en cada render. Siempre con curva: sin ella la web usa linear.
 export const CONTENT_FADE_IN = FadeIn.duration(Duration.content).easing(EASE_OUT);

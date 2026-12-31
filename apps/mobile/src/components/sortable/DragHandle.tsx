@@ -35,7 +35,7 @@ export const DragHandle = ({ color }: { color?: string }) => {
         })
         .onStart(() => start())
         .onUpdate((event) => move(event.absoluteX, event.absoluteY))
-        .onFinalize((_event, success) => release(success))
+        .onFinalize((event, success) => release(success, event.velocityX, event.velocityY))
     );
   }, [grab, id, move, press, release, start]);
 

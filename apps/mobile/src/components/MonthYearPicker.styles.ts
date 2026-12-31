@@ -15,6 +15,6 @@ export const styles = StyleSheet.create({
   label: { textAlign: 'center' },
   detail: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   // Algo mas alta que el texto, para llegar a 44 px.
-  detailTouch: { position: 'absolute', left: 0, right: 0, top: -Spacing.one, bottom: -Spacing.one },
+  detailTouch: { alignSelf: 'stretch', alignItems: 'center', paddingVertical: Spacing.one, marginVertical: -Spacing.one },
   detailText: { lineHeight: 16 },
 });
