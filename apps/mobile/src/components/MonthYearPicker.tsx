@@ -60,6 +60,22 @@ export const MonthYearPicker = ({ year, month, onChange, maxMonthsAhead = 0, cur
   const next = addMonths({ year, month }, 1);
   const disableNext = compareYearMonth(next, addMonths(current, maxMonthsAhead)) > 0;
 
+  const label = (
+    <>
+      <ThemedText type="smallBold" maxFontSizeMultiplier={LABEL_MAX_FONT_SCALE} style={styles.label}>
+        {formatMonthYearLabel(year, month)}
+      </ThemedText>
+      {detail && (
+        <View style={styles.detail}>
+          <ThemedText type="caption" themeColor="textSecondary" maxFontSizeMultiplier={LABEL_MAX_FONT_SCALE} style={styles.detailText}>
+            {detail}
+          </ThemedText>
+          {onDetailPress && <Feather name="edit-2" size={10} color={theme.textSecondary} />}
+        </View>
+      )}
+    </>
+  );
+
   const arrowStyle = [styles.arrow, { backgroundColor: theme.backgroundElement, borderColor: theme.border }];
 
   return (
@@ -78,27 +94,19 @@ export const MonthYearPicker = ({ year, month, onChange, maxMonthsAhead = 0, cur
           entering={(direction === 'forward' ? FadeInRight : FadeInLeft).duration(LABEL_DURATION).easing(EASE_OUT)}
           exiting={(direction === 'forward' ? FadeOutLeft : FadeOutRight).duration(LABEL_DURATION).easing(EASE_OUT)}
           style={styles.labelAnimated}>
-          <ThemedText type="smallBold" maxFontSizeMultiplier={LABEL_MAX_FONT_SCALE} style={styles.label}>
-            {formatMonthYearLabel(year, month)}
-          </ThemedText>
-          {detail && (
-            <View style={styles.detail}>
-              <ThemedText type="caption" themeColor="textSecondary" maxFontSizeMultiplier={LABEL_MAX_FONT_SCALE} style={styles.detailText}>
-                {detail}
-              </ThemedText>
-              {onDetailPress && <Feather name="edit-2" size={10} color={theme.textSecondary} />}
-            </View>
+          {onDetailPress ? (
+            <AnimatedPressable
+              testID="month-picker-detail"
+              accessibilityRole="button"
+              accessibilityLabel={`${formatMonthYearLabel(year, month)}, ${detail}. Cambiar el día en que empieza`}
+              onPress={onDetailPress}
+              style={styles.detailTouch}>
+              {label}
+            </AnimatedPressable>
+          ) : (
+            label
           )}
         </Animated.View>
-        {onDetailPress && (
-          <AnimatedPressable
-            testID="month-picker-detail"
-            accessibilityRole="button"
-            accessibilityLabel={`${formatMonthYearLabel(year, month)}, ${detail}. Cambiar el día en que empieza`}
-            onPress={onDetailPress}
-            style={styles.detailTouch}
-          />
-        )}
       </View>
       <IconButton
         icon="chevron-right"

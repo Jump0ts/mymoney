@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
-import { Duration } from '@/constants/motion';
+import { CONTENT_FADE_IN, Duration } from '@/constants/motion';
 import { CollapsingList } from './CollapsingList';
 
 const list = (...ids: string[]) => (
@@ -30,6 +30,11 @@ describe('CollapsingList', () => {
     finish();
     expect(shown()).toEqual(['a', 'b']);
     expect(screen.getAllByTestId('row')).toHaveLength(2);
+  });
+
+  it('el contenido entra con un fundido', () => {
+    render(list('a'));
+    expect(screen.getByTestId('row').parent?.parent?.parent?.props.entering).toBe(CONTENT_FADE_IN);
   });
 
   it('las nuevas entran al momento y, sin ninguna, no pinta nada', () => {
