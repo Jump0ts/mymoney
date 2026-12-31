@@ -2,14 +2,14 @@
 
 [![CI](https://github.com/Jump0ts/mymoney/actions/workflows/ci.yml/badge.svg)](https://github.com/Jump0ts/mymoney/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-![Version: 1.0.0](https://img.shields.io/badge/version-1.0.0-brightgreen)
+![Version: 1.1.0](https://img.shields.io/badge/version-1.1.0-brightgreen)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6)
 
 **A personal-finance app built end to end by one developer: React Native + Expo client, Node/Express/PostgreSQL API, automated tests, CI/CD and a hardened production deployment.**
 
 Record an expense in a few taps, see what is left this month, plan it in an **Excel-style budget**, and keep accounts, credit cards and recurring charges in step with it. It runs in production on a small VPS, serves the web app from the same server, and ships through a pipeline that needs a human approval before anything is deployed.
 
-> **Status: 1.0.0.** Covered by automated tests and running in production. It is a personal tool, not a product: every account is **individual and private**, registration is closed in production, and there is no public demo (see [Run it locally](#run-it-locally) for a seeded demo user). See the [changelog](./CHANGELOG.md).
+> **Status: 1.1.0.** Covered by automated tests and running in production. It is a personal tool, not a product: every account is **individual and private**, registration is closed in production, and there is no public demo (see [Run it locally](#run-it-locally) for a seeded demo user). See the [changelog](./CHANGELOG.md).
 
 ## Screenshots
 
@@ -48,7 +48,7 @@ The app's interface is in Spanish (it is the author's native language and the on
   - Monthly salary, split into what is *paid*, *pending* and *free*, counting the real amounts.
   - An optional **limit per group** with a progress bar ("€X left" / "€X over").
   - A group that **receives whatever is left of the salary** (treats, surprises): its available amount is the salary minus what every other group has set aside — the limit of a group, or what its lines add up to if that is more.
-  - Refunds as negative lines, and reordering of groups and lines with accessible up/down buttons.
+  - Refunds as negative lines, and reordering of groups and lines by dragging or with accessible up/down buttons.
 - **Link an expense to a budget line** — when you add an expense, pick the line it pays. The line is marked as paid with the **real amount** (the planned one stays visible underneath), and the amount and description are filled from the line if you left them empty. One expense per line.
 - **Accounts and credit cards** — balances, pots with goals, transfers, and a monthly card bill charged to an account without counting the purchases twice.
 - **Recurring charges** — weekly, monthly or yearly, recorded on their own or after asking, linked to a budget line, an account and a pot, with optional push reminders before the charge.
@@ -127,7 +127,7 @@ Branches follow a documented flow (`feature/*` → `pre` → `release/x.y.z` →
 - **One cache per session.** Signing in or out creates a new query client, so a slow request from the previous account cannot write into the next one's screen.
 - **Optimistic UI with rollback.** Ticking a line as paid or reordering is instant on screen and is undone with a notice if the server refuses it.
 - **Safe two-step operations.** Changes that touch both the template and the current month are retryable: a missing item counts as already done, so a half-failed request can be finished.
-- **Accessible by construction.** Reordering uses buttons instead of drag gestures so it works with a keyboard and a screen reader, and moves are announced.
+- **Accessible by construction.** Everything that can be dragged can also be reordered with buttons, so it works with a keyboard and a screen reader, and moves are announced.
 - **One artifact, one approval.** The API image also carries the compiled web app and the config of its own nginx container, so a single digest and a single approval deploy both at the same version. The web is served from the same VPS on purpose: shared CDN addresses are blocked by Spanish ISPs during some football matches, while the server's own address is not.
 - **Boring where it matters.** The installable web app has no service worker (no cache surprises); dependency majors that touch validation or forms are done deliberately, not by a bot.
 
@@ -173,7 +173,7 @@ npm run lint --workspace=backend && npm run lint --workspace=apps/mobile
 
 ## Status and roadmap
 
-**v1.0.0.** The [changelog](./CHANGELOG.md) lists what each release contains. The web app is live and installable. The native apps are not published in any store: iOS runs in Expo Go, and Android payment detection needs an APK built from this repo. Not planned: anything shared between users.
+**v1.1.0.** The [changelog](./CHANGELOG.md) lists what each release contains. The web app is live and installable. The native apps are not published in any store: iOS runs in Expo Go, and Android payment detection needs an APK built from this repo. Not planned: anything shared between users.
 
 ## Documentation
 
