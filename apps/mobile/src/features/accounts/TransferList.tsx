@@ -49,7 +49,8 @@ export const TransferList = ({ accounts, transfers }: AccountsData) => {
             <IconButton
               icon="corner-up-left"
               label={`Deshacer el traspaso de ${formatMoney(transfer.amount)} a ${nameOf(transfer.toId)}`}
-              disabled={undo.isPending}
+              // Sin una de sus cuentas, el servidor no lo deshace.
+              disabled={undo.isPending || !transfer.fromId || !transfer.toId}
               onPress={() => void handleUndo(transfer)}
             />
           </View>

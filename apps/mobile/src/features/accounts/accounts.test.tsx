@@ -201,9 +201,16 @@ describe('lo que se ve', () => {
     expect(screen.getByLabelText(/^Apartado Fijos/).props.accessibilityLabel).toMatch(text);
   });
 
-  it('un traspaso se deshace, aunque uno de los lados ya no exista', async () => {
-    const { queryClient } = show(<TransferList {...data} />);
+  it('un traspaso con una cuenta borrada no se puede deshacer', () => {
+    show(<TransferList {...data} />);
     expect(screen.getByText('De BBVA a Cuenta borrada')).toBeTruthy();
+    expect(screen.getByLabelText(/^Deshacer el traspaso/).props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.press(screen.getByLabelText(/^Deshacer el traspaso/));
+    expect(confirmAsync).not.toHaveBeenCalled();
+  });
+
+  it('un traspaso se deshace', async () => {
+    const { queryClient } = show(<TransferList {...data} transfers={[{ ...transfer, toId: 'ing' }]} />);
     fireEvent.press(screen.getByLabelText(/^Deshacer el traspaso/));
     await waitFor(() => expect(sent()[0]).toEqual(['/api/accounts/transfers/t1', { method: 'DELETE' }]));
     // Podia ser el dinero de un recurrente.
@@ -212,7 +219,7 @@ describe('lo que se ve', () => {
 
   it('deshacer un traspaso que paga una linea del presupuesto lo avisa y refresca el presupuesto', async () => {
     jest.mocked(confirmAsync).mockResolvedValue(true);
-    const { queryClient } = show(<TransferList {...data} transfers={[{ ...transfer, line: 'Ahorros' }]} />);
+    const { queryClient } = show(<TransferList {...data} transfers={[{ ...transfer, toId: 'ing', line: 'Ahorros' }]} />);
     queryClient.setQueryData(['budgets'], {});
     fireEvent.press(screen.getByLabelText(/^Deshacer el traspaso/));
     await waitFor(() => expect(queryClient.getQueryState(['budgets'])?.isInvalidated).toBe(true));
