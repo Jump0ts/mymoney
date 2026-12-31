@@ -3,16 +3,17 @@ import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 
-import { CalendarGrid } from '@/components/CalendarGrid';
 import { IconButton } from '@/components/IconButton';
 import { Input } from '@/components/Input';
-import { MonthYearPicker } from '@/components/MonthYearPicker';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { UndoToast } from '@/components/UndoToast';
 import { CategoryChips } from '@/features/categories/CategoryChips';
 import { useCategories } from '@/features/categories/useCategories';
+import { PeriodCalendar } from '@/features/months/PeriodCalendar';
+import { PeriodPicker } from '@/features/months/PeriodPicker';
+import { useMonths } from '@/features/months/useMonths';
 import { ActiveFilters, type ActiveFilter } from '@/features/transactions/ActiveFilters';
 import { openEditTransaction } from '@/features/transactions/openEditTransaction';
 import { Pagination } from '@/features/transactions/Pagination';
@@ -28,7 +29,7 @@ import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useTheme } from '@/hooks/use-theme';
 import { errorMessage } from '@/lib/api';
-import { formatMonthKey, getCurrentYearMonth, getDayRange, getMonthRange } from '@/utils/date';
+import { formatMonthKey, toInstants, type YearMonth } from '@/utils/date';
 import { monthRowStyles, styles } from '@/screens/tabs/transactions.styles';
 import { DESKTOP_HEADER, DESKTOP_SCROLL_GUTTER } from '@/constants/desktop';
 import { CONTENT_FADE_IN, ROW_REFLOW } from '@/constants/motion';
@@ -54,7 +55,10 @@ const TransactionsScreen = () => {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
   const [scope, setScope] = useState<SearchScope>('MONTH');
-  const [selectedMonth, setSelectedMonth] = useState(getCurrentYearMonth());
+  const { current, periodOf, today } = useMonths();
+  const [pickedMonth, setPickedMonth] = useState<YearMonth>();
+  const selectedMonth = pickedMonth ?? current;
+  const { from, to } = periodOf(selectedMonth);
   const [selectedDay, setSelectedDay] = useState<string | undefined>(undefined);
   const [showDayPicker, setShowDayPicker] = useState(false);
   const [page, setPage] = useState(1);
@@ -75,11 +79,9 @@ const TransactionsScreen = () => {
       page,
       ...(isAll
         ? {}
-        : selectedDay
-          ? getDayRange(selectedDay)
-          : getMonthRange(selectedMonth.year, selectedMonth.month)),
+        : toInstants(selectedDay ? { from: selectedDay, to: selectedDay } : { from, to })),
     }),
-    [type, categoryId, searchText, page, isAll, selectedMonth, selectedDay],
+    [type, categoryId, searchText, page, isAll, from, to, selectedDay],
   );
   const { data, isLoading, refetch } = useTransactions(filters);
   // Las pestañas siguen montadas: al volver a Movimientos se refresca la lista (ver useRefetchOnFocus).
@@ -199,11 +201,7 @@ const TransactionsScreen = () => {
 
   const monthControls = (
     <View style={isDesktop ? styles.monthRowNarrow : monthRow.row}>
-      <MonthYearPicker
-        year={selectedMonth.year}
-        month={selectedMonth.month}
-        onChange={(year, month) => setSelectedMonth({ year, month })}
-      />
+      <PeriodPicker selected={selectedMonth} onChange={(year, month) => setPickedMonth({ year, month })} />
       <IconButton
         icon="calendar"
         size={16}
@@ -285,11 +283,9 @@ const TransactionsScreen = () => {
 
             {showDayPicker && !isAll && (
               <View style={styles.dayPickerPanel}>
-                <CalendarGrid
-                  year={selectedMonth.year}
-                  month={selectedMonth.month}
+                <PeriodCalendar
+                  period={{ from, to: to < today ? to : today }}
                   selectedDate={selectedDay}
-                  maxDate={new Date()}
                   onSelectDate={(dateKey) => setSelectedDay(dateKey === selectedDay ? undefined : dateKey)}
                 />
               </View>

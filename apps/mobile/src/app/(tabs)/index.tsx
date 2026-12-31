@@ -6,7 +6,6 @@ import Animated from 'react-native-reanimated';
 import { Card } from '@/components/Card';
 import { MonthlyBarChart } from '@/components/MonthlyBarChart';
 import { MonthlyBarChartSkeleton } from '@/components/MonthlyBarChartSkeleton';
-import { MonthYearPicker } from '@/components/MonthYearPicker';
 import { SectionHeader } from '@/components/SectionHeader';
 import { Skeleton } from '@/components/Skeleton';
 import { Screen } from '@/components/Screen';
@@ -17,6 +16,9 @@ import { AccountsSummary } from '@/features/accounts/AccountsSummary';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { BalanceHero } from '@/features/transactions/BalanceHero';
 import { CategoryBars } from '@/features/transactions/CategoryBars';
+import { MonthStartNotice } from '@/features/months/MonthStartNotice';
+import { PeriodPicker } from '@/features/months/PeriodPicker';
+import { useMonths } from '@/features/months/useMonths';
 import { PaymentNotices } from '@/features/payments/PaymentNotices';
 import { RecurringNotices } from '@/features/recurring/RecurringNotices';
 import { pendingThisMonth } from '@/features/recurring/recurring.utils';
@@ -27,7 +29,7 @@ import { TransactionRowSkeleton } from '@/features/transactions/TransactionRowSk
 import { percentChange } from '@/features/transactions/transactions.utils';
 import { useSummary, useTransactions } from '@/features/transactions/useTransactions';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
-import { addMonths, formatMonthKey, getCurrentYearMonth, getMonthRange, parseMonthKey } from '@/utils/date';
+import { addMonths, formatMonthKey, parseMonthKey, toInstants, type YearMonth } from '@/utils/date';
 import { formatMoney, formatMonthName } from '@/utils/format';
 import { styles } from '@/screens/tabs/index.styles';
 
@@ -47,14 +49,18 @@ const DashboardScreen = () => {
   const isDesktop = useIsDesktop();
   const recentCount = isDesktop ? RECENT_COUNT_DESKTOP : RECENT_COUNT;
   const user = useAuthStore((s) => s.user);
-  const [selected, setSelected] = useState(getCurrentYearMonth());
+  const { current, periodOf, isLoading: isMonthsLoading } = useMonths();
+  // Sin elegir ninguno, el actual: si se empieza otro mes, se pasa a el.
+  const [picked, setPicked] = useState<YearMonth>();
+  const selected = picked ?? current;
   const selectedMonthKey = formatMonthKey(selected);
   const previous = addMonths(selected, -1);
   const previousName = formatMonthName(previous.year, previous.month);
-  const monthRange = getMonthRange(selected.year, selected.month);
+  const period = periodOf(selected);
+  const monthRange = toInstants(period);
 
   const { data: summary, isLoading } = useSummary(monthRange);
-  const { data: previousSummary } = useSummary(getMonthRange(previous.year, previous.month));
+  const { data: previousSummary } = useSummary(toInstants(periodOf(previous)));
   const { data: recurring = [], isLoading: isRecurringLoading } = useRecurring();
   // Historico completo (sin filtro de mes) solo para el grafico de barras.
   const { data: history, isLoading: isHistoryLoading } = useSummary();
@@ -77,19 +83,15 @@ const DashboardScreen = () => {
   ];
 
   const monthPicker = (
-    <MonthYearPicker
-      year={selected.year}
-      month={selected.month}
-      onChange={(year, month) => setSelected({ year, month })}
-    />
+    <PeriodPicker selected={selected} onChange={(year, month) => setPicked({ year, month })} />
   );
 
   const balanceHero = (
     <BalanceHero
       summary={summary}
-      selected={selected}
-      isLoading={isLoading || isRecurringLoading}
-      pending={pendingThisMonth(recurring)}
+      period={period}
+      isLoading={isLoading || isRecurringLoading || isMonthsLoading}
+      pending={pendingThisMonth(recurring, period)}
     />
   );
 
@@ -191,7 +193,7 @@ const DashboardScreen = () => {
           <MonthlyBarChart
             data={history?.byMonth ?? []}
             selectedMonth={selectedMonthKey}
-            onSelectMonth={(monthKey) => setSelected(parseMonthKey(monthKey))}
+            onSelectMonth={(monthKey) => setPicked(parseMonthKey(monthKey))}
           />
         </Animated.View>
       )}
@@ -212,6 +214,7 @@ const DashboardScreen = () => {
             {balanceHero}
             {totalCards}
           </View>
+          <MonthStartNotice />
           <RecurringNotices limit={2} />
           <PaymentNotices />
           <View style={DESKTOP_COLUMNS}>
@@ -232,6 +235,7 @@ const DashboardScreen = () => {
             {monthPicker}
           </View>
           {balanceHero}
+          <MonthStartNotice />
           <RecurringNotices limit={2} />
           <PaymentNotices />
           {totalCards}

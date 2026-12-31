@@ -59,10 +59,6 @@ export const setEntryPaid = (db: Db, entryId: string, paid: boolean) =>
 
 export const LINK_EXCLUSIVE = "Elige una línea del presupuesto o un grupo, no las dos cosas";
 
-// Mes (UTC) del presupuesto al que pertenece un gasto segun su fecha. La app guarda el dia a mediodia, asi que
-// el dia no cambia entre la hora local y UTC.
-export const monthOf = (date: Date): YearMonth => ({ year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 });
-
 const ENTRY_NAME_MAX = 60;
 
 // Nombre de la linea puntual creada con un gasto: su descripcion o, si no tiene, la categoria.

@@ -741,12 +741,12 @@ describe("presupuestos de meses futuros", () => {
       expect(theirs.body.groups).toEqual([]);
     });
 
-    it("isFutureMonth compara con el mes actual en UTC", () => {
-      const base = new Date(Date.UTC(2026, 10, 30, 23, 59));
+    it("isFutureMonth compara con el mes actual", () => {
+      const base = { year: 2026, month: 11 };
       expect(isFutureMonth({ year: 2026, month: 11 }, base)).toBe(false);
       expect(isFutureMonth({ year: 2026, month: 12 }, base)).toBe(true);
       expect(isFutureMonth({ year: 2026, month: 10 }, base)).toBe(false);
-      expect(isFutureMonth({ year: 2027, month: 1 }, new Date(Date.UTC(2026, 11, 31)))).toBe(true);
+      expect(isFutureMonth({ year: 2027, month: 1 }, { year: 2026, month: 12 })).toBe(true);
     });
   });
 

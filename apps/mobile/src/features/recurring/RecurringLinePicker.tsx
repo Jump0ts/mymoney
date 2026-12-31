@@ -4,9 +4,9 @@ import { View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Field } from '@/components/Field';
 import { useBudgetMonth } from '@/features/budgets/useBudgets';
+import { useMonths } from '@/features/months/useMonths';
 import { LinkOption, LinkToggle } from '@/features/transactions/BudgetLinkPicker';
 import { styles } from '@/features/transactions/BudgetLinkPicker.styles';
-import { getCurrentYearMonth } from '@/utils/date';
 import { formatMoney } from '@/utils/format';
 import type { RecurringFrequency } from './recurring.types';
 import { linkableGroups } from './recurring.utils';
@@ -21,7 +21,7 @@ interface RecurringLinePickerProps {
 // Sin ninguna que elegir, el campo no aparece.
 export const RecurringLinePicker = ({ value, frequency, onChange }: RecurringLinePickerProps) => {
   const [expanded, setExpanded] = useState(false);
-  const { data } = useBudgetMonth(getCurrentYearMonth());
+  const { data } = useBudgetMonth(useMonths().current);
   const groups = linkableGroups(data, frequency);
   if (!value && groups.length === 0) return null;
 

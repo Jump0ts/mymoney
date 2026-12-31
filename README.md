@@ -41,7 +41,7 @@ The app's interface is in Spanish (it is the author's native language and the on
 ## Features
 
 - **Transactions** — income and expenses with categories; quick entry with its own keypad, favourites and automatic category; filters by type, category, month and day; search in the whole history; swipe to delete with undo.
-- **Overview** — what is left this month and per day, change against last month, spending by category and monthly bars.
+- **Overview** — a month can start on payday instead of the 1st; what is left this month and per day, change against last month, spending by category and monthly bars.
 - **Budget (spreadsheet style)**
   - Colour-coded groups (Home, Subscriptions, Food…) with lines you tick as *paid*.
   - A **recurring template** that is copied into every new month, plus one-off lines for a single month.

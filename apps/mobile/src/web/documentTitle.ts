@@ -16,6 +16,7 @@ const SECTIONS: { path: string; prefix?: boolean; title: string; whenParam?: { n
   { path: '/accounts', title: 'Cuentas' },
   { path: '/account-form', title: 'Cuenta' },
   { path: '/transfer-form', title: 'Traspaso' },
+  { path: '/month-start', title: 'Inicio del mes' },
   { path: '/settings', title: 'Ajustes' },
   { path: '/login', title: 'Iniciar sesión' },
   { path: '/register', title: 'Crear cuenta' },

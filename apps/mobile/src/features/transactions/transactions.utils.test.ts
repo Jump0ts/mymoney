@@ -10,7 +10,7 @@ import {
   pressAmountKey,
   recentCategoryIds,
   shortlistCategories,
-  visibleTotals, isCurrentMonth, isRefund } from './transactions.utils';
+  visibleTotals, isRefund } from './transactions.utils';
 import type { Transaction, TransactionsPage } from './transactions.types';
 
 const expense: AddTransactionFormValues = {
@@ -163,15 +163,19 @@ describe('reembolso que sale de un grupo del presupuesto', () => {
 });
 
 describe('getDailyAllowance', () => {
-  const today = new Date(2026, 11, 19, 10, 0);
+  const december = { from: '2026-12-01', to: '2026-12-31' };
 
   it('reparte el saldo entre los dias que quedan del mes, contando hoy', () => {
-    expect(getDailyAllowance(1300, { year: 2026, month: 12 }, today)).toEqual({ perDay: 100, daysLeft: 13 });
+    expect(getDailyAllowance(1300, december, '2026-12-19')).toEqual({ perDay: 100, daysLeft: 13 });
   });
 
   it('no reparte nada en otro mes ni con el saldo en rojo', () => {
-    expect(getDailyAllowance(1300, { year: 2026, month: 11 }, today)).toBeNull();
-    expect(getDailyAllowance(-5, { year: 2026, month: 12 }, today)).toBeNull();
+    expect(getDailyAllowance(1300, december, '2027-01-01')).toBeNull();
+    expect(getDailyAllowance(-5, december, '2026-12-19')).toBeNull();
+  });
+
+  it('en un mes que empezo antes cuenta los dias de los dos meses del calendario', () => {
+    expect(getDailyAllowance(350, { from: '2026-12-28', to: '2027-01-31' }, '2026-12-28')).toEqual({ perDay: 10, daysLeft: 35 });
   });
 });
 
@@ -307,10 +311,3 @@ describe('isRefund', () => {
   });
 });
 
-describe('isCurrentMonth', () => {
-  it('compara mes y año', () => {
-    const today = new Date(2026, 11, 27);
-    expect(isCurrentMonth({ year: 2026, month: 12 }, today)).toBe(true);
-    expect(isCurrentMonth({ year: 2025, month: 12 }, today)).toBe(false);
-  });
-});

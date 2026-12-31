@@ -26,21 +26,17 @@ export const compareYearMonth = (a: YearMonth, b: YearMonth): number => {
   return a.month - b.month;
 };
 
-export const getMonthRange = (year: number, month: number): { from: string; to: string } => {
-  const from = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
-  const to = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
-  return { from: from.toISOString(), to: to.toISOString() };
-};
+// Dias seguidos ("2026-12-28"), los dos extremos incluidos.
+export interface Period {
+  from: string;
+  to: string;
+}
+
+// El periodo como lo filtra el servidor: del primer al ultimo instante.
+export const toInstants = ({ from, to }: Period): Period => ({ from: `${from}T00:00:00.000Z`, to: `${to}T23:59:59.999Z` });
 
 export const formatDateKey = (date: Date): string =>
   `${formatMonthKey(toYearMonth(date))}-${String(date.getDate()).padStart(2, '0')}`;
-
-export const getDayRange = (dateKey: string): { from: string; to: string } => {
-  const [year, month, day] = dateKey.split('-').map(Number);
-  const from = new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
-  const to = new Date(Date.UTC(year, month - 1, day, 23, 59, 59, 999));
-  return { from: from.toISOString(), to: to.toISOString() };
-};
 
 // "2026-10-31" -> ese dia a mediodia (hora local, como el selector de fecha); undefined si no es una fecha valida.
 export const parseDateKey = (dateKey: string): Date | undefined => {

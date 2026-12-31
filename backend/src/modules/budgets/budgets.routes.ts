@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../prisma.js";
 import { requireAuth } from "../../middleware/auth.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
+import { todayIn } from "../../utils/day.js";
 import { badRequest, conflict, notFound } from "../../utils/errors.js";
 import {
   ENVELOPE_REFUND,
@@ -36,6 +37,8 @@ import {
   nextEntryPosition,
   openMonth,
 } from "./budgets.service.js";
+import { getStarts } from "../months/months.service.js";
+import { monthOf } from "../months/months.utils.js";
 import type { YearMonth } from "./budgets.types.js";
 
 export const budgetsRouter = Router();
@@ -312,7 +315,7 @@ budgetsRouter.get(
     const target = monthParamsSchema.parse(req.params);
     const userId = req.auth!.userId;
 
-    if (isFutureMonth(target)) {
+    if (isFutureMonth(target, monthOf(todayIn(), await getStarts(userId)))) {
       if (isTooFarAhead(target)) {
         throw badRequest(`Solo se pueden preparar presupuestos hasta ${MAX_MONTHS_AHEAD} meses por delante`);
       }

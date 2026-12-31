@@ -26,6 +26,7 @@ import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDateKey, parseDateKey, toYearMonth } from '@/utils/date';
 import { formatDate, toAmountText } from '@/utils/format';
+import { useMonths } from '@/features/months/useMonths';
 import { BudgetLinkPicker } from './BudgetLinkPicker';
 import { addTransactionSchema, type AddTransactionFormValues } from './transactions.schema';
 import { pressAmountKey, shortlistCategories } from './transactions.utils';
@@ -96,6 +97,7 @@ export const TransactionForm = ({
   // El teclado propio deja su sitio al del sistema (descripcion), al calendario y a la lista del presupuesto.
   const [showKeypad, setShowKeypad] = useState(true);
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const months = useMonths();
   const [viewedMonth, setViewedMonth] = useState(() => toYearMonth(defaultValues?.occurredAt ?? new Date()));
   const [amountText, setAmountText] = useState(
     defaultValues?.amount != null ? toAmountText(defaultValues.amount) : '',
@@ -385,7 +387,7 @@ export const TransactionForm = ({
         <Field label="Presupuesto">
           <BudgetLinkPicker
             refund={refund}
-            month={toYearMonth(occurredAt)}
+            month={months.monthOf(occurredAt)}
             value={budgetEntryId ?? null}
             groupValue={budgetGroupId ?? null}
             onGroupChange={(groupId) => {
