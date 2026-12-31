@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { colorSchema, DEFAULT_COLOR, MAX_AMOUNT, signedAmountSchema } from "../../utils/schemas.js";
+import { transferAccountsSchema } from "../accounts/accounts.schema.js";
+import { colorSchema, DEFAULT_COLOR, MAX_AMOUNT, positiveAmountSchema, signedAmountSchema } from "../../utils/schemas.js";
 
 export const monthParamsSchema = z.object({
   year: z.coerce.number().int().min(2000).max(2100),
@@ -35,6 +36,8 @@ export const reorderSchema = z.object({
 
 export const entriesOrderParamsSchema = monthParamsSchema.extend({ groupId: z.string().min(1) });
 
+export const TRANSFER_PLAIN = "Un traspaso no puede ser un sobre ni un reembolso";
+
 export const ENVELOPE_REFUND = "Un sobre es un gasto: un reembolso (importe negativo) no puede serlo";
 
 const itemFields = {
@@ -43,11 +46,14 @@ const itemFields = {
   amount: signedAmountSchema,
   // Sobre: gasto variable al que se enlazan varios gastos (supermercado, gasolina). Sin esto, la linea se paga de una vez.
   envelope: z.boolean(),
+  // Con ellas la linea es un traspaso entre dos cuentas; null la vuelve una linea normal.
+  accounts: transferAccountsSchema.nullable().optional(),
 };
 
 export const createItemSchema = z
   .object({ ...itemFields, envelope: itemFields.envelope.default(false) })
-  .refine((item) => !item.envelope || item.amount > 0, { message: ENVELOPE_REFUND, path: ["envelope"] });
+  .refine((item) => !item.envelope || item.amount > 0, { message: ENVELOPE_REFUND, path: ["envelope"] })
+  .refine((item) => !item.accounts || (!item.envelope && item.amount > 0), { message: TRANSFER_PLAIN, path: ["accounts"] });
 
 // Al editar, lo que no se manda no se toca (ni "envelope" vuelve a false por un valor por defecto).
 export const updateItemSchema = z.object(itemFields).partial().extend({
@@ -57,7 +63,8 @@ export const updateItemSchema = z.object(itemFields).partial().extend({
 // recurring=true ademas de la linea del mes crea el item en la plantilla.
 export const createEntrySchema = z
   .object({ ...itemFields, envelope: itemFields.envelope.default(false), recurring: z.boolean().default(false) })
-  .refine((entry) => !entry.envelope || entry.amount > 0, { message: ENVELOPE_REFUND, path: ["envelope"] });
+  .refine((entry) => !entry.envelope || entry.amount > 0, { message: ENVELOPE_REFUND, path: ["envelope"] })
+  .refine((entry) => !entry.accounts || (!entry.envelope && entry.amount > 0), { message: TRANSFER_PLAIN, path: ["accounts"] });
 
 // "month": el cambio es solo de este mes (y la linea queda marcada como editada a mano); "template": tambien
 // cambia la plantilla y los meses posteriores ya guardados que no se hayan tocado a mano.
@@ -68,10 +75,14 @@ export const updateEntrySchema = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   amount: signedAmountSchema.optional(),
   envelope: z.boolean().optional(),
+  accounts: itemFields.accounts,
   paid: z.boolean().optional(),
   position: z.number().int().min(0).optional(),
   scope: entryScopeSchema,
 });
+
+// Lo que se ha traspasado de verdad, que puede no ser lo previsto.
+export const payTransferSchema = z.object({ amount: positiveAmountSchema });
 
 export const deleteEntryQuerySchema = z.object({ scope: entryScopeSchema });
 

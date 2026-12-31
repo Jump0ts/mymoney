@@ -131,6 +131,13 @@ model BudgetItem {
   // Sobre: gasto variable con un importe previsto del que se van descontando varios gastos a lo largo del mes
   // (supermercado, gasolina). Si es false, la linea se paga de una vez.
   envelope   Boolean       @default(false)
+  // Traspaso entre dos cuentas del usuario: sale de una cuenta y va a otra cuenta o apartado. Si se borra una, la linea se
+  // queda sin ella y hay que volver a elegirla antes de pagarla.
+  isTransfer Boolean       @default(false)
+  from       Account?      @relation("itemsFrom", fields: [fromId], references: [id], onDelete: SetNull)
+  fromId     String?
+  to         Account?      @relation("itemsTo", fields: [toId], references: [id], onDelete: SetNull)
+  toId       String?
   position   Int           @default(0)
   createdAt  DateTime      @default(now())
   entries    BudgetEntry[]
@@ -138,6 +145,8 @@ model BudgetItem {
 
   @@index([userId])
   @@index([groupId])
+  @@index([fromId])
+  @@index([toId])
 }
 
 // Presupuesto de un mes concreto: el sueldo previsto de ese mes.
@@ -180,6 +189,13 @@ model BudgetEntry {
   amount          Decimal       @db.Decimal(12, 2)
   // Sobre (ver BudgetItem.envelope): admite varios gastos y nunca esta "pagada", lo gastado es la suma de sus gastos.
   envelope        Boolean       @default(false)
+  // Traspaso (ver BudgetItem.isTransfer): esta pagada cuando tiene su traspaso, cuyo importe es el "real" de la linea.
+  isTransfer      Boolean       @default(false)
+  from            Account?      @relation("entriesFrom", fields: [fromId], references: [id], onDelete: SetNull)
+  fromId          String?
+  to              Account?      @relation("entriesTo", fields: [toId], references: [id], onDelete: SetNull)
+  toId            String?
+  transfer        Transfer?
   paid            Boolean       @default(false)
   position        Int           @default(0)
   // Editada a mano solo para este mes (nombre, importe o grupo distintos de la plantilla): los cambios de
@@ -195,6 +211,8 @@ model BudgetEntry {
 
   @@unique([userId, year, month, itemId])
   @@index([userId, year, month])
+  @@index([fromId])
+  @@index([toId])
 }
 
 // Colores propios que el usuario guarda para volver a elegirlos al dar color a una categoria o a un grupo del
@@ -335,6 +353,10 @@ model Account {
   received       Transfer[]    @relation("to")
   charges        Recurring[]   @relation("charges")
   covers         Recurring[]   @relation("covers")
+  itemsFrom      BudgetItem[]  @relation("itemsFrom")
+  itemsTo        BudgetItem[]  @relation("itemsTo")
+  entriesFrom    BudgetEntry[] @relation("entriesFrom")
+  entriesTo      BudgetEntry[] @relation("entriesTo")
 
   @@index([userId])
   @@index([parentId])
@@ -345,19 +367,22 @@ model Account {
 // Dinero que pasa de una cuenta o apartado a otro: no es gasto ni ingreso. Si se borra uno de los dos, el traspaso se
 // queda (con ese lado vacio) para que el saldo del otro no cambie.
 model Transfer {
-  id          String     @id @default(cuid())
-  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId      String
-  from        Account?   @relation("from", fields: [fromId], references: [id], onDelete: SetNull)
-  fromId      String?
-  to          Account?   @relation("to", fields: [toId], references: [id], onDelete: SetNull)
-  toId        String?
-  amount      Decimal    @db.Decimal(12, 2)
-  createdAt   DateTime   @default(now())
+  id            String       @id @default(cuid())
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId        String
+  from          Account?     @relation("from", fields: [fromId], references: [id], onDelete: SetNull)
+  fromId        String?
+  to            Account?     @relation("to", fields: [toId], references: [id], onDelete: SetNull)
+  toId          String?
+  amount        Decimal      @db.Decimal(12, 2)
+  createdAt     DateTime     @default(now())
   // Si prepara el dinero de un cobro recurrente, cual: deshacer el traspaso lo deja otra vez por preparar.
-  recurring   Recurring? @relation(fields: [recurringId], references: [id], onDelete: SetNull)
-  recurringId String?
-  chargeDate  DateTime?  @db.Date
+  recurring     Recurring?   @relation(fields: [recurringId], references: [id], onDelete: SetNull)
+  recurringId   String?
+  chargeDate    DateTime?    @db.Date
+  // Linea del presupuesto que paga (una como mucho): deshacer el traspaso la deja sin pagar.
+  budgetEntry   BudgetEntry? @relation(fields: [budgetEntryId], references: [id], onDelete: SetNull)
+  budgetEntryId String?      @unique
 
   @@index([userId, createdAt])
   @@index([fromId])

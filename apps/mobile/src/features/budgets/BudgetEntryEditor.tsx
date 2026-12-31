@@ -1,6 +1,6 @@
 import { LINE_TYPE_OPTIONS, LINE_TYPE_OPTIONS_NO_ENVELOPE, SCOPE_OPTIONS_EDIT } from './budgets.constants';
 import type { BudgetEntry } from './budgets.types';
-import { formatAmountForInput, getLineType, toLinePayload } from './budgets.utils';
+import { formatAmountForInput, getLineType, toLinePayload, transferRoute } from './budgets.utils';
 import { BudgetLineForm } from './BudgetLineForm';
 import { useDeleteEntry, useUpdateEntry } from './useBudgets';
 
@@ -17,10 +17,14 @@ export const BudgetEntryEditor = ({ entry, onDone }: BudgetEntryEditorProps) => 
     <BudgetLineForm
       defaultValues={{
         name: entry.name,
-        lineType: getLineType(entry),
+        // Con el traspaso ya apuntado no se eligen ni el tipo ni las cuentas, y puede faltar una que se borro.
+        lineType: entry.transfer ? 'EXPENSE' : getLineType(entry),
         amount: formatAmountForInput(entry.amount),
         scope: 'month',
+        fromId: entry.fromId ?? '',
+        toId: entry.toId ?? '',
       }}
+      paidTransfer={entry.transfer ? transferRoute(entry) : undefined}
       lineTypeOptions={entry.fromTransaction ? LINE_TYPE_OPTIONS_NO_ENVELOPE : LINE_TYPE_OPTIONS}
       scopeOptions={entry.itemId ? SCOPE_OPTIONS_EDIT : null}
       submitLabel="Guardar"

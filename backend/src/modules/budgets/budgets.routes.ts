@@ -7,12 +7,14 @@ import { todayIn } from "../../utils/day.js";
 import { badRequest, conflict, notFound } from "../../utils/errors.js";
 import {
   ENVELOPE_REFUND,
+  TRANSFER_PLAIN,
   createEntrySchema,
   createGroupSchema,
   deleteEntryQuerySchema,
   createItemSchema,
   entriesOrderParamsSchema,
   monthParamsSchema,
+  payTransferSchema,
   reorderSchema,
   updateEntrySchema,
   updateGroupSchema,
@@ -29,6 +31,9 @@ import {
 } from "./budgets.utils.js";
 import {
   BY_POSITION,
+  assertNoRecurring,
+  assertTransferAccounts,
+  assertUnsettled,
   ensureMonth,
   entryFromItem,
   findOwnedGroup,
@@ -36,6 +41,9 @@ import {
   lastCategoryByItem,
   nextEntryPosition,
   openMonth,
+  payTransfer,
+  transferFields,
+  unpayTransfer,
 } from "./budgets.service.js";
 import { getStarts } from "../months/months.service.js";
 import { monthOf } from "../months/months.utils.js";
@@ -100,6 +108,9 @@ const checkRemainder = async <T extends { limit?: number | null; isRemainder?: b
   return { ...body, limit: null };
 };
 
+// Los nombres de sus cuentas, si la linea es un traspaso.
+const accountNames = { from: { select: { name: true } }, to: { select: { name: true } } } satisfies Prisma.BudgetItemInclude;
+
 const buildMonthResponse = async (userId: string, target: YearMonth) => {
   const month = await prisma.budgetMonth.findUnique({
     where: { userId_year_month: { userId, ...target } },
@@ -109,7 +120,12 @@ const buildMonthResponse = async (userId: string, target: YearMonth) => {
     prisma.budgetEntry.findMany({
       where: { userId, ...target },
       // Los gastos enlazados (uno en una linea normal, los que sean en un sobre) aportan el importe real de la linea.
-      include: { transactions: { select: { id: true, amount: true, occurredAt: true }, orderBy: { occurredAt: "asc" } } },
+      // En un traspaso lo aporta su traspaso.
+      include: {
+        transactions: { select: { id: true, amount: true, occurredAt: true }, orderBy: { occurredAt: "asc" } },
+        transfer: { select: { id: true, amount: true } },
+        ...accountNames,
+      },
       orderBy: BY_POSITION,
     }),
   ]);
@@ -141,7 +157,7 @@ const buildPreviewResponse = async (userId: string, target: YearMonth) => {
   const [previous, groups, items] = await Promise.all([
     findPreviousMonth(userId, target),
     prisma.budgetGroup.findMany({ where: { userId }, orderBy: BY_POSITION }),
-    prisma.budgetItem.findMany({ where: { userId }, orderBy: BY_POSITION }),
+    prisma.budgetItem.findMany({ where: { userId }, include: accountNames, orderBy: BY_POSITION }),
   ]);
 
   return {
@@ -156,8 +172,11 @@ const buildPreviewResponse = async (userId: string, target: YearMonth) => {
           year: target.year,
           month: target.month,
           ...entryFromItem(item),
+          from: item.from,
+          to: item.to,
           paid: false,
           transactions: [],
+          transfer: null,
         })),
     })),
   };
@@ -264,6 +283,7 @@ budgetsRouter.post(
     const body = createItemSchema.parse(req.body);
     const userId = req.auth!.userId;
     await findOwnedGroup(userId, body.groupId);
+    await assertTransferAccounts(userId, body.accounts);
 
     const item = await prisma.budgetItem.create({
       data: {
@@ -272,6 +292,7 @@ budgetsRouter.post(
         name: body.name,
         amount: body.amount,
         envelope: body.envelope,
+        ...transferFields(body.accounts),
         position: await nextItemPosition(userId, body.groupId),
       },
     });
@@ -282,14 +303,19 @@ budgetsRouter.post(
 budgetsRouter.patch(
   "/items/:id",
   asyncHandler(async (req, res) => {
-    const body = updateItemSchema.parse(req.body);
+    const { accounts, ...body } = updateItemSchema.parse(req.body);
     const userId = req.auth!.userId;
     const item = await findOwnedItem(userId, req.params.id);
 
     if (body.groupId) await findOwnedGroup(userId, body.groupId);
     if ((body.envelope ?? item.envelope) && (body.amount ?? Number(item.amount)) <= 0) throw badRequest(ENVELOPE_REFUND);
+    if (accounts === undefined ? item.isTransfer : accounts) {
+      if ((body.envelope ?? item.envelope) || (body.amount ?? Number(item.amount)) <= 0) throw badRequest(TRANSFER_PLAIN);
+      await assertTransferAccounts(userId, accounts);
+      if (!item.isTransfer) await assertNoRecurring(item.id);
+    }
 
-    const updated = await prisma.budgetItem.update({ where: { id: item.id }, data: body });
+    const updated = await prisma.budgetItem.update({ where: { id: item.id }, data: { ...body, ...transferFields(accounts) } });
     res.json({ item: updated });
   }),
 );
@@ -371,6 +397,7 @@ budgetsRouter.post(
     const body = createEntrySchema.parse(req.body);
     const userId = req.auth!.userId;
     await findOwnedGroup(userId, body.groupId);
+    await assertTransferAccounts(userId, body.accounts);
 
     // Si el mes es anterior al primer presupuesto no se genera con la plantilla,
     // pero editarlo a mano si lo deja existir (solo con sus propias lineas).
@@ -390,6 +417,7 @@ budgetsRouter.post(
               name: body.name,
               amount: body.amount,
               envelope: body.envelope,
+              ...transferFields(body.accounts),
               position: itemPosition,
             },
           })
@@ -404,6 +432,7 @@ budgetsRouter.post(
           name: body.name,
           amount: body.amount,
           envelope: body.envelope,
+          ...transferFields(body.accounts),
           position: entryPosition,
         },
       });
@@ -460,7 +489,7 @@ budgetsRouter.put(
 budgetsRouter.patch(
   "/entries/:id",
   asyncHandler(async (req, res) => {
-    const { scope, ...body } = updateEntrySchema.parse(req.body);
+    const { scope, accounts, ...body } = updateEntrySchema.parse(req.body);
     const userId = req.auth!.userId;
     const entry = await findOwnedEntry(userId, req.params.id);
 
@@ -492,6 +521,17 @@ budgetsRouter.patch(
     }
     if (nextEnvelope && body.paid === true) throw badRequest("Un sobre no se marca como pagado");
 
+    const nextTransfer = accounts === undefined ? entry.isTransfer : accounts !== null;
+    if (nextTransfer && (nextEnvelope || nextAmount <= 0)) throw badRequest(TRANSFER_PLAIN);
+    // Pagar un traspaso es apuntarlo, y cambia dos saldos: va por /entries/:id/transfer.
+    if (nextTransfer && body.paid !== undefined) throw badRequest("Un traspaso se paga apuntándolo");
+    // Mandar las mismas cuentas no es cambiarlas: asi una linea ya pagada se puede renombrar.
+    const accountsChanged =
+      nextTransfer !== entry.isTransfer ||
+      Boolean(accounts && (accounts.fromId !== entry.fromId || accounts.toId !== entry.toId));
+    if (accountsChanged) await assertTransferAccounts(userId, accounts);
+    if (accounts && entry.itemId && (!entry.isTransfer || scope === "template")) await assertNoRecurring(entry.itemId);
+
     // Cambiar entre linea normal y sobre: el sobre nunca esta "pagado"; una linea normal lo esta si tiene su gasto.
     const switching = body.envelope !== undefined && body.envelope !== entry.envelope;
     if (switching && !body.envelope && linkedCount > 1) {
@@ -502,26 +542,32 @@ budgetsRouter.patch(
     const data = {
       ...body,
       ...(switching && { paid: !body.envelope && linkedCount === 1 }),
+      // Una marcada a mano no tiene su traspaso: al convertirla queda sin pagar.
+      ...(accountsChanged && { ...transferFields(accounts), paid: false }),
     };
 
-    // Lo que comparte con la plantilla: nombre, importe, grupo y si es un sobre.
+    // Lo que comparte con la plantilla: nombre, importe, grupo y si es un sobre o un traspaso.
     const shared = {
       ...(body.name !== undefined && { name: body.name }),
       ...(body.amount !== undefined && { amount: body.amount }),
       ...(body.groupId !== undefined && { groupId: body.groupId }),
       ...(body.envelope !== undefined && { envelope: body.envelope }),
+      ...transferFields(accounts),
     };
 
     if (scope === "template" && entry.itemId && Object.keys(shared).length > 0) {
       // "Este y los siguientes": cambia la plantilla y los meses posteriores ya guardados, salvo las lineas
       // pagadas, enlazadas a un gasto o editadas a mano solo para su mes. Esta linea vuelve a seguir la plantilla.
       const itemId = entry.itemId;
+      // La plantilla puede ser un traspaso aunque este mes se cambiara a mano: un sobre o un reembolso no pueden heredarlo.
+      const template = nextTransfer ? shared : { ...shared, ...transferFields(null) };
       const updated = await prisma.$transaction(async (tx) => {
+        if (accountsChanged) await assertUnsettled(tx, entry);
         const saved = await tx.budgetEntry.update({ where: { id: entry.id }, data: { ...data, edited: false } });
-        await tx.budgetItem.updateMany({ where: { id: itemId, userId }, data: shared });
+        await tx.budgetItem.updateMany({ where: { id: itemId, userId }, data: template });
         await tx.budgetEntry.updateMany({
           where: laterTemplateEntries(userId, itemId, entry),
-          data: shared,
+          data: template,
         });
         return saved;
       });
@@ -534,12 +580,37 @@ budgetsRouter.patch(
       (body.name !== undefined && body.name !== entry.name) ||
       (body.amount !== undefined && !entry.amount.equals(body.amount)) ||
       (body.groupId !== undefined && body.groupId !== entry.groupId) ||
-      switching;
-    const updated = await prisma.budgetEntry.update({
-      where: { id: entry.id },
-      data: { ...data, ...(entry.itemId && changesTemplateValues && { edited: true }) },
+      switching ||
+      accountsChanged;
+    const updated = await prisma.$transaction(async (tx) => {
+      if (accountsChanged) await assertUnsettled(tx, entry);
+      return tx.budgetEntry.update({
+        where: { id: entry.id },
+        data: { ...data, ...(entry.itemId && changesTemplateValues && { edited: true }) },
+      });
     });
     res.json({ entry: updated });
+  }),
+);
+
+// Marca como pagada una linea que es un traspaso: lo apunta entre sus dos cuentas con el importe real.
+budgetsRouter.post(
+  "/entries/:id/transfer",
+  asyncHandler(async (req, res) => {
+    const { amount } = payTransferSchema.parse(req.body);
+    const userId = req.auth!.userId;
+    await payTransfer(userId, await findOwnedEntry(userId, req.params.id), amount);
+    res.status(204).send();
+  }),
+);
+
+// La deja sin pagar: deshace el traspaso y los dos saldos vuelven a como estaban.
+budgetsRouter.delete(
+  "/entries/:id/transfer",
+  asyncHandler(async (req, res) => {
+    const userId = req.auth!.userId;
+    await unpayTransfer(userId, await findOwnedEntry(userId, req.params.id));
+    res.status(204).send();
   }),
 );
 

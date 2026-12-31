@@ -1,6 +1,6 @@
 import { budgetGroupSchema, budgetLineSchema, payEntrySchema } from './budgets.schema';
 
-const validLine = { name: 'Netflix', lineType: 'EXPENSE', amount: '21,99', scope: 'month' } as const;
+const validLine = { name: 'Netflix', lineType: 'EXPENSE', amount: '21,99', scope: 'month', fromId: '', toId: '' } as const;
 
 const errorsOf = async (schema: typeof budgetLineSchema | typeof budgetGroupSchema | typeof payEntrySchema, values: object) => {
   try {
@@ -53,6 +53,12 @@ describe('budgetLineSchema', () => {
   it('acepta un reembolso y rechaza el antiguo tipo limite', async () => {
     expect(await errorsOf(budgetLineSchema, { ...validLine, lineType: 'REFUND' })).toEqual([]);
     expect((await errorsOf(budgetLineSchema, { ...validLine, lineType: 'LIMIT' })).length).toBeGreaterThan(0);
+  });
+
+  it('un traspaso necesita las dos cuentas', async () => {
+    const transfer = { ...validLine, lineType: 'TRANSFER' };
+    expect(await errorsOf(budgetLineSchema, transfer)).toEqual(['Elige de dónde sale', 'Elige a dónde va']);
+    expect(await errorsOf(budgetLineSchema, { ...transfer, fromId: 'a', toId: 'b' })).toEqual([]);
   });
 
   it('rechaza un nombre vacio y un alcance desconocido', async () => {

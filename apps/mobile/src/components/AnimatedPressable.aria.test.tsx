@@ -17,6 +17,9 @@ describe('webAriaState', () => {
     expect(
       webAriaState({ accessibilityRole: 'button', accessibilityState: { selected: false, expanded: true } }),
     ).toMatchObject({ 'aria-pressed': false, 'aria-expanded': true });
+    expect(webAriaState({ accessibilityRole: 'checkbox', accessibilityState: { checked: false } })).toMatchObject({
+      'aria-checked': false,
+    });
     expect(webAriaState({ accessibilityRole: 'button' })).toBeUndefined();
   });
 

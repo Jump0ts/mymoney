@@ -5,6 +5,7 @@ import { BudgetGroupForm } from './BudgetGroupForm';
 import { BudgetLineForm } from './BudgetLineForm';
 import { EditGuardProvider, useEditGuard, useReportDirty } from './useEditGuard';
 
+jest.mock('@/features/accounts/useAccounts', () => ({ useAccounts: () => ({ data: undefined }) }));
 jest.mock('@/features/colors/useColors');
 
 jest.mock('@/utils/alert', () => ({ confirmAsync: jest.fn().mockResolvedValue(true), notify: jest.fn() }));
@@ -86,7 +87,7 @@ describe('formularios reales con la guarda', () => {
   it('el formulario de linea avisa en cuanto se escribe algo', async () => {
     const confirmDiscard = renderWithGuard(
       <BudgetLineForm
-        defaultValues={{ name: '', lineType: 'EXPENSE', amount: '', scope: 'month' }}
+        defaultValues={{ name: '', lineType: 'EXPENSE', amount: '', scope: 'month', fromId: '', toId: '' }}
         scopeOptions={null}
         submitLabel="Guardar"
         onSubmit={jest.fn()}
