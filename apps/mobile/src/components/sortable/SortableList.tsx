@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { type StyleProp, View, type ViewStyle } from 'react-native';
-import Animated, { type CSSAnimationKeyframes, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { Duration, EASE_OUT_CSS } from '@/constants/motion';
@@ -25,7 +25,7 @@ interface SortableListProps {
 }
 
 // La etiqueta se levanta de la fila al cogerla. En una capa propia: la de fuera ya usa `transform` para seguir al dedo.
-const liftKeyframes: CSSAnimationKeyframes = {
+const liftKeyframes = {
   from: { opacity: 0, transform: [{ scale: 0.97 }] },
   to: { opacity: 1, transform: [{ scale: 1 }] },
 };

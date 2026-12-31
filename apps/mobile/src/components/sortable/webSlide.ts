@@ -1,8 +1,10 @@
-import { Duration, EASE_IN_OUT_CSS } from '@/constants/motion';
+import { Duration } from '@/constants/motion';
 
 // Deslizar las filas a su sitio nuevo en web. No se usa el `layout` de Reanimated: deja su ultima animacion puesta en el
 // elemento, y al cambiarlo de sitio en el DOM el navegador la repite. La fila saltaba arriba antes de bajar.
 const SLIDE_ID = 'sortable-slide';
+// EASE_IN_OUT, como la entiende el navegador.
+const SLIDE_EASING = 'cubic-bezier(0.77, 0, 0.175, 1)';
 
 export type SlideOrigins = Map<string, { x: number; y: number }>;
 
@@ -23,7 +25,7 @@ export const slideFrom = (elements: Map<string, HTMLElement>, origins: SlideOrig
     element.animate([{ transform: `translate(${origin.x - x}px, ${origin.y - y}px)` }, { transform: 'none' }], {
       id: SLIDE_ID,
       duration: Duration.reflow,
-      easing: EASE_IN_OUT_CSS,
+      easing: SLIDE_EASING,
     });
   }
 };
