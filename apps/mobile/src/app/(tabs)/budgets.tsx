@@ -6,6 +6,8 @@ import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Screen } from '@/components/Screen';
+import { SortableItem } from '@/components/sortable/SortableItem';
+import { SortableList } from '@/components/sortable/SortableList';
 import { ThemedText } from '@/components/themed-text';
 import { BudgetGroupCard } from '@/features/budgets/BudgetGroupCard';
 import { BudgetNewGroup } from '@/features/budgets/BudgetNewGroup';
@@ -16,6 +18,7 @@ import { MAX_MONTHS_AHEAD } from '@/features/budgets/budgets.constants';
 import {
   canAddExpenseIn,
   expenseDateFor,
+  getGroupTotals,
   getMonthTotals,
   getRemainderAvailable,
   payEntryParams,
@@ -34,12 +37,14 @@ import { usePreviewMonth } from '@/features/budgets/usePreviewMonth';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useTheme } from '@/hooks/use-theme';
 import { styles } from '@/screens/tabs/budgets.styles';
-import { DESKTOP_COLUMNS, DESKTOP_HEADER } from '@/constants/desktop';
+import { DESKTOP_HEADER, DESKTOP_STACKED_COLUMNS, DESKTOP_STACKED_ITEM } from '@/constants/desktop';
 import { CONTENT_FADE_IN } from '@/constants/motion';
+import { Spacing } from '@/constants/theme';
 import { PeriodPicker } from '@/features/months/PeriodPicker';
 import { useMonths } from '@/features/months/useMonths';
 import { notify } from '@/utils/alert';
 import type { YearMonth } from '@/utils/date';
+import { formatMoney } from '@/utils/format';
 
 const BudgetsScreen = () => {
   const theme = useTheme();
@@ -85,7 +90,7 @@ const BudgetsScreen = () => {
   );
 
   const handleMoveGroup = useCallback(
-    (group: BudgetGroup, delta: -1 | 1) =>
+    (group: BudgetGroup, delta: number) =>
       moveGroup(group.id, delta, () =>
         notify('No se pudo mover', `No se pudo cambiar el orden de "${group.name}". Inténtalo de nuevo.`),
       ),
@@ -93,7 +98,7 @@ const BudgetsScreen = () => {
   );
 
   const handleMoveEntry = useCallback(
-    (group: BudgetGroup, entry: BudgetEntry, delta: -1 | 1) =>
+    (group: BudgetGroup, entry: BudgetEntry, delta: number) =>
       moveEntry(group.id, entry.id, delta, () =>
         notify('No se pudo mover', `No se pudo cambiar el orden de "${entry.name}". Inténtalo de nuevo.`),
       ),
@@ -165,6 +170,7 @@ const BudgetsScreen = () => {
 
     const income = Number(data.month.income);
     const remainderAvailable = getRemainderAvailable(data.groups, income);
+    const findGroup = (id: string) => data.groups.find((group) => group.id === id);
 
     return (
       <Animated.View entering={CONTENT_FADE_IN} style={styles.list}>
@@ -173,25 +179,38 @@ const BudgetsScreen = () => {
           totals={getMonthTotals(data.groups, income)}
           onSaveIncome={saveIncome}
         />
-        <View style={isDesktop ? DESKTOP_COLUMNS : styles.list}>
+        <SortableList
+          ids={data.groups.map(({ id }) => id)}
+          gap={Spacing.three}
+          tall
+          onMove={(id, delta) => {
+            const group = findGroup(id);
+            if (group) handleMoveGroup(group, delta);
+          }}
+          describe={(id) => {
+            const group = findGroup(id);
+            return group && { label: group.name, detail: formatMoney(getGroupTotals(group.entries).planned) };
+          }}
+          style={isDesktop ? DESKTOP_STACKED_COLUMNS : styles.list}>
           {data.groups.map((group, index) => (
-            <BudgetGroupCard
-              key={group.id}
-              group={group}
-              onTogglePaid={handleTogglePaid}
-              editMode={editMode}
-              remainderAvailable={remainderAvailable}
-              onMoveGroup={handleMoveGroup}
-              isFirst={index === 0}
-              isLast={index === data.groups.length - 1}
-              groupPosition={index}
-              groupCount={data.groups.length}
-              onMoveEntry={handleMoveEntry}
-              onAddExpense={canAddExpenseIn(selected, current) ? handleAddExpense : undefined}
-              target={selected}
-            />
+            <SortableItem key={group.id} id={group.id} style={isDesktop && DESKTOP_STACKED_ITEM}>
+              <BudgetGroupCard
+                group={group}
+                onTogglePaid={handleTogglePaid}
+                editMode={editMode}
+                remainderAvailable={remainderAvailable}
+                onMoveGroup={handleMoveGroup}
+                isFirst={index === 0}
+                isLast={index === data.groups.length - 1}
+                groupPosition={index}
+                groupCount={data.groups.length}
+                onMoveEntry={handleMoveEntry}
+                onAddExpense={canAddExpenseIn(selected, current) ? handleAddExpense : undefined}
+                target={selected}
+              />
+            </SortableItem>
           ))}
-        </View>
+        </SortableList>
         {editMode && <BudgetNewGroup />}
       </Animated.View>
     );
@@ -208,6 +227,7 @@ const BudgetsScreen = () => {
   return (
     <EditGuardProvider value={guard}>
       <Screen
+        sortable
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets>

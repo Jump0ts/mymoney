@@ -164,7 +164,7 @@ interface ReorderVariables {
   previous: BudgetMonthResponse;
 }
 
-// Sube o baja un grupo, o una linea de un grupo, una posicion. El orden se refleja al instante en la
+// Sube o baja un grupo, o una linea de un grupo, las posiciones que se digan. El orden se refleja al instante en la
 // cache (partiendo siempre de lo ultimo que se ve, asi varios toques seguidos se suman) y se deshace
 // si el servidor falla. El servidor guarda el orden completo y deja la plantilla igual que el mes.
 export const useMoveInBudget = (target: YearMonth) => {
@@ -177,7 +177,7 @@ export const useMoveInBudget = (target: YearMonth) => {
   });
 
   const moveGroup = useCallback(
-    (groupId: string, delta: -1 | 1, onError?: () => void) => {
+    (groupId: string, delta: number, onError?: () => void) => {
       const previous = queryClient.getQueryData<BudgetMonthResponse>(key);
       if (!previous) return;
       const ids = moveId(
@@ -192,7 +192,7 @@ export const useMoveInBudget = (target: YearMonth) => {
   );
 
   const moveEntry = useCallback(
-    (groupId: string, entryId: string, delta: -1 | 1, onError?: () => void) => {
+    (groupId: string, entryId: string, delta: number, onError?: () => void) => {
       const previous = queryClient.getQueryData<BudgetMonthResponse>(key);
       const group = previous?.groups.find((candidate) => candidate.id === groupId);
       if (!previous || !group) return;
