@@ -6,15 +6,52 @@ author. Versions before 1.0.0 were **betas**.
 
 ## [Unreleased]
 
+## [1.2.0] — 2027-01-01
+
+> The budget can move money between your own accounts.
+
 ### Added
 
-- **Start a month on payday.** Around the end of the month the overview offers *Empezar enero*: pick the day you were paid and everything from that day counts for the new month in the overview, movements, budget and analysis. Movements keep their real date, the app says how many change month before you confirm, and it can be changed or undone from the dates under the month's name. Without using it, months are still calendar months. *Upgrading:* it adds a database migration.
-- **Budget lines that are a transfer between your accounts.** *Ahorros, 200 €* can say which account the money leaves and which account or pot it goes to. Ticking the line as paid records the transfer with the real amount and changes both balances; unticking it, or undoing the transfer in *Cuentas*, reverses it. It is neither an expense nor an income, but it is subtracted from what is left of the salary like any other line. New months keep the accounts. It is only offered when there are two accounts or pots to move money between. *Upgrading:* it adds a database migration.
+- **Budget lines that are a transfer between your accounts.** *Ahorros, 200 €* can say which account the money leaves and which account or pot it goes to. Ticking the line as paid records the transfer with the real amount and changes both balances; unticking it, or undoing the transfer in *Cuentas*, reverses it. It is neither an expense nor an income, but it is subtracted from what is left of the salary like any other line. New months keep the accounts. It is only offered when there are two accounts or pots to move money between.
 
 ### Fixed
-
-- On the web, screen readers are told whether a budget line is ticked as paid.
 - **Money no longer appears or disappears when undoing a transfer with a deleted account.** Deleting a pot already returns its money to its account, so undoing an old transfer to it added the money twice. A transfer that has lost one of its accounts or pots can no longer be undone.
+- On the web, screen readers are told whether a budget line is ticked as paid.
+
+### Upgrading
+- **One migration**, applied by the deployment after its backup. It adds columns to the budget and transfer tables and does not change existing data.
+- **Balances that are already wrong are not corrected.** If a transfer with a deleted account or pot was undone before this version, adjust that balance by hand.
+- **The web and the API are deployed together.** Reload any tab left open.
+- **Android** needs a new APK to get the changes.
+
+### Known limitations
+- The money of a transfer line cannot leave a pot, and credit cards can be neither its origin nor its destination.
+- The transfer is always dated the day the line is ticked.
+
+## [1.1.0] — 2026-12-31
+
+> Months can start on payday, and the budget is ordered by dragging.
+
+### Added
+
+- **Start a month on payday.** Around the end of the month the overview offers *Empezar enero*: pick the day you were paid and everything from that day counts for the new month in the overview, movements, budget and analysis. Movements keep their real date, the app says how many change month before you confirm, and it can be changed or undone from the dates under the month's name. Without using it, months are still calendar months.
+- **Order the budget by dragging.** In edit mode every line and every group has a handle for the mouse or the finger: a label follows it and the rest move aside to leave the gap where it will land. The screen scrolls near its edges, Escape cancels on the web, and lines stay within their group.
+
+### Changed
+- **Budget on desktop**: groups are laid out in columns that fill the height, without the empty gaps next to tall cards.
+- **The arrows stay** as the alternative for keyboard and screen readers, and rows now slide to their new place.
+- **Motion**: on release, the label keeps the speed of the finger as it settles; the overview's notices fade in; and the month's dates respond when pressed.
+
+### Fixed
+- **Animation curves on iOS and Android.** Buttons, progress bars, notices and the type selector used a curve format that Reanimated only accepts on the web; its native code rejects it with an error. Present since 0.6.0.
+
+### Upgrading
+- **One migration**, applied by the deployment after its backup. It adds a table (`MonthStart`) and does not touch existing data.
+- **The web and the API are deployed together.** Reload any tab left open.
+- **Android** needs a new APK to get the changes.
+
+### Known limitations
+- Dragging lines between groups is not possible.
 
 ## [1.0.0] — 2026-12-29
 
@@ -272,6 +309,8 @@ author. Versions before 1.0.0 were **betas**.
 - Automatic payment detection (Android only), multiple accounts/wallets, and recurring expenses outside the budget.
 - Screenshots and a public demo.
 
+[1.2.0]: https://github.com/Jump0ts/mymoney/releases/tag/v1.2.0
+[1.1.0]: https://github.com/Jump0ts/mymoney/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Jump0ts/mymoney/releases/tag/v1.0.0
 [0.6.0]: https://github.com/Jump0ts/mymoney/releases/tag/v0.6.0-beta
 [0.5.1]: https://github.com/Jump0ts/mymoney/releases/tag/v0.5.1-beta
