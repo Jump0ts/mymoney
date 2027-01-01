@@ -137,6 +137,7 @@ export const BudgetLinkPicker = ({
           ...group,
           entries: group.entries.filter(
             (entry) =>
+              !entry.isTransfer &&
               (refund ? Number(entry.amount) < 0 : Number(entry.amount) > 0) &&
               (entry.envelope || entry.transactions.every((expense) => expense.id === ownTransactionId)),
           ),

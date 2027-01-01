@@ -4,6 +4,9 @@ import { requireAuth } from "../../middleware/auth.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { dayKey, todayIn } from "../../utils/day.js";
 import { monthParamsSchema } from "../budgets/budgets.schema.js";
+import { addMonths } from "../budgets/budgets.utils.js";
+import { getStarts } from "../months/months.service.js";
+import { monthOf, startOf } from "../months/months.utils.js";
 import { BASE_MONTHS, baseMonthsFor, countWeekdays } from "./analysis.utils.js";
 
 export const analysisRouter = Router();
@@ -22,10 +25,12 @@ analysisRouter.get(
   asyncHandler(async (req, res) => {
     const { year, month } = monthParamsSchema.parse(req.params);
     const userId = req.auth!.userId;
-    const monthStart = new Date(Date.UTC(year, month - 1, 1));
-    const nextMonth = new Date(Date.UTC(year, month, 1));
-    const baseStart = new Date(Date.UTC(year, month - 1 - BASE_MONTHS, 1));
-    const weekdayStart = new Date(Date.UTC(year, month - BASE_MONTHS, 1));
+    const starts = await getStarts(userId);
+    const startIn = (delta: number) => startOf(addMonths({ year, month }, delta), starts);
+    const monthStart = startIn(0);
+    const nextMonth = startIn(1);
+    const baseStart = startIn(-BASE_MONTHS);
+    const weekdayStart = startIn(1 - BASE_MONTHS);
 
     const totalsBetween = (gte: Date, lt: Date) =>
       prisma.transaction.groupBy({
@@ -49,7 +54,7 @@ analysisRouter.get(
     ]);
 
     const firstExpense = first._min.occurredAt;
-    const baseMonths = baseMonthsFor(monthStart, firstExpense);
+    const baseMonths = baseMonthsFor({ year, month }, firstExpense && monthOf(firstExpense, starts));
 
     const rising =
       baseMonths === 0

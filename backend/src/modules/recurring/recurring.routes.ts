@@ -29,6 +29,7 @@ const assertBudgetLine = async (id: string, userId: string, type: TransactionTyp
   if (type !== "EXPENSE") throw badRequest("Un ingreso no paga una línea del presupuesto");
   const item = await prisma.budgetItem.findFirst({ where: { id, userId } });
   if (!item) throw notFound("Línea del presupuesto no encontrada");
+  if (item.isTransfer) throw badRequest("Esa línea es un traspaso entre tus cuentas: no la paga un gasto recurrente");
   if (item.amount.lte(0)) throw badRequest("Un gasto recurrente solo paga una línea de gasto");
 };
 

@@ -24,9 +24,10 @@ export const isEntryLinked = (entry: BudgetEntry): boolean => entry.transactions
 export const isRefundEntry = (entry: BudgetEntry): boolean => Number(entry.amount) < 0;
 
 // Lo "pagado" de una linea es el importe real de sus movimientos enlazados (uno, o la suma de los de un sobre) o, si se
-// marco a mano, su importe previsto. Un sobre sin gastos no ha gastado nada. Un reembolso se cubre con un gasto de
+// marco a mano, su importe previsto; en un traspaso, lo traspasado. Un sobre sin gastos no ha gastado nada. Un reembolso se cubre con un gasto de
 // importe negativo, asi que suma con el mismo signo que su linea.
 export const getEntryActual = (entry: BudgetEntry): number => {
+  if (entry.transfer) return Number(entry.transfer.amount);
   if (entry.transactions.length > 0) {
     return roundMoney(entry.transactions.reduce((sum, expense) => sum + Number(expense.amount), 0));
   }
@@ -110,18 +111,26 @@ export const parseAmountInput = (text: string): number | null => {
 
 export const getLineType = (entry: BudgetEntry): BudgetLineType => {
   if (isRefundEntry(entry)) return 'REFUND';
+  if (entry.isTransfer) return 'TRANSFER';
   return entry.envelope ? 'ENVELOPE' : 'EXPENSE';
 };
 
 // Importe sin signo para el campo de texto del formulario ("21,99").
 export const formatAmountForInput = (amount: string): string => toAmountText(Math.abs(Number(amount)));
 
-export const toLinePayload = (values: { name: string; lineType: BudgetLineType; amount: string }): BudgetLinePayload => {
+export const toLinePayload = (values: {
+  name: string;
+  lineType: BudgetLineType;
+  amount: string;
+  fromId?: string;
+  toId?: string;
+}): BudgetLinePayload => {
   const magnitude = parseAmountInput(values.amount) ?? 0;
   return {
     name: values.name.trim(),
     amount: values.lineType === 'REFUND' ? -magnitude : magnitude,
     envelope: values.lineType === 'ENVELOPE',
+    ...(values.lineType === 'TRANSFER' && { accounts: { fromId: values.fromId ?? '', toId: values.toId ?? '' } }),
   };
 };
 
@@ -139,17 +148,21 @@ export const toGroupPayload = (values: {
   isRemainder: values.isRemainder,
 });
 
+// "BBVA → Ahorro". De una cuenta borrada no queda el nombre.
+export const transferRoute = ({ from, to }: BudgetEntry): string =>
+  `${from?.name ?? 'Cuenta borrada'} → ${to?.name ?? 'Cuenta borrada'}`;
+
 // Para la actualizacion optimista del check de pagado.
 export const setEntryPaid = (month: BudgetMonthResponse, entryId: string, paid: boolean): BudgetMonthResponse => ({
   ...month,
   groups: month.groups.map((group) => ({
     ...group,
-    entries: group.entries.map((entry) => (entry.id === entryId ? { ...entry, paid } : entry)),
+    entries: group.entries.map((entry) => (entry.id === entryId ? { ...entry, paid, ...(!paid && { transfer: null }) } : entry)),
   })),
 });
 
-// Mueve un id una posicion arriba (-1) o abajo (1); devuelve la misma lista si no se puede.
-export const moveId = (ids: string[], id: string, delta: -1 | 1): string[] => {
+// Mueve un id `delta` posiciones, hacia arriba (negativo) o abajo; devuelve la misma lista si no se puede.
+export const moveId = (ids: string[], id: string, delta: number): string[] => {
   const from = ids.indexOf(id);
   const to = from + delta;
   if (from === -1 || to < 0 || to >= ids.length) return ids;
@@ -179,8 +192,11 @@ export const canAddExpenseIn = (target: YearMonth, now: YearMonth = getCurrentYe
 
 // Dia que propone "+ gasto" al abrir Movimientos desde Presupuesto: hoy en el mes actual (undefined: el formulario ya
 // usa hoy) y el ultimo dia en un mes pasado.
-export const expenseDateFor = (target: YearMonth, now: YearMonth = getCurrentYearMonth()): string | undefined =>
-  compareYearMonth(target, now) >= 0 ? undefined : formatDateKey(new Date(target.year, target.month, 0, 12));
+export const expenseDateFor = (
+  target: YearMonth,
+  now: YearMonth = getCurrentYearMonth(),
+  lastDay: string = formatDateKey(new Date(target.year, target.month, 0, 12)),
+): string | undefined => (compareYearMonth(target, now) >= 0 ? undefined : lastDay);
 
 // Marcar como pagada una linea sin enlazar de un mes actual o pasado registra el pago: crea el gasto, o el reembolso
 // (un gasto de importe negativo) si la linea lo es: el dinero que te devuelven tambien tiene que verse en Movimientos
@@ -216,14 +232,17 @@ export type PayEntryParams = {
   // Solo en un reembolso: '1'. La hoja registra entonces un gasto de importe negativo, y `amount` viaja sin signo (lo
   // que te devuelven).
   refund?: string;
+  // Solo en un traspaso: de donde a donde va ("BBVA → Ahorro"). La hoja lo apunta en vez de crear un gasto.
+  transfer?: string;
 };
 
 export const payEntryParams = (
   entry: BudgetEntry,
   target: YearMonth,
   now: YearMonth = getCurrentYearMonth(),
+  lastDay?: string,
 ): PayEntryParams => {
-  const date = expenseDateFor(target, now);
+  const date = expenseDateFor(target, now, lastDay);
   return {
     entryId: entry.id,
     name: entry.name,
@@ -232,6 +251,7 @@ export const payEntryParams = (
     ...(date ? { date } : {}),
     ...(entry.envelope ? { envelope: '1', spent: String(getEntryActual(entry)) } : {}),
     ...(isRefundEntry(entry) ? { refund: '1' } : {}),
+    ...(entry.isTransfer ? { transfer: transferRoute(entry) } : {}),
   };
 };
 

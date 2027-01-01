@@ -1,7 +1,7 @@
 import { Prisma, type Account } from "@prisma/client";
 import { prisma } from "../../prisma.js";
 import { dayKey, todayIn } from "../../utils/day.js";
-import { badRequest, notFound } from "../../utils/errors.js";
+import { badRequest, conflict, notFound } from "../../utils/errors.js";
 import { nextChargeDate } from "../recurring/recurring.utils.js";
 import { closingOf } from "./accounts.utils.js";
 
@@ -81,7 +81,7 @@ export const withBalances = <T>(
 export const transferMoney = async (
   db: Db,
   balances: Map<string, Prisma.Decimal>,
-  data: { userId: string; fromId: string; toId: string; amount: number | Prisma.Decimal; recurringId?: string; chargeDate?: Date },
+  data: { userId: string; fromId: string; toId: string; amount: number | Prisma.Decimal; recurringId?: string; chargeDate?: Date; budgetEntryId?: string },
 ) => {
   const { userId, fromId, toId, amount } = data;
   const from = await findAccount(db, userId, fromId);
@@ -90,6 +90,20 @@ export const transferMoney = async (
   if (from.parentId && balances.get(fromId)!.lt(amount)) throw badRequest(`En «${from.name}» no hay tanto dinero`);
   return db.transfer.create({ data });
 };
+
+// Deshace un traspaso: los dos saldos vuelven a como estaban y, si pagaba una linea del presupuesto, la deja sin pagar.
+// Devuelve false si ya no existe.
+export const undoTransfer = (userId: string, where: Prisma.TransferWhereInput): Promise<boolean> =>
+  withBalances(userId, async (db) => {
+    const transfer = await db.transfer.findFirst({ where: { ...where, userId } });
+    if (!transfer) return false;
+    // El dinero de un apartado borrado ya volvio a su cuenta, y el de una cuenta borrada se fue con ella: moverlo otra vez
+    // descuadraria el lado que queda.
+    if (!transfer.fromId || !transfer.toId) throw conflict("Una de las cuentas de este traspaso ya no existe: no se puede deshacer");
+    await db.transfer.delete({ where: { id: transfer.id } });
+    if (transfer.budgetEntryId) await db.budgetEntry.updateMany({ where: { id: transfer.budgetEntryId }, data: { paid: false } });
+    return true;
+  });
 
 // Lo que se cobrara en su proximo recibo: lo que se deba al cierre, menos lo que ya se haya pagado. Por la fecha de cada
 // movimiento en Espana: uno apuntado tarde, con fecha de antes del cierre, entra en el siguiente recibo que se cobre.
@@ -146,10 +160,11 @@ export const listAccounts = async (userId: string) => {
     findMain(prisma, userId),
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { paymentAccountId: true } }),
     prisma.transfer.findMany({
-      where: { userId },
+      // Uno sin ninguna de sus dos cuentas ya no cambia ningun saldo: solo se guarda para su linea del presupuesto.
+      where: { userId, NOT: { fromId: null, toId: null } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: RECENT_TRANSFERS,
-      select: { id: true, fromId: true, toId: true, amount: true, createdAt: true },
+      select: { id: true, fromId: true, toId: true, amount: true, createdAt: true, budgetEntry: { select: { name: true } } },
     }),
   ]);
   const cards = accounts.filter(({ payDay }) => payDay);
@@ -175,6 +190,7 @@ export const listAccounts = async (userId: string) => {
         nextAmount: bills.get(id)!,
       },
     })),
-    transfers: transfers.map((transfer) => ({ ...transfer, amount: Number(transfer.amount) })),
+    // `line`: la linea del presupuesto que paga.
+    transfers: transfers.map(({ budgetEntry, ...transfer }) => ({ ...transfer, amount: Number(transfer.amount), line: budgetEntry?.name ?? null })),
   };
 };

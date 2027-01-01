@@ -3,9 +3,11 @@ import { prisma } from "../../prisma.js";
 import { dayKey, todayIn } from "../../utils/day.js";
 import { openMonth } from "../budgets/budgets.service.js";
 import { chargeAccount, defaultAccountId, transferMoney, withBalances } from "../accounts/accounts.service.js";
-import { monthOf, setEntryPaid } from "../transactions/transactions.utils.js";
+import { getStarts } from "../months/months.service.js";
+import { monthKey, monthOf, type MonthStart } from "../months/months.utils.js";
+import { setEntryPaid } from "../transactions/transactions.utils.js";
 import { badRequest, conflict } from "../../utils/errors.js";
-import { nextChargeDate, withType, type RecurringWithType } from "./recurring.utils.js";
+import { nextChargeDate, previousChargeDate, withType, type RecurringWithType } from "./recurring.utils.js";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -16,22 +18,28 @@ interface AdvanceOptions {
   onlyAuto?: boolean;
 }
 
+// Si el mes de este cargo puede tener ya otro del mismo recurrente: uno semanal siempre, y uno mensual cuando el mes
+// empezo antes del dia 1 (del 28 de diciembre al 31 de enero caben dos dias 30).
+const repeatsInMonth = ({ frequency, nextDate, anchorDay }: Recurring, starts: MonthStart[]) =>
+  frequency === "WEEKLY" ||
+  (frequency === "MONTHLY" && monthKey(monthOf(previousChargeDate(nextDate, anchorDay), starts)) === monthKey(monthOf(nextDate, starts)));
+
 // Linea del presupuesto que paga este cargo en su mes. `covered`: ya tiene el gasto (lo apunto el usuario), asi que
 // crear otro lo contaria dos veces. Si el gasto puede ser de otro cargo (uno semanal cobra varias veces al mes, o dos
 // recurrentes comparten la linea) no se da por hecho: se apunta sin enlazar, para no perder ninguno.
-const findLine = async (db: Prisma.TransactionClient, recurring: Recurring) => {
+const findLine = async (db: Prisma.TransactionClient, recurring: Recurring, starts: MonthStart[]) => {
   if (!recurring.budgetItemId) return null;
-  const where = { userId: recurring.userId, itemId: recurring.budgetItemId, ...monthOf(recurring.nextDate) };
+  const where = { userId: recurring.userId, itemId: recurring.budgetItemId, ...monthOf(recurring.nextDate, starts), isTransfer: false };
   const found = await db.budgetEntry.findFirst({ where, select: { id: true } });
   if (!found) return null;
   // Bloqueada, como al enlazar a mano: un pago desde Presupuesto a la vez espera o ya se ve aqui.
   await db.$queryRaw`SELECT "id" FROM "BudgetEntry" WHERE "id" = ${found.id} FOR UPDATE`;
   const entry = await db.budgetEntry.findUnique({ where: found, include: { _count: { select: { transactions: true } } } });
-  if (!entry || entry.amount.lte(0)) return null;
+  if (!entry || entry.isTransfer || entry.amount.lte(0)) return null;
   const taken = !entry.envelope && entry._count.transactions > 0;
   if (taken) {
     const sharing = await db.recurring.count({ where: { budgetItemId: recurring.budgetItemId } });
-    if (recurring.frequency === "WEEKLY" || sharing > 1) return null;
+    if (repeatsInMonth(recurring, starts) || sharing > 1) return null;
   }
   return { id: entry.id, envelope: entry.envelope, covered: taken };
 };
@@ -39,14 +47,18 @@ const findLine = async (db: Prisma.TransactionClient, recurring: Recurring) => {
 // Los recurrentes cuyo proximo cargo ya tiene su gasto en el presupuesto: al llegar el dia no se apuntara otro. Misma
 // regla que findLine.
 export const coveredIds = async (items: Recurring[]): Promise<Set<string>> => {
+  const userIds = [...new Set(items.map(({ userId }) => userId))];
+  const startsOf = new Map(await Promise.all(userIds.map(async (id) => [id, await getStarts(id)] as const)));
   const candidates = items.filter(
-    ({ budgetItemId, frequency }) =>
-      budgetItemId && frequency !== "WEEKLY" && items.filter((other) => other.budgetItemId === budgetItemId).length === 1,
+    (item) =>
+      item.budgetItemId &&
+      !repeatsInMonth(item, startsOf.get(item.userId)!) &&
+      items.filter((other) => other.budgetItemId === item.budgetItemId).length === 1,
   );
   if (candidates.length === 0) return new Set();
   const paid = await prisma.budgetEntry.findMany({
     where: {
-      OR: candidates.map((item) => ({ userId: item.userId, itemId: item.budgetItemId, ...monthOf(item.nextDate) })),
+      OR: candidates.map((item) => ({ userId: item.userId, itemId: item.budgetItemId, ...monthOf(item.nextDate, startsOf.get(item.userId)!) })),
       envelope: false,
       amount: { gt: 0 },
       transactions: { some: {} },
@@ -85,7 +97,8 @@ export const moveFromPot = ({ id, userId }: Recurring, date: Date) =>
 // cargo dos veces. Devuelve el recurrente ya avanzado y si se ha apuntado, o null si otro se adelanto.
 export const advanceRecurring = async (recurring: Recurring, { post, onlyAuto }: AdvanceOptions) => {
   // El mes se genera aunque aun no se haya abierto en Presupuesto: su linea tiene que existir para pagarla.
-  if (post && recurring.budgetItemId) await openMonth(recurring.userId, monthOf(recurring.nextDate));
+  const starts = await getStarts(recurring.userId);
+  if (post && recurring.budgetItemId) await openMonth(recurring.userId, monthOf(recurring.nextDate, starts));
 
   return prisma.$transaction(async (db) => {
     const { count } = await db.recurring.updateMany({
@@ -102,7 +115,7 @@ export const advanceRecurring = async (recurring: Recurring, { post, onlyAuto }:
 
     // Releido con la fila ya bloqueada: si el importe se acaba de cambiar, se apunta el nuevo.
     const updated = await db.recurring.findUniqueOrThrow({ where: { id: recurring.id }, include: withType });
-    const line = post ? await findLine(db, { ...updated, nextDate: recurring.nextDate }) : null;
+    const line = post ? await findLine(db, { ...updated, nextDate: recurring.nextDate }, starts) : null;
     const posted = post && !line?.covered;
     if (posted) {
       // A mediodia, como los que apunta la app: es el mismo dia en la hora local y en UTC.

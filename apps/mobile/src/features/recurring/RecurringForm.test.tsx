@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import type { Recurring } from './recurring.types';
 import { RecurringForm } from './RecurringForm';
 
+jest.mock('@/features/months/useMonths');
 jest.mock('@/features/categories/useCategories', () => ({
   useCategories: () => ({
     data: [

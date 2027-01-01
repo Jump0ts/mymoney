@@ -1,11 +1,10 @@
 import { Router } from "express";
-import { prisma } from "../../prisma.js";
 import { requireAuth } from "../../middleware/auth.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { todayIn } from "../../utils/day.js";
 import { badRequest, notFound } from "../../utils/errors.js";
 import { MAX_ACCOUNTS, createAccountSchema, transferSchema, updateAccountSchema } from "./accounts.schema.js";
-import { assertBankAccount, findAccount, listAccounts, transferMoney, withBalances } from "./accounts.service.js";
+import { assertBankAccount, findAccount, listAccounts, transferMoney, undoTransfer, withBalances } from "./accounts.service.js";
 import { firstPayment } from "./accounts.utils.js";
 
 export const accountsRouter = Router();
@@ -67,8 +66,7 @@ accountsRouter.post(
 accountsRouter.delete(
   "/transfers/:id",
   asyncHandler(async (req, res) => {
-    const { count } = await prisma.transfer.deleteMany({ where: { id: req.params.id, userId: req.auth!.userId } });
-    if (count === 0) throw notFound("Traspaso no encontrado");
+    if (!(await undoTransfer(req.auth!.userId, { id: req.params.id }))) throw notFound("Traspaso no encontrado");
     res.status(204).send();
   }),
 );
@@ -116,7 +114,8 @@ accountsRouter.delete(
         await db.account.update({ where: { id: parentId }, data: { openingBalance: { increment: balances.get(id)! } } });
       }
       await db.account.delete({ where: { id } });
-      await db.transfer.deleteMany({ where: { userId, fromId: null, toId: null } });
+      // El que paga una linea del presupuesto se queda: es el importe real de ese mes.
+      await db.transfer.deleteMany({ where: { userId, fromId: null, toId: null, budgetEntryId: null } });
     });
     res.status(204).send();
   }),

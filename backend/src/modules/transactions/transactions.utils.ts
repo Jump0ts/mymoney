@@ -36,6 +36,7 @@ export const assertLinkable = async (
 
   const entry = await db.budgetEntry.findFirst({ where: { id: budgetEntryId, userId } });
   if (!entry) throw notFound("Línea del presupuesto no encontrada");
+  if (entry.isTransfer) throw badRequest("Esa línea es un traspaso entre tus cuentas: no la paga un gasto");
   if (!coversEntry(amount, entry.amount)) {
     throw badRequest(
       amount > 0
@@ -58,10 +59,6 @@ export const setEntryPaid = (db: Db, entryId: string, paid: boolean) =>
   db.budgetEntry.update({ where: { id: entryId }, data: { paid } });
 
 export const LINK_EXCLUSIVE = "Elige una línea del presupuesto o un grupo, no las dos cosas";
-
-// Mes (UTC) del presupuesto al que pertenece un gasto segun su fecha. La app guarda el dia a mediodia, asi que
-// el dia no cambia entre la hora local y UTC.
-export const monthOf = (date: Date): YearMonth => ({ year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 });
 
 const ENTRY_NAME_MAX = 60;
 

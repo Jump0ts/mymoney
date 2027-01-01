@@ -3,12 +3,13 @@ import { memo } from 'react';
 import { View } from 'react-native';
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
+import { DragHandle } from '@/components/sortable/DragHandle';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { notify } from '@/utils/alert';
 import { formatMoney } from '@/utils/format';
 import type { BudgetEntry } from './budgets.types';
-import { getEntryActual, isEntryLinked, isRefundEntry } from './budgets.utils';
+import { getEntryActual, isEntryLinked, isRefundEntry, transferRoute } from './budgets.utils';
 import { BudgetEnvelopeRow } from './BudgetEnvelopeRow';
 import { BudgetMoveButtons } from './BudgetMoveButtons';
 import { styles } from './BudgetEntryRow.styles';
@@ -49,6 +50,7 @@ export const BudgetEntryRow = memo(
     if (editMode) {
       return (
         <View style={[styles.editRow, { borderTopColor: theme.border }]}>
+          {onMove && <DragHandle />}
           <AnimatedPressable
             testID={`budget-entry-${entry.id}`}
             accessibilityRole="button"
@@ -84,17 +86,21 @@ export const BudgetEntryRow = memo(
 
     const linked = isEntryLinked(entry);
     const actual = getEntryActual(entry);
-    // Enlazada: el importe que se ve es el real del gasto y, si difiere, debajo queda el previsto.
-    const differs = linked && actual !== Number(entry.amount);
-    const shownAmount = linked ? String(actual) : entry.amount;
+    // Enlazada, o con su traspaso apuntado: el importe que se ve es el real y, si difiere, debajo queda el previsto.
+    const settled = linked || Boolean(entry.transfer);
+    const differs = settled && actual !== Number(entry.amount);
+    const shownAmount = settled ? String(actual) : entry.amount;
+    const planned = differs ? `, previsto ${formatMoney(entry.amount)}` : '';
+    const route = entry.isTransfer ? transferRoute(entry) : null;
+    const missingAccount = entry.isTransfer && !entry.paid && !(entry.fromId && entry.toId);
     return (
       <AnimatedPressable
         testID={`budget-entry-${entry.id}`}
         accessibilityRole="checkbox"
         accessibilityLabel={
           linked
-            ? `${entry.name}, ${formatMoney(shownAmount)}${differs ? `, previsto ${formatMoney(entry.amount)}` : ''}, enlazada a un movimiento`
-            : `${entry.name}, ${formatMoney(entry.amount)}`
+            ? `${entry.name}, ${formatMoney(shownAmount)}${planned}, enlazada a un movimiento`
+            : `${entry.name}, ${formatMoney(shownAmount)}${planned}${route ? `, traspaso ${route.replace('→', 'a')}` : ''}${missingAccount ? ', falta elegir la cuenta' : ''}`
         }
         accessibilityHint={linked ? 'Para cambiarla, quita el enlace desde el movimiento en Movimientos' : undefined}
         accessibilityState={{ checked: entry.paid }}
@@ -119,6 +125,11 @@ export const BudgetEntryRow = memo(
             </ThemedText>
             {linked && <Feather testID={`budget-entry-link-${entry.id}`} name="link" size={14} color={theme.textSecondary} />}
           </View>
+          {route && (
+            <ThemedText type="small" themeColor={missingAccount ? 'danger' : 'textSecondary'}>
+              {missingAccount ? 'Falta una cuenta: elígela en Editar' : route}
+            </ThemedText>
+          )}
           {differs && (
             <ThemedText type="small" themeColor="textSecondary">
               Previsto {formatMoney(entry.amount)}

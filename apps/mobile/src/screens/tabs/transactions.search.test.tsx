@@ -19,6 +19,7 @@ const mockPage = {
   balance: -412.5,
   pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
 };
+jest.mock('@/features/months/useMonths');
 jest.mock('@/features/transactions/useTransactions', () => ({
   useTransactions: jest.fn(() => ({ data: mockPage, isLoading: false, refetch: jest.fn() })),
   useDeleteTransaction: () => ({ mutate: jest.fn() }),

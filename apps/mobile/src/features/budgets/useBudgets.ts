@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
+import { ACCOUNTS_KEY } from '@/features/accounts/useAccounts';
 import { ApiError, apiRequest } from '@/lib/api';
 import type { YearMonth } from '@/utils/date';
 import type {
@@ -24,14 +25,16 @@ export const useBudgetMonth = (target: YearMonth) =>
   });
 
 // El check se refleja al instante (los totales se recalculan en cliente) y se
-// deshace si el servidor lo rechaza.
+// deshace si el servidor lo rechaza. Con `transfer`, desmarcar deshace el traspaso de la linea.
 export const useToggleEntryPaid = (target: YearMonth) => {
   const queryClient = useQueryClient();
   const key = budgetMonthKey(target);
 
   return useMutation({
-    mutationFn: ({ id, paid }: { id: string; paid: boolean }) =>
-      apiRequest<{ entry: BudgetEntry }>(`/api/budgets/entries/${id}`, { method: 'PATCH', body: { paid } }),
+    mutationFn: ({ id, paid, transfer }: { id: string; paid: boolean; transfer?: boolean }) =>
+      transfer
+        ? apiRequest(`/api/budgets/entries/${id}/transfer`, { method: 'DELETE' })
+        : apiRequest(`/api/budgets/entries/${id}`, { method: 'PATCH', body: { paid } }),
     onMutate: async ({ id, paid }) => {
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<BudgetMonthResponse>(key);
@@ -41,7 +44,24 @@ export const useToggleEntryPaid = (target: YearMonth) => {
     onError: (_error, _variables, context) => {
       if (context?.previous) queryClient.setQueryData(key, context.previous);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+    onSettled: (_data, _error, { transfer }) => {
+      queryClient.invalidateQueries({ queryKey: key });
+      if (transfer) queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY });
+    },
+  });
+};
+
+// Marca como pagada una linea que es un traspaso: lo apunta, y cambian los saldos de sus dos cuentas.
+export const usePayTransfer = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ entryId, amount }: { entryId: string; amount: number }) =>
+      apiRequest(`/api/budgets/entries/${entryId}/transfer`, { method: 'POST', body: { amount } }),
+    // Tambien si falla: puede que ya estuviera apuntado desde otro sitio.
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: BUDGETS_KEY });
+      queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY });
+    },
   });
 };
 
@@ -133,7 +153,14 @@ export const useUpdateEntry = () => {
       apiRequest(`/api/budgets/entries/${entry.id}`, {
         method: 'PATCH',
         // Una linea puntual (sin plantilla) solo puede ser de su mes.
-        body: { name: line.name, amount: line.amount, envelope: line.envelope, scope: entry.itemId ? scope : 'month' },
+        body: {
+          name: line.name,
+          amount: line.amount,
+          envelope: line.envelope,
+          // Con el traspaso ya apuntado las cuentas no se tocan; si era un traspaso y ahora no, deja de serlo.
+          ...((line.accounts || entry.isTransfer) && !entry.transfer && { accounts: line.accounts ?? null }),
+          scope: entry.itemId ? scope : 'month',
+        },
       }),
     onSettled: refresh,
   });
@@ -164,7 +191,7 @@ interface ReorderVariables {
   previous: BudgetMonthResponse;
 }
 
-// Sube o baja un grupo, o una linea de un grupo, una posicion. El orden se refleja al instante en la
+// Sube o baja un grupo, o una linea de un grupo, las posiciones que se digan. El orden se refleja al instante en la
 // cache (partiendo siempre de lo ultimo que se ve, asi varios toques seguidos se suman) y se deshace
 // si el servidor falla. El servidor guarda el orden completo y deja la plantilla igual que el mes.
 export const useMoveInBudget = (target: YearMonth) => {
@@ -177,7 +204,7 @@ export const useMoveInBudget = (target: YearMonth) => {
   });
 
   const moveGroup = useCallback(
-    (groupId: string, delta: -1 | 1, onError?: () => void) => {
+    (groupId: string, delta: number, onError?: () => void) => {
       const previous = queryClient.getQueryData<BudgetMonthResponse>(key);
       if (!previous) return;
       const ids = moveId(
@@ -192,7 +219,7 @@ export const useMoveInBudget = (target: YearMonth) => {
   );
 
   const moveEntry = useCallback(
-    (groupId: string, entryId: string, delta: -1 | 1, onError?: () => void) => {
+    (groupId: string, entryId: string, delta: number, onError?: () => void) => {
       const previous = queryClient.getQueryData<BudgetMonthResponse>(key);
       const group = previous?.groups.find((candidate) => candidate.id === groupId);
       if (!previous || !group) return;
