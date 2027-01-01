@@ -312,6 +312,13 @@ describe('BudgetLineForm (traspaso)', () => {
     expect(screen.queryByTestId('budget-line-transfer')).toBeNull();
   });
 
+  it('el interruptor va antes que el tipo de linea, que desaparece al activarlo: asi no se mueve bajo el dedo', () => {
+    withAccounts(accounts);
+    renderForm();
+    const labels = screen.getAllByLabelText(/^(Es un traspaso entre mis cuentas|Tipo de línea)$/).map((node) => node.props.accessibilityLabel);
+    expect(labels).toEqual(['Es un traspaso entre mis cuentas', 'Tipo de línea']);
+  });
+
   it('propone la principal como origen; el destino puede ser un apartado y nunca una tarjeta ni el origen', async () => {
     withAccounts(accounts);
     const { onSubmit } = renderForm();

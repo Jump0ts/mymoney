@@ -88,6 +88,22 @@ export const BudgetLineForm = ({
           Traspaso {paidTransfer}, ya apuntado. Para cambiar el tipo o las cuentas, márcala antes como no pagada.
         </ThemedText>
       )}
+      {/* Antes que el selector, que desaparece al activarlo: si no, el interruptor se moveria bajo el dedo. */}
+      {!paidTransfer && canTransfer && (
+        <View style={styles.toggle}>
+          <ThemedText style={styles.toggleLabel}>Es un traspaso entre mis cuentas</ThemedText>
+          <Switch
+            testID="budget-line-transfer"
+            accessibilityLabel="Es un traspaso entre mis cuentas"
+            accessibilityHint={TRANSFER_HINT}
+            value={isTransfer}
+            onValueChange={toggleTransfer}
+            trackColor={{ true: theme.primary, false: theme.textSecondary }}
+            // Solo existe en web: sin el, el boton encendido sale verde azulado.
+            {...{ activeThumbColor: theme.primaryText }}
+          />
+        </View>
+      )}
       {!paidTransfer && !isTransfer && (
         <Controller
           control={control}
@@ -106,21 +122,6 @@ export const BudgetLineForm = ({
         <ThemedText type="small" themeColor="textSecondary">
           {ENVELOPE_HINT}
         </ThemedText>
-      )}
-      {!paidTransfer && canTransfer && (
-        <View style={styles.toggle}>
-          <ThemedText style={styles.toggleLabel}>Es un traspaso entre mis cuentas</ThemedText>
-          <Switch
-            testID="budget-line-transfer"
-            accessibilityLabel="Es un traspaso entre mis cuentas"
-            accessibilityHint={TRANSFER_HINT}
-            value={isTransfer}
-            onValueChange={toggleTransfer}
-            trackColor={{ true: theme.primary, false: theme.textSecondary }}
-            // Solo existe en web: sin el, el boton encendido sale verde azulado.
-            {...{ activeThumbColor: theme.primaryText }}
-          />
-        </View>
       )}
       {isTransfer && (
         <>
