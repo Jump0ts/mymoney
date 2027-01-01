@@ -131,6 +131,29 @@ describe("apartados y traspasos", () => {
     expect(await balances()).toEqual({ BBVA: 100, ING: 0 });
   });
 
+  it("un traspaso al que le falta un lado no se deshace: su dinero ya volvio a la cuenta del apartado", async () => {
+    const { api, create, transfer, balances, list } = await setup();
+    const bbva = await create("BBVA", 500);
+    const pot = await create("Fijos", 0, { parentId: bbva });
+    const { id } = (await transfer(bbva, pot, 100)).body;
+    await api.del(`/api/accounts/${pot}`);
+    expect(await balances()).toEqual({ BBVA: 500 });
+    expect((await api.del(`/api/accounts/transfers/${id}`)).status).toBe(409);
+    expect(await balances()).toEqual({ BBVA: 500 });
+    expect((await list()).transfers).toHaveLength(1);
+  });
+
+  it.each(["origen", "destino"])("tampoco si se borro la cuenta normal de %s, cuyo saldo se fue con ella", async (side) => {
+    const { api, create, transfer, balances } = await setup();
+    const [bbva, ing] = [await create("BBVA", 500), await create("ING", 200)];
+    const { id } = (await (side === "origen" ? transfer(ing, bbva, 100) : transfer(bbva, ing, 100))).body;
+    const left = { BBVA: side === "origen" ? 600 : 400 };
+    await api.del(`/api/accounts/${ing}`);
+    expect(await balances()).toEqual(left);
+    expect((await api.del(`/api/accounts/transfers/${id}`)).status).toBe(409);
+    expect(await balances()).toEqual(left);
+  });
+
   it("de un apartado no sale mas de lo que tiene, ni con dos traspasos a la vez", async () => {
     const { create, transfer, balances } = await setup();
     const bbva = await create("BBVA", 100);

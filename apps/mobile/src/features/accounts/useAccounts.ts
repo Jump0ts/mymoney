@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { BUDGETS_KEY } from '@/features/budgets/useBudgets';
 import { RECURRING_KEY } from '@/features/recurring/useRecurring';
 import { invalidateTransactions } from '@/features/transactions/useTransactions';
 import { apiRequest } from '@/lib/api';
@@ -12,12 +13,13 @@ export const useAccounts = () =>
 const useAccountsMutation = <TInput>(mutationFn: (input: TInput) => Promise<unknown>) => {
   const queryClient = useQueryClient();
   // Tambien si falla: un saldo que no da es que la lista esta anticuada. Y los recurrentes: deshacer un traspaso puede
-  // dejar un cargo otra vez sin su dinero.
+  // dejar un cargo otra vez sin su dinero, o una linea del presupuesto sin pagar.
   return useMutation({
     mutationFn,
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY });
       queryClient.invalidateQueries({ queryKey: RECURRING_KEY });
+      queryClient.invalidateQueries({ queryKey: BUDGETS_KEY });
     },
   });
 };

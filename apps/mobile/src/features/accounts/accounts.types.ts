@@ -39,6 +39,8 @@ export interface Transfer {
   toId: string | null;
   amount: number;
   createdAt: string;
+  // La linea del presupuesto que paga.
+  line?: string | null;
 }
 
 export interface AccountsData {

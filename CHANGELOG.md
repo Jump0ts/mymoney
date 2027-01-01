@@ -6,6 +6,28 @@ author. Versions before 1.0.0 were **betas**.
 
 ## [Unreleased]
 
+## [1.2.0] — 2027-01-01
+
+> The budget can move money between your own accounts.
+
+### Added
+
+- **Budget lines that are a transfer between your accounts.** *Ahorros, 200 €* can say which account the money leaves and which account or pot it goes to. Ticking the line as paid records the transfer with the real amount and changes both balances; unticking it, or undoing the transfer in *Cuentas*, reverses it. It is neither an expense nor an income, but it is subtracted from what is left of the salary like any other line. New months keep the accounts. It is only offered when there are two accounts or pots to move money between.
+
+### Fixed
+- **Money no longer appears or disappears when undoing a transfer with a deleted account.** Deleting a pot already returns its money to its account, so undoing an old transfer to it added the money twice. A transfer that has lost one of its accounts or pots can no longer be undone.
+- On the web, screen readers are told whether a budget line is ticked as paid.
+
+### Upgrading
+- **One migration**, applied by the deployment after its backup. It adds columns to the budget and transfer tables and does not change existing data.
+- **Balances that are already wrong are not corrected.** If a transfer with a deleted account or pot was undone before this version, adjust that balance by hand.
+- **The web and the API are deployed together.** Reload any tab left open.
+- **Android** needs a new APK to get the changes.
+
+### Known limitations
+- The money of a transfer line cannot leave a pot, and credit cards can be neither its origin nor its destination.
+- The transfer is always dated the day the line is ticked.
+
 ## [1.1.0] — 2026-12-31
 
 > Months can start on payday, and the budget is ordered by dragging.
@@ -287,6 +309,7 @@ author. Versions before 1.0.0 were **betas**.
 - Automatic payment detection (Android only), multiple accounts/wallets, and recurring expenses outside the budget.
 - Screenshots and a public demo.
 
+[1.2.0]: https://github.com/Jump0ts/mymoney/releases/tag/v1.2.0
 [1.1.0]: https://github.com/Jump0ts/mymoney/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Jump0ts/mymoney/releases/tag/v1.0.0
 [0.6.0]: https://github.com/Jump0ts/mymoney/releases/tag/v0.6.0-beta

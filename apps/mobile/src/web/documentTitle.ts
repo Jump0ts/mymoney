@@ -27,6 +27,7 @@ const SECTIONS: { path: string; prefix?: boolean; title: string; whenParam?: { n
     whenParam: [
       { name: 'envelope', title: 'Añadir gasto' },
       { name: 'refund', title: 'Marcar como cobrada' },
+      { name: 'transfer', title: 'Apuntar traspaso' },
     ],
   },
   { path: '/edit-transaction', prefix: true, title: 'Editar movimiento' },

@@ -1,11 +1,17 @@
 import type { PayEntryParams } from './budgets.utils';
 import { PayEntryForm } from './PayEntryForm';
+import { PayTransfer } from './PayTransfer';
 import { usePayEntry } from './usePayEntry';
+
+interface PayEntryProps {
+  params: PayEntryParams;
+  onDone: () => void;
+}
 
 // Hoja de "marcar como pagada" de Presupuesto: crea el gasto real de la linea (ya enlazado) con su categoria. En un
 // sobre apunta un gasto mas, sin proponer importe. En un reembolso crea lo que te devuelven (un gasto de importe
 // negativo). Al confirmar vibra una vez y se cierra (ver usePayEntry).
-export const PayEntry = ({ params, onDone }: { params: PayEntryParams; onDone: () => void }) => {
+const PayExpense = ({ params, onDone }: PayEntryProps) => {
   const { handleSubmit, isSubmitting, submitError } = usePayEntry(params, onDone);
 
   return (
@@ -21,3 +27,6 @@ export const PayEntry = ({ params, onDone }: { params: PayEntryParams; onDone: (
     />
   );
 };
+
+// Un traspaso entre cuentas se apunta como tal; todo lo demas es un gasto.
+export const PayEntry = (props: PayEntryProps) => (props.params.transfer ? <PayTransfer {...props} /> : <PayExpense {...props} />);

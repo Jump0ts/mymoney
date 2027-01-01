@@ -29,13 +29,13 @@ const repeatsInMonth = ({ frequency, nextDate, anchorDay }: Recurring, starts: M
 // recurrentes comparten la linea) no se da por hecho: se apunta sin enlazar, para no perder ninguno.
 const findLine = async (db: Prisma.TransactionClient, recurring: Recurring, starts: MonthStart[]) => {
   if (!recurring.budgetItemId) return null;
-  const where = { userId: recurring.userId, itemId: recurring.budgetItemId, ...monthOf(recurring.nextDate, starts) };
+  const where = { userId: recurring.userId, itemId: recurring.budgetItemId, ...monthOf(recurring.nextDate, starts), isTransfer: false };
   const found = await db.budgetEntry.findFirst({ where, select: { id: true } });
   if (!found) return null;
   // Bloqueada, como al enlazar a mano: un pago desde Presupuesto a la vez espera o ya se ve aqui.
   await db.$queryRaw`SELECT "id" FROM "BudgetEntry" WHERE "id" = ${found.id} FOR UPDATE`;
   const entry = await db.budgetEntry.findUnique({ where: found, include: { _count: { select: { transactions: true } } } });
-  if (!entry || entry.amount.lte(0)) return null;
+  if (!entry || entry.isTransfer || entry.amount.lte(0)) return null;
   const taken = !entry.envelope && entry._count.transactions > 0;
   if (taken) {
     const sharing = await db.recurring.count({ where: { budgetItemId: recurring.budgetItemId } });

@@ -20,10 +20,10 @@ export const TransferList = ({ accounts, transfers }: AccountsData) => {
     return account ? fullName(accounts, account) : 'Cuenta borrada';
   };
 
-  const handleUndo = async ({ id, fromId, toId, amount }: Transfer) => {
+  const handleUndo = async ({ id, fromId, toId, amount, line }: Transfer) => {
     const confirmed = await confirmAsync({
       title: 'Deshacer traspaso',
-      message: `${formatMoney(amount)} vuelven de ${nameOf(toId)} a ${nameOf(fromId)}.`,
+      message: `${formatMoney(amount)} vuelven de ${nameOf(toId)} a ${nameOf(fromId)}.${line ? ` "${line}" vuelve a quedar sin pagar en Presupuesto.` : ''}`,
       confirmLabel: 'Deshacer',
     });
     if (confirmed) undo.mutate(id, { onError: (err) => notify('No se pudo deshacer', errorMessage(err)) });
@@ -49,7 +49,8 @@ export const TransferList = ({ accounts, transfers }: AccountsData) => {
             <IconButton
               icon="corner-up-left"
               label={`Deshacer el traspaso de ${formatMoney(transfer.amount)} a ${nameOf(transfer.toId)}`}
-              disabled={undo.isPending}
+              // Sin una de sus cuentas, el servidor no lo deshace.
+              disabled={undo.isPending || !transfer.fromId || !transfer.toId}
               onPress={() => void handleUndo(transfer)}
             />
           </View>
