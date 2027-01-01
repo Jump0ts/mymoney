@@ -9,6 +9,11 @@ author. Versions before 1.0.0 were **betas**.
 ### Added
 
 - **Start a month on payday.** Around the end of the month the overview offers *Empezar enero*: pick the day you were paid and everything from that day counts for the new month in the overview, movements, budget and analysis. Movements keep their real date, the app says how many change month before you confirm, and it can be changed or undone from the dates under the month's name. Without using it, months are still calendar months. *Upgrading:* it adds a database migration.
+- **Budget lines that are a transfer between your accounts.** *Ahorros, 200 €* can say which account the money leaves and which account or pot it goes to. Ticking the line as paid records the transfer with the real amount and changes both balances; unticking it, or undoing the transfer in *Cuentas*, reverses it. It is neither an expense nor an income, but it is subtracted from what is left of the salary like any other line. New months keep the accounts. It is only offered when there are two accounts or pots to move money between. *Upgrading:* it adds a database migration.
+
+### Fixed
+
+- On the web, screen readers are told whether a budget line is ticked as paid.
 
 ## [1.0.0] — 2026-12-29
 

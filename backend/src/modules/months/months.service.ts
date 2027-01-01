@@ -43,10 +43,10 @@ const planMove = async (db: Db, userId: string, target: YearMonth, startsOn: Dat
   const isSaved = await db.budgetMonth.findUnique({ where: { userId_year_month: { userId, ...to } } });
   // Un mes posterior sin guardar tendra las lineas de la plantilla; uno anterior al primer presupuesto, ninguna.
   const lines = isSaved
-    ? (await db.budgetEntry.findMany({ where: { userId, ...to, itemId: { in: itemIds } }, include: { _count: { select: { transactions: true } } } }))
+    ? (await db.budgetEntry.findMany({ where: { userId, ...to, itemId: { in: itemIds }, isTransfer: false }, include: { _count: { select: { transactions: true } } } }))
         .map(({ id, itemId, amount, envelope, _count }) => ({ id, itemId, amount, envelope, taken: _count.transactions > 0 }))
     : compareYearMonth(to, from) > 0
-      ? (await db.budgetItem.findMany({ where: { userId, id: { in: itemIds } } }))
+      ? (await db.budgetItem.findMany({ where: { userId, id: { in: itemIds }, isTransfer: false } }))
           .map(({ id, amount, envelope }) => ({ id: null, itemId: id, amount, envelope, taken: false }))
       : [];
 

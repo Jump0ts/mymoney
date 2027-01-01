@@ -1,10 +1,13 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import type { Account } from '@/features/accounts/accounts.types';
+import { useAccounts } from '@/features/accounts/useAccounts';
 import { ApiError } from '@/lib/api';
 import { confirmAsync } from '@/utils/alert';
 import { LINE_TYPE_OPTIONS_NO_ENVELOPE, SCOPE_OPTIONS_CREATE } from './budgets.constants';
 import type { BudgetLineFormValues } from './budgets.schema';
 import { BudgetLineForm } from './BudgetLineForm';
 
+jest.mock('@/features/accounts/useAccounts', () => ({ useAccounts: jest.fn(() => ({ data: undefined })) }));
 jest.mock('@/utils/alert', () => ({ confirmAsync: jest.fn().mockResolvedValue(true), notify: jest.fn() }));
 
 const emptyValues: BudgetLineFormValues = {
@@ -12,6 +15,8 @@ const emptyValues: BudgetLineFormValues = {
   lineType: 'EXPENSE',
   amount: '',
   scope: 'template',
+  fromId: '',
+  toId: '',
 };
 
 beforeEach(() => {
@@ -266,7 +271,7 @@ describe('BudgetLineForm (linea variable)', () => {
   });
 
   it('precarga una linea que ya es variable', () => {
-    renderForm({ defaultValues: { name: 'Gasolina', lineType: 'ENVELOPE', amount: '120', scope: 'month' } });
+    renderForm({ defaultValues: { name: 'Gasolina', lineType: 'ENVELOPE', amount: '120', scope: 'month', fromId: '', toId: '' } });
 
     expect(screen.getByText(/varias compras/)).toBeTruthy();
     expect(screen.getByDisplayValue('Gasolina')).toBeTruthy();
@@ -278,5 +283,75 @@ describe('BudgetLineForm (linea variable)', () => {
     expect(screen.getByText('Gasto')).toBeTruthy();
     expect(screen.getByText('Reembolso')).toBeTruthy();
     expect(screen.queryByText('Variable')).toBeNull();
+  });
+});
+
+describe('BudgetLineForm (traspaso)', () => {
+  const account = (id: string, name: string, over: Partial<Account> = {}) => ({ id, name, color: '#3E7A1E', parentId: null, isMain: false, card: null, ...over });
+  const bbva = account('bbva', 'BBVA', { isMain: true });
+  const accounts = [
+    account('ing', 'ING'),
+    bbva,
+    account('viajes', 'Viajes', { parentId: 'bbva' }),
+    account('visa', 'Visa', { card: { payDay: 5, closingDay: 31, payFromId: 'bbva', nextPayment: '2027-01-05', nextAmount: 0 } }),
+  ];
+  const withAccounts = (list: unknown[]) =>
+    jest.mocked(useAccounts).mockReturnValue({ data: { accounts: list, transfers: [] } } as unknown as ReturnType<typeof useAccounts>);
+  const chips = (label: string) =>
+    within(screen.getByLabelText(label)).getAllByRole('radio').map((chip) => chip.props.accessibilityLabel);
+
+  afterEach(() => jest.mocked(useAccounts).mockReset().mockReturnValue({ data: undefined } as ReturnType<typeof useAccounts>));
+
+  it('sin cuentas, o con una sola aparte de tarjetas, no se ofrece, ni en la linea que nacio con un gasto', () => {
+    withAccounts([bbva, accounts[3]]);
+    renderForm();
+    expect(screen.queryByTestId('budget-line-transfer')).toBeNull();
+    screen.unmount();
+    withAccounts(accounts);
+    renderForm({ lineTypeOptions: LINE_TYPE_OPTIONS_NO_ENVELOPE });
+    expect(screen.queryByTestId('budget-line-transfer')).toBeNull();
+  });
+
+  it('propone la principal como origen; el destino puede ser un apartado y nunca una tarjeta ni el origen', async () => {
+    withAccounts(accounts);
+    const { onSubmit } = renderForm();
+    fill('Ahorros', '200');
+    fireEvent(screen.getByTestId('budget-line-transfer'), 'valueChange', true);
+    expect(screen.queryByText('Reembolso')).toBeNull();
+
+    expect(chips('Desde')).toEqual(['ING', 'BBVA']);
+    expect(chips('A')).toEqual(['ING', 'Viajes (BBVA)']);
+
+    fireEvent.press(within(screen.getByLabelText('A')).getByText('Viajes (BBVA)'));
+    fireEvent.press(screen.getByTestId('budget-line-submit'));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ lineType: 'TRANSFER', fromId: 'bbva', toId: 'viajes' });
+  });
+
+  it('elegir como origen el destino quita el destino, y sin el no se envia', async () => {
+    withAccounts(accounts);
+    const { onSubmit } = renderForm();
+    fill('Ahorros', '200');
+    fireEvent(screen.getByTestId('budget-line-transfer'), 'valueChange', true);
+    expect(screen.queryByText('Reembolso')).toBeNull();
+    fireEvent.press(within(screen.getByLabelText('A')).getByText('ING'));
+    fireEvent.press(within(screen.getByLabelText('Desde')).getByText('ING'));
+    fireEvent.press(screen.getByTestId('budget-line-submit'));
+
+    expect(await screen.findByText('Elige a dónde va')).toBeTruthy();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('con el traspaso ya apuntado se cambia el nombre, pero no se ofrecen el tipo ni las cuentas', async () => {
+    withAccounts(accounts);
+    const { onSubmit } = renderForm({
+      defaultValues: { ...emptyValues, name: 'Ahorros', amount: '200', fromId: 'bbva', toId: '' },
+      paidTransfer: 'BBVA → Cuenta borrada',
+    });
+    expect(screen.getByText(/BBVA → Cuenta borrada, ya apuntado/)).toBeTruthy();
+    expect(screen.queryByText('Reembolso')).toBeNull();
+    fill('Hucha', '200');
+    fireEvent.press(screen.getByTestId('budget-line-submit'));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
   });
 });

@@ -23,6 +23,14 @@ export interface BudgetEntry {
   transactions: LinkedExpense[];
   // Categoria del ultimo gasto con el que se pago esta misma linea de plantilla (solo en lineas sin pagar).
   suggestedCategoryId?: string | null;
+  // Traspaso entre dos cuentas. Sin una de ellas (se borro) hay que volver a elegirla antes de pagarla.
+  isTransfer?: boolean;
+  fromId?: string | null;
+  toId?: string | null;
+  from?: { name: string } | null;
+  to?: { name: string } | null;
+  // El traspaso ya apuntado: su importe es el "real" de la linea, que esta pagada mientras exista.
+  transfer?: { id: string; amount: string } | null;
 }
 
 export interface BudgetGroup {
@@ -47,7 +55,7 @@ export interface BudgetMonthResponse {
 }
 
 // Lo que elige el usuario al crear una linea; un reembolso es una linea con importe negativo.
-export type BudgetLineType = 'EXPENSE' | 'ENVELOPE' | 'REFUND';
+export type BudgetLineType = 'EXPENSE' | 'ENVELOPE' | 'REFUND' | 'TRANSFER';
 
 // "month": solo el mes abierto; "template": tambien la plantilla (meses siguientes).
 export type BudgetScope = 'month' | 'template';
@@ -57,6 +65,8 @@ export interface BudgetLinePayload {
   name: string;
   amount: number;
   envelope: boolean;
+  // Solo en un traspaso; null: deja de serlo.
+  accounts?: { fromId: string; toId: string } | null;
 }
 
 // Cuerpo comun de crear/editar un grupo; limit null = sin limite.

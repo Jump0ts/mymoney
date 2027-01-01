@@ -65,6 +65,7 @@ describe('sectionTitle', () => {
   it('da el nombre de la pantalla sin el de la app, tambien para un patron de ruta', () => {
     expect(sectionTitle('/edit-transaction/[id]')).toBe('Editar movimiento');
     expect(sectionTitle('/pay-entry', { envelope: '1' })).toBe('Añadir gasto');
+    expect(sectionTitle('/pay-entry', { transfer: 'BBVA → Ahorro' })).toBe('Apuntar traspaso');
     expect(sectionTitle('/no-existe')).toBeUndefined();
   });
 });

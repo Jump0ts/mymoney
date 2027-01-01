@@ -50,6 +50,7 @@ The app's interface is in Spanish (it is the author's native language and the on
   - A group that **receives whatever is left of the salary** (treats, surprises): its available amount is the salary minus what every other group has set aside — the limit of a group, or what its lines add up to if that is more.
   - Refunds as negative lines, and reordering of groups and lines with accessible up/down buttons.
 - **Link an expense to a budget line** — when you add an expense, pick the line it pays. The line is marked as paid with the **real amount** (the planned one stays visible underneath), and the amount and description are filled from the line if you left them empty. One expense per line.
+- **Transfers in the budget** — a line such as *Savings, 200 €* can move money between two of your accounts: ticking it as paid records the transfer, which counts against the salary but is not an expense.
 - **Accounts and credit cards** — balances, pots with goals, transfers, and a monthly card bill charged to an account without counting the purchases twice.
 - **Recurring charges** — weekly, monthly or yearly, recorded on their own or after asking, linked to a budget line, an account and a pot, with optional push reminders before the charge.
 - **Phone payments** — Google Wallet payments (Android) and Apple Pay ones (iPhone, through Shortcuts) are proposed as expenses; nothing is recorded without confirming.

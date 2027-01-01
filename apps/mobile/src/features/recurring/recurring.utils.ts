@@ -97,7 +97,7 @@ export const linkableGroups = (month: BudgetMonthResponse | undefined, frequency
     .map((group) => ({
       ...group,
       entries: group.entries.filter(
-        (entry) => entry.itemId && Number(entry.amount) > 0 && (entry.envelope || frequency !== 'WEEKLY'),
+        (entry) => entry.itemId && !entry.isTransfer && Number(entry.amount) > 0 && (entry.envelope || frequency !== 'WEEKLY'),
       ),
     }))
     .filter((group) => group.entries.length > 0);

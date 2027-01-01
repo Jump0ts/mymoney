@@ -33,6 +33,7 @@ import {
 } from '@/features/budgets/useBudgets';
 import { openForm } from '@/features/desktop/sidePanel.store';
 import { EditGuardProvider, useEditGuard } from '@/features/budgets/useEditGuard';
+import { useToggleTransfer } from '@/features/budgets/useToggleTransfer';
 import { usePreviewMonth } from '@/features/budgets/usePreviewMonth';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useTheme } from '@/hooks/use-theme';
@@ -56,6 +57,7 @@ const BudgetsScreen = () => {
   const [editMode, setEditMode] = useState(false);
   const { data, isLoading, refetch } = useBudgetMonth(selected);
   const { mutate: togglePaid } = useToggleEntryPaid(selected);
+  const toggleTransfer = useToggleTransfer(selected, current);
   const { mutateAsync: saveIncome } = useUpdateMonthIncome(selected);
   const { isPreview, ensureSaved, resolveEntryId } = usePreviewMonth(selected, data);
   const { moveGroup, moveEntry } = useMoveInBudget(selected);
@@ -63,6 +65,7 @@ const BudgetsScreen = () => {
 
   const handleTogglePaid = useCallback(
     async (entry: BudgetEntry) => {
+      if (entry.isTransfer) return toggleTransfer(entry);
       // Un sobre no se marca: se apunta un gasto en el (mes actual o pasado) y el servidor lo suma a lo gastado.
       if (entry.envelope) {
         if (shouldAddToEnvelope(entry, selected, current)) {
@@ -86,7 +89,7 @@ const BudgetsScreen = () => {
         fail();
       }
     },
-    [resolveEntryId, selected, current, lastDay, togglePaid],
+    [resolveEntryId, selected, current, lastDay, togglePaid, toggleTransfer],
   );
 
   const handleMoveGroup = useCallback(

@@ -30,6 +30,8 @@ export const createAccountSchema = accountFields.extend({ parentId: z.string().m
 // (dejar de serlo es elegir otra).
 export const updateAccountSchema = accountFields.partial().extend({ isMain: z.literal(true).optional(), isPayment: z.literal(true).optional(), card: cardSchema.optional() });
 
-export const transferSchema = z
-  .object({ fromId: z.string().min(1), toId: z.string().min(1), amount: positiveAmountSchema })
+export const transferAccountsSchema = z
+  .object({ fromId: z.string().min(1), toId: z.string().min(1) })
   .refine(({ fromId, toId }) => fromId !== toId, { message: "Elige dos sitios distintos", path: ["toId"] });
+
+export const transferSchema = transferAccountsSchema.safeExtend({ amount: positiveAmountSchema });

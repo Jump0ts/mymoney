@@ -36,6 +36,7 @@ export const assertLinkable = async (
 
   const entry = await db.budgetEntry.findFirst({ where: { id: budgetEntryId, userId } });
   if (!entry) throw notFound("Línea del presupuesto no encontrada");
+  if (entry.isTransfer) throw badRequest("Esa línea es un traspaso entre tus cuentas: no la paga un gasto");
   if (!coversEntry(amount, entry.amount)) {
     throw badRequest(
       amount > 0

@@ -11,6 +11,7 @@ const mockCreateEntry = jest.fn().mockResolvedValue(undefined);
 const mockUpdateGroup = jest.fn().mockResolvedValue(undefined);
 const mockDeleteGroup = jest.fn().mockResolvedValue(undefined);
 
+jest.mock('@/features/accounts/useAccounts', () => ({ useAccounts: jest.fn(() => ({ data: undefined })) }));
 jest.mock('@/features/colors/useColors');
 
 jest.mock('./useBudgets', () => ({

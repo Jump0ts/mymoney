@@ -210,6 +210,17 @@ describe('lo que se ve', () => {
     await waitFor(() => expect(queryClient.getQueryState(RECURRING_KEY)?.isInvalidated).toBe(true));
   });
 
+  it('deshacer un traspaso que paga una linea del presupuesto lo avisa y refresca el presupuesto', async () => {
+    jest.mocked(confirmAsync).mockResolvedValue(true);
+    const { queryClient } = show(<TransferList {...data} transfers={[{ ...transfer, line: 'Ahorros' }]} />);
+    queryClient.setQueryData(['budgets'], {});
+    fireEvent.press(screen.getByLabelText(/^Deshacer el traspaso/));
+    await waitFor(() => expect(queryClient.getQueryState(['budgets'])?.isInvalidated).toBe(true));
+    expect(confirmAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining('"Ahorros" vuelve a quedar sin pagar en Presupuesto.') }),
+    );
+  });
+
   it('Resumen ensena el total de cada cuenta, y nada si no hay ninguna', () => {
     const { unmount } = show(<AccountsSummary />);
     expect(screen.getByText(/^1\.250,00/)).toBeTruthy();

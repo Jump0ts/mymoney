@@ -21,9 +21,10 @@ interface AnimatedPressableProps extends Omit<PressableProps, 'style'> {
 // ni si un panel esta abierto. En un radio lo elegido es aria-checked y en un boton, aria-pressed.
 export const webAriaState = ({ accessibilityRole, accessibilityState }: PressableProps) => {
   if (Platform.OS !== 'web' || !accessibilityState) return undefined;
-  const { selected, expanded, busy } = accessibilityState;
+  const { selected, checked, expanded, busy } = accessibilityState;
   return {
     [accessibilityRole === 'radio' ? 'aria-checked' : 'aria-pressed']: selected,
+    ...(checked !== undefined && { 'aria-checked': checked }),
     'aria-expanded': expanded,
     'aria-busy': busy,
   };

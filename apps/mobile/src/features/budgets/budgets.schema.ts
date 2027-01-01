@@ -37,12 +37,21 @@ export const budgetGroupSchema = yup.object({
 
 export type BudgetGroupFormValues = yup.InferType<typeof budgetGroupSchema>;
 
+// Obligatorio solo en un traspaso.
+const transferAccountSchema = (message: string) =>
+  yup
+    .string()
+    .defined()
+    .when('lineType', { is: 'TRANSFER', then: (schema) => schema.required(message) });
+
 export const budgetLineSchema = yup.object({
   name: yup.string().trim().required('El nombre es obligatorio').max(60, 'Máximo 60 caracteres'),
-  lineType: yup.mixed<BudgetLineType>().oneOf(['EXPENSE', 'ENVELOPE', 'REFUND']).required(),
+  lineType: yup.mixed<BudgetLineType>().oneOf(['EXPENSE', 'ENVELOPE', 'REFUND', 'TRANSFER']).required(),
   // El signo lo decide el tipo (reembolso), asi el teclado numerico basta.
   amount: amountTextSchema,
   scope: yup.mixed<BudgetScope>().oneOf(['month', 'template']).required(),
+  fromId: transferAccountSchema('Elige de dónde sale'),
+  toId: transferAccountSchema('Elige a dónde va'),
 });
 
 export type BudgetLineFormValues = yup.InferType<typeof budgetLineSchema>;
@@ -54,3 +63,6 @@ export const payEntrySchema = yup.object({
 });
 
 export type PayEntryFormValues = yup.InferType<typeof payEntrySchema>;
+
+// La misma hoja en un traspaso: sin categoria, porque no es un gasto.
+export const payTransferSchema = yup.object({ amount: amountTextSchema });
