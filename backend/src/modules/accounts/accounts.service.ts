@@ -1,7 +1,7 @@
 import { Prisma, type Account } from "@prisma/client";
 import { prisma } from "../../prisma.js";
 import { dayKey, todayIn } from "../../utils/day.js";
-import { badRequest, notFound } from "../../utils/errors.js";
+import { badRequest, conflict, notFound } from "../../utils/errors.js";
 import { nextChargeDate } from "../recurring/recurring.utils.js";
 import { closingOf } from "./accounts.utils.js";
 
@@ -97,6 +97,9 @@ export const undoTransfer = (userId: string, where: Prisma.TransferWhereInput): 
   withBalances(userId, async (db) => {
     const transfer = await db.transfer.findFirst({ where: { ...where, userId } });
     if (!transfer) return false;
+    // El dinero de un apartado borrado ya volvio a su cuenta, y el de una cuenta borrada se fue con ella: moverlo otra vez
+    // descuadraria el lado que queda.
+    if (!transfer.fromId || !transfer.toId) throw conflict("Una de las cuentas de este traspaso ya no existe: no se puede deshacer");
     await db.transfer.delete({ where: { id: transfer.id } });
     if (transfer.budgetEntryId) await db.budgetEntry.updateMany({ where: { id: transfer.budgetEntryId }, data: { paid: false } });
     return true;

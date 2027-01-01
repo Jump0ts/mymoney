@@ -14,6 +14,7 @@ author. Versions before 1.0.0 were **betas**.
 ### Fixed
 
 - On the web, screen readers are told whether a budget line is ticked as paid.
+- **Money no longer appears or disappears when undoing a transfer with a deleted account.** Deleting a pot already returns its money to its account, so undoing an old transfer to it added the money twice. A transfer that has lost one of its accounts or pots can no longer be undone.
 
 ## [1.0.0] — 2026-12-29
 

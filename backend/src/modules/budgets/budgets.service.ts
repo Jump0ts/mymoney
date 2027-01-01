@@ -173,8 +173,5 @@ export const payTransfer = (userId: string, { id, isTransfer }: BudgetEntry, amo
 
 // Deshace el traspaso de la linea. Repetirlo no hace nada mas.
 export const unpayTransfer = async (userId: string, { id }: BudgetEntry) => {
-  // El dinero de un apartado borrado ya volvio a su cuenta: devolverlo otra vez lo contaria doble.
-  const broken = await prisma.transfer.count({ where: { budgetEntryId: id, OR: [{ fromId: null }, { toId: null }] } });
-  if (broken) throw conflict("Una de las cuentas de este traspaso ya no existe: no se puede deshacer");
   await undoTransfer(userId, { budgetEntryId: id });
 };
